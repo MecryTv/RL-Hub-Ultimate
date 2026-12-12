@@ -37,4 +37,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           Copy-Item target/release/rl-hub-ultimate.exe RL-Hub-Ultimate-Setup.exe
-          gh release create $env:GITHUB_REF_NAME RL-Hub-Ultimate-Setup.exe --draft --verify-tag --generate-notes --title "RL Hub Ultimate $env:GITHUB_REF_NAME" --repo $env:GITHUB_REPOSITORY
+          gh release create $env:GITHUB_REF_NAME RL-Hub-Ultimate-Setup.exe --draft --verify-tag --notes-file .github/release-notes.md --title "RL Hub Ultimate $env:GITHUB_REF_NAME" --repo $env:GITHUB_REPOSITORY

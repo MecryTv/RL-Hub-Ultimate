@@ -18,8 +18,6 @@ My own take on **RL Career Hub** for Rocket League. It starts the normal hub and
 
 ## Install
 
-There is no release yet, the first version is still being tested. After that it works like this:
-
 1. Download `RL-Hub-Ultimate-Setup.exe` from the [release page](https://github.com/MecryTv/RL-Hub-Ultimate/releases/latest) and run it.
 2. Pick your language and follow the steps.
 
@@ -65,8 +63,9 @@ The program ends up in `target\release\rl-hub-ultimate.exe`. It is setup, launch
 ### Publishing a new version
 
 1. Raise the version in `Cargo.toml`. For a new RL Career Hub version, also update `src/bestandteile.rs` and `addon/hub-version.json`.
-2. Push a tag such as `v0.2.0`. GitHub builds the file and creates a draft release.
-3. Check the draft and publish it. Only then do installed versions offer the update. The first three bullet points of the release text appear in that message.
+2. Describe the changes in `.github/release-notes.md`.
+3. Push a tag such as `v0.2.0`. GitHub builds the file and creates a draft release.
+4. Check the draft and publish it. Only then do installed versions offer the update. The first three bullet points of the release text appear in that message.
 
 ## Thanks
 
