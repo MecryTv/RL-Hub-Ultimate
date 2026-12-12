@@ -23,7 +23,7 @@ Noch gibt es kein Release, die erste Version wird gerade getestet. Danach geht e
 1. `RL-Hub-Ultimate-Setup.exe` von der [Release-Seite](https://github.com/MecryTv/RL-Hub-Ultimate/releases/latest) laden und starten.
 2. Sprache wählen und den Schritten folgen.
 
-Mehr brauchst du nicht: Fehlen der RL Career Hub oder BakkesMod, lädt das Setup beide von ihren offiziellen Seiten und richtet sie mit ein. Für BakkesMod fragt Windows einmal nach Administratorrechten. Nötig sind Windows 10 oder 11, Rocket League und Internet.
+Mehr brauchst du nicht: Fehlen der RL Career Hub oder BakkesMod, lädt das Setup beide von ihren offiziellen Seiten und richtet sie mit ein. Für BakkesMod fragt Windows einmal nach Administratorrechten, danach öffnet es sich von selbst. Nötig sind Windows 10 oder 11, Rocket League und Internet.
 
 **Windows warnt beim ersten Start?** „Der Computer wurde durch Windows geschützt“ erscheint, weil die Datei nicht kostenpflichtig signiert ist. Über „Weitere Informationen“ und „Trotzdem ausführen“ geht es weiter. Die Prüfsumme (SHA-256) steht bei jedem Release neben der Datei.
 

@@ -47,9 +47,13 @@ pub fn zwischenlager() -> PathBuf {
     std::env::temp_dir().join("rl-hub-ultimate")
 }
 
+/// `InstallPath` trägt das Setup ein, `BakkesModPath` erst BakkesMod selbst beim ersten Start.
+/// Hat ein anderes Konto die Administratorrechte gegeben, steht `InstallPath` bei diesem, dann hilft der übliche Ordner.
 fn bakkesmod_da() -> bool {
-    let pfad = RegKey::predef(HKEY_CURRENT_USER).open_subkey(r"Software\BakkesMod\AppPath").and_then(|k| k.get_value::<String, _>("BakkesModPath"));
-    pfad.is_ok_and(|p| Path::new(&p).is_dir())
+    let wert = |schluessel: &str, name: &str| RegKey::predef(HKEY_CURRENT_USER).open_subkey(schluessel).and_then(|k| k.get_value::<String, _>(name)).map(PathBuf::from).ok();
+    let programme = std::env::var_os("ProgramFiles").map(|p| PathBuf::from(p).join("BakkesMod"));
+    [wert(r"Software\BakkesMod", "InstallPath"), programme].iter().flatten().any(|o| o.join("BakkesMod.exe").is_file())
+        || wert(r"Software\BakkesMod\AppPath", "BakkesModPath").is_some_and(|o| o.is_dir())
 }
 
 pub fn rocket_league_da() -> bool {
@@ -146,7 +150,8 @@ fn bakkesmod_einrichten(abbruch: &AtomicBool, melde: &dyn Fn(f32)) -> bool {
     let versuch = || -> Result<bool, Grund> {
         let setup = holen(&BAKKESMOD, abbruch, melde)?;
         let _halten = laden::gesichert(&setup, BAKKESMOD.sha256)?;
-        mit_adminrechten(&setup, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART")
+        // Ohne installfromdll fragt das Setup auch im stillen Modus nach. So ruft es auch das Update von BakkesMod selbst auf.
+        mit_adminrechten(&setup, "/installfromdll=true /VERYSILENT /SUPPRESSMSGBOXES /NORESTART")
     };
     versuch().is_ok_and(|erlaubt| erlaubt) && bakkesmod_da()
 }
