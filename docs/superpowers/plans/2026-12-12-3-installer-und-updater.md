@@ -61,4 +61,4 @@ Es gelten die Regeln aus Bauplan 1. Dazu: Auf dem PC des Nutzers läuft nie ein 
 
 ### Aufgabe 4: Veröffentlichung
 - [x] README, Lizenz, GitHub Actions: Tests bei jedem Push, Release-Entwurf bei einem Versions-Tag
-- [ ] Stille Installation auf leerem Windows in GitHub Actions
+- [x] Stille Installation auf leerem Windows in GitHub Actions
