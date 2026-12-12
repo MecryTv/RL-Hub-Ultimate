@@ -70,6 +70,18 @@ test('Auswahl des Hubs bekommt die Duell-Titel nur für den eigenen Spieler', ()
   assert.equal(h.titles.choices({ id: 5, titles: [] }).length, 0);
 });
 
+test('ein Fehler bei den Titeln hält das Match nicht auf', () => {
+  const h = hub();
+  const vorher = h.zeilen();
+  const logs = [];
+  aktivieren({ ...h, log: (m) => logs.push(m) });
+  h.state.locker = { title: 'rlhu:1v1:worlds_champion:2027' };
+  h.state.seasonHistory = 5;
+  assert.deepEqual(h.zeilen(), vorher);
+  assert.equal(h.titles.choices(h.state.players[0])[0].key, 'k:contender:2027:');
+  assert.equal(logs.length, 2);
+});
+
 test('fehlt eine Stelle im Hub, bleibt alles wie es war', () => {
   const h = hub();
   const vorher = h.engine.matchTitleLines;

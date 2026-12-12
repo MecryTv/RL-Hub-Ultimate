@@ -43,6 +43,16 @@ test('Jetzt startet das Update und beendet den Hub', async () => {
   assert.deepEqual([lauf.gestartet, lauf.beendet], [1, 1]);
 });
 
+test('lässt sich die EXE nicht starten, bleibt der Hub offen', async () => {
+  const lauf = { beendet: 0, logs: [] };
+  await aktivieren({
+    version: '0.1.0', holen: antwort(release), log: (m) => lauf.logs.push(m), zeigen: async () => 'jetzt',
+    starten: () => Promise.reject(new Error('ENOENT')), beenden: () => { lauf.beendet++; }, planen: () => {},
+  })();
+  assert.equal(lauf.beendet, 0);
+  assert.match(lauf.logs.at(-1), /ENOENT/);
+});
+
 test('Später gilt bis zum nächsten Start', async () => {
   const { lauf, pruefen } = aufbau('spaeter');
   await pruefen();

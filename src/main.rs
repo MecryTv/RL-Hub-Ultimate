@@ -38,6 +38,12 @@ fn starten(ordner: &Path, sprache: &str, nach_update: bool) -> Ergebnis {
     if hub::laeuft() {
         return Err(t("RL Career Hub is already running. Close it and start again."));
     }
+    // Wurde ein Update nach dem Tausch der EXE unterbrochen, fehlt noch das passende Addon.
+    if stand.version != env!("CARGO_PKG_VERSION")
+        && let Some(u) = Umgebung::echt()
+    {
+        let _ = installation::auffrischen(&u, ordner);
+    }
     let fund = hub::finden(Some(stand.hub.clone())).ok_or_else(|| t("RL Career Hub was not found. Run the setup again to install it."))?;
     if nach_update
         && ablauf::veraltet(&fund)

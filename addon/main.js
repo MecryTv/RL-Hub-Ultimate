@@ -20,7 +20,9 @@ function funktionen(liste, log) {
   }
 }
 
-const darfTeamfarbe = (version, getestet) => !!version && version === getestet;
+// "teamfarbe" in hub-version.json wird erst wahr, wenn ein echtes Match auf Orange richtig gezählt wurde.
+// Bis dahin läuft sie nur im Testmatch, das die Farbe über RLHU_FARBE vorgibt.
+const darfTeamfarbe = (version, { getestet, teamfarbe }, erzwungen) => !!version && version === getestet && !!(teamfarbe || erzwungen);
 const marke = (installation) => (installation?.art === 'erweiterung' ? '+ Ultimate' : 'RL Hub Ultimate');
 
 function hubModul(name) {
@@ -79,7 +81,10 @@ function updaterStarten(version, exe, log) {
       const win = BrowserWindow.getAllWindows().find((w) => istHauptfenster(w.webContents));
       return win ? win.webContents.executeJavaScript(`window.__rlhuMeldung(${JSON.stringify(daten)})`) : null;
     },
-    starten: () => require('child_process').spawn(exe, ['--update'], { detached: true, stdio: 'ignore' }).unref(),
+    starten: () => new Promise((gut, schlecht) => {
+      const kind = require('child_process').spawn(exe, ['--update'], { detached: true, stdio: 'ignore' });
+      kind.once('error', schlecht).once('spawn', () => { kind.unref(); gut(); });
+    }),
     beenden: () => app.quit(),
   });
 }
@@ -90,15 +95,16 @@ function start(ordner, log) {
   const version = app.getVersion();
   const installation = jsonLesen(path.join(wurzel, 'install.json'));
   const exe = path.join(wurzel, 'RL Hub Ultimate.exe');
-  const { getestet } = jsonLesen(path.join(ordner, 'hub-version.json')) || {};
-  log(`Hub ${version}, getestet mit ${getestet}`);
+  const stand = jsonLesen(path.join(ordner, 'hub-version.json')) || {};
+  const erzwungen = process.env.RLHU_FARBE;
+  log(`Hub ${version}, getestet mit ${stand.getestet}`);
   funktionen([
     ['Profil und Kennzeichnung', () => fensterErweitern(ordner, { marke: marke(installation) }, installation?.art === 'voll' && ((win) => umbenennen(win, ordner, exe)), log)],
     // Beim Entwickeln gibt es keine Installation und damit nichts zu aktualisieren.
     ...(installation ? [['Updater', () => updaterStarten(installation.version, exe, log)]] : []),
-    ['Titel', () => require('./titel.js').aktivieren({ engine: hubModul('engine/league.js'), titles: hubModul('engine/titles.js') })],
+    ['Titel', () => require('./titel.js').aktivieren({ engine: hubModul('engine/league.js'), titles: hubModul('engine/titles.js'), log })],
     ['Teamfarbe', () => {
-      if (!darfTeamfarbe(version, getestet)) throw new Error('diese Hub-Version ist noch nicht getestet');
+      if (!darfTeamfarbe(version, stand, erzwungen)) throw new Error(version === stand.getestet ? 'wartet auf das Testmatch' : 'diese Hub-Version ist noch nicht getestet');
       const bakkes = hubModul('setup/discover.js').bakkesModDir();
       require('./teamfarbe.js').aktivieren({
         engine: hubModul('engine/league.js'),
@@ -107,7 +113,7 @@ function start(ordner, log) {
         fs,
         matchDatei: path.join(app.getPath('userData'), 'rlbot_match.json'),
         anstossDatei: bakkes && path.join(bakkes, 'data', 'rlcareermode', 'kickoff.json'),
-        erzwungen: process.env.RLHU_FARBE,
+        erzwungen,
         log,
       });
     }],

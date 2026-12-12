@@ -7,7 +7,7 @@ use crate::hub;
 use crate::installation::{self, Art, Auftrag, EXE, Umgebung};
 use crate::laden::{self, Fehler};
 use crate::texte::{self, SPRACHEN};
-use slint::{ComponentHandle, Global, ModelRc, PlatformError, SharedString, VecModel};
+use slint::{CloseRequestResponse, ComponentHandle, Global, ModelRc, PlatformError, SharedString, VecModel};
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -69,6 +69,7 @@ fn gesamt(schluessel: &[&str], schritt: usize, anteil: f32) -> f32 {
 fn fehlertext(sprache: &str, grund: &Grund) -> (String, String) {
     let (titel, text) = match grund {
         Grund::Laden(Fehler::Verbindung(_)) => ("The download was interrupted", "Check your internet connection. The setup picks up where it left off."),
+        Grund::Laden(Fehler::Fehlt) => ("That didn't work", "The download is no longer available. Look for a newer version of RL Hub Ultimate on GitHub."),
         Grund::Laden(Fehler::Pruefsumme) => ("That didn't work", "The downloaded file is damaged and was not opened."),
         Grund::HubLaeuft => ("That didn't work", "Please close RL Career Hub and try again."),
         Grund::Laden(Fehler::Datei(e)) | Grund::Sonst(e) => ("That didn't work", e.as_str()),
@@ -178,6 +179,20 @@ pub fn assistent() -> Result<Option<PathBuf>, PlatformError> {
             }
         }
     });
+    // Alt+F4 und die Taskleiste dürfen eine laufende Installation nicht abwürgen.
+    f.window().on_close_requested({
+        let schwach = f.as_weak();
+        move || {
+            let f = schwach.unwrap();
+            if f.get_seite() != "lauf" {
+                return CloseRequestResponse::HideWindow;
+            }
+            if f.get_abbrechbar() {
+                f.invoke_abbrechen();
+            }
+            CloseRequestResponse::KeepWindowShown
+        }
+    });
     f.on_fertigstellen({
         let (schwach, starten) = (f.as_weak(), starten.clone());
         move || {
@@ -255,6 +270,8 @@ fn klein(sprache: &str) -> Result<Klein, PlatformError> {
     f.on_nein_gedrueckt(move || {
         let _ = schwach.unwrap().hide();
     });
+    let schwach = f.as_weak();
+    f.window().on_close_requested(move || if schwach.unwrap().get_laeuft() { CloseRequestResponse::KeepWindowShown } else { CloseRequestResponse::HideWindow });
     Ok(f)
 }
 
@@ -303,13 +320,11 @@ fn aktualisieren(ordner: &Path, melde: &dyn Fn(usize, f32)) -> Result<bool, Grun
     }
     melde(1, 0.0);
     let exe = ordner.join(EXE);
-    installation::ersetzen(&exe, &neu)?;
+    installation::tauschen(&exe, &neu)?;
     drop(halten);
     // Das neue Programm packt sein eigenes Addon aus. Klappt das nicht, kommt das alte zurück.
     if !Command::new(&exe).arg("--auffrischen").status().is_ok_and(|s| s.success()) {
-        if let Ok(ich) = std::env::current_exe() {
-            installation::ersetzen(&exe, &ich)?;
-        }
+        installation::zurueckholen(&exe)?;
         if let Some(u) = Umgebung::echt() {
             installation::auffrischen(&u, ordner)?;
         }
@@ -441,6 +456,8 @@ pub fn bilder(ziel: &Path) -> Result<(), PlatformError> {
             f.window().set_position(slint::PhysicalPosition::new(-6000, -6000));
             f.show()?;
             speichern(format!("klein-{fall}-{sprache}"), f.window().take_snapshot()?);
+            f.window().dispatch_event(slint::platform::WindowEvent::CloseRequested);
+            assert_eq!(f.window().is_visible(), fall == "update", "während der Arbeit bleibt das Fenster offen");
             f.hide()?;
         }
     }

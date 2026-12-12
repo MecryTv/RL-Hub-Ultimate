@@ -105,10 +105,10 @@ Die Schritte im Einzelnen:
 Regeln:
 
 - Ist ein Hub da, bleibt er in seinem Ordner. Ist er älter als die getestete Version, wird er dort aktualisiert. Ist er neuer, bleibt er unangetastet.
-- Ist keiner da, kommt die getestete Version nach `<Ordner>\RL Career Hub`. Die Verknüpfungen, die der Hub-Installer dabei selbst anlegt, entfernt RL Hub Ultimate wieder, damit es nur ein Symbol gibt. [Vorschlag]
+- Ist keiner da, kommt die getestete Version nach `<Ordner>\RL Career Hub`. Die Verknüpfungen, die der Hub-Installer dabei selbst anlegt, entfernt RL Hub Ultimate wieder, damit es nur ein Symbol gibt. Nach dem Deinstallieren steht der Hub dafür im Startmenü. [Vorschlag]
 - Adresse, Größe und SHA-Prüfsumme des Hub-Installers und des BakkesMod-Setups stehen fest in der jeweiligen Version von RL Hub Ultimate. Stimmt die Prüfsumme nicht, wird nichts ausgeführt.
 - BakkesMod läuft über sein offizielles Setup, Windows fragt dafür einmal nach Administratorrechten. Lehnt man ab, geht die Installation ohne BakkesMod weiter und Schritt 4 sagt, was fehlt.
-- Ist die getestete Hub-Version nicht mehr online, nimmt der Installer die neueste offizielle und prüft sie mit der Prüfsumme aus deren Release (`beta.yml`). Sie gilt dann als nicht getestet, siehe Teamfarbe.
+- Ist die getestete Hub-Version nicht mehr online, nimmt der Installer die neueste offizielle und prüft sie mit der Prüfsumme, die GitHub zu deren Release nennt. Sie gilt dann als nicht getestet, siehe Teamfarbe.
 - Fragt der Hub beim ersten Start doch nach einem Beta-Key, ist das seine eigene Abfrage. Der Installer fragt nie danach.
 - Abgebrochene Downloads werden fortgesetzt.
 - Rocket League selbst wird nicht installiert. Fehlt es, sagt Schritt 4 das.
@@ -144,7 +144,7 @@ Heute sitzt der Nutzer immer in Team 0, also Blau. Der Hub schreibt das in die M
 - Getauscht werden müssen: die Teams der Autos, Namen und Farben auf der Anzeigetafel, die Punktezeile oben, Taktik- und Anstoßbefehle an das eigene Team. Das Ergebnis braucht keinen Rücktausch, der Hub ordnet es über den eigenen Spieler zu.
 - Was dafür spricht, dass es geht: Das Plugin führt die Seite als Angabe mit (`tactic balanced for team 0`, `kickoff call … for team 0`). Was dagegen sprechen könnte: Es enthält auch die Meldung `moved you to the blue side (your club)`.
 
-Deshalb kommt die Teamfarbe zuerst an die Reihe, als Probe mit einem echten Match auf Orange. Geprüft wird: Man startet auf Orange und bleibt dort, die Anzeigetafel zeigt die richtigen Namen und Farben, Ergebnis und Statistik stimmen nach Sieg und Niederlage, Taktik und Anstoß wirken auf das eigene Team.
+Deshalb bleibt die Teamfarbe ausgeschaltet (`"teamfarbe": false` in `addon/hub-version.json`), bis eine Probe mit einem echten Match auf Orange bestanden ist. Das Testmatch schaltet sie über `RLHU_FARBE` ein. Geprüft wird: Man startet auf Orange und bleibt dort, die Anzeigetafel zeigt die richtigen Namen und Farben, Ergebnis und Statistik stimmen nach Sieg und Niederlage, Taktik und Anstoß wirken auf das eigene Team.
 
 Dazu kommt eine harte Bedingung: Ein Match auf Orange muss auch dann richtig gezählt werden, wenn der Hub mittendrin abstürzt und ohne Zusatz neu startet. Meldet das Plugin `teamGoals` und `oppGoals` aus Sicht des Spielers, ist das von selbst so. Wenn nicht, und es findet sich kein sicherer Weg, gibt es keine Teamfarbe.
 

@@ -13,14 +13,16 @@ function aktivieren({ engine, presets, scorebug, fs, matchDatei, anstossDatei, e
     if (erzwungen && state && fx && !fx.spectating && state.userPlayerId != null) return erzwungen === 'orange';
     return seiten.orange(state, fx);
   };
-  let letztes = null;
+  let letztes = null; // die laufende Serie
+  let gefragt = null; // die Serie, um die es dem Hub zuletzt ging
   const laeuftAufOrange = () => !!letztes && letztes.state.pendingMatch === letztes.fx.id && istOrange(letztes.state, letztes.fx);
   const anderes = (team) => (laeuftAufOrange() ? 1 - team : team);
   const versuch = (was, f, sonst) => { try { return f(); } catch (e) { log(`Teamfarbe, ${was}: ${e.message}`); return sonst; } };
 
   const { userSideId } = engine;
   engine.userSideId = function (state, fx, ...rest) {
-    if (state && fx && state.pendingMatch === fx.id) letztes = { state, fx };
+    gefragt = { state, fx };
+    if (state && fx && state.pendingMatch === fx.id) letztes = gefragt;
     return userSideId.call(this, state, fx, ...rest);
   };
 
@@ -40,15 +42,16 @@ function aktivieren({ engine, presets, scorebug, fs, matchDatei, anstossDatei, e
   const { writeFileSync, readFileSync } = fs;
   fs.writeFileSync = function (datei, daten, ...rest) {
     let raus = daten;
-    if (typeof datei === 'string' && typeof daten === 'string' && laeuftAufOrange()) {
+    if (typeof datei === 'string' && typeof daten === 'string') {
       const ziel = normal(datei);
-      if (ziel === match) raus = versuch('Match-Datei', () => {
+      if (ziel === match && laeuftAufOrange()) raus = versuch('Match-Datei', () => {
         const spec = JSON.parse(daten);
         if (!spec.cars.some((c) => c.type === 'human')) return daten;
         log(`Serie ${letztes.fx.id}: du spielst auf Orange`);
         return JSON.stringify(seiten.tauscheAutos(spec), null, 1);
       }, daten);
-      else if (ziel === anstoss) raus = versuch('Anstoß', () => JSON.stringify(seiten.tauscheAnstoss(JSON.parse(daten))), daten);
+      // Im ersten Spiel schreibt der Hub den Anstoß, bevor er das Match als laufend einträgt.
+      else if (ziel === anstoss && gefragt && istOrange(gefragt.state, gefragt.fx)) raus = versuch('Anstoß', () => JSON.stringify(seiten.tauscheAnstoss(JSON.parse(daten))), daten);
     }
     return writeFileSync.call(this, datei, raus, ...rest);
   };

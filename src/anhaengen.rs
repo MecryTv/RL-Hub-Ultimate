@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 use tungstenite::{Message, WebSocket};
 
@@ -64,6 +64,19 @@ fn auswerten(ws: &mut WebSocket<TcpStream>, id: u32, ausdruck: &str) -> Result<S
     }
 }
 
+fn verbunden(port: u16, adresse: String) -> Result<WebSocket<TcpStream>, String> {
+    let strom = verbinden(port).map_err(|e| e.to_string())?;
+    tungstenite::client(adresse, strom).map(|(ws, _)| ws).map_err(|e| e.to_string())
+}
+
+/// Sonst schließt ihn das Addon. Offen dürfte er nicht bleiben, darüber kann jedes lokale Programm Code im Hub ausführen.
+fn inspector_schliessen(port: u16) {
+    const ZU: &str = "setTimeout((i) => i.close(), 100, process.mainModule ? process.mainModule.require('inspector') : require('inspector')), 'ok'";
+    if let Some(mut ws) = debugger_adresse(port).and_then(|a| verbunden(port, a).ok()) {
+        let _ = auswerten(&mut ws, 1, ZU);
+    }
+}
+
 pub fn starten(hub: &Path, addon: &Path) -> Result<(), String> {
     let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).and_then(|l| l.local_addr()).map_err(|e| e.to_string())?.port();
     let mut kind = Command::new(hub)
@@ -76,8 +89,15 @@ pub fn starten(hub: &Path, addon: &Path) -> Result<(), String> {
         .spawn()
         .map_err(|e| format!("Der Hub ließ sich nicht starten: {e}"))?;
 
+    let ergebnis = addon_laden(&mut kind, port, &ausdruck(addon));
+    if ergebnis.is_err() {
+        inspector_schliessen(port);
+    }
+    ergebnis
+}
+
+fn addon_laden(kind: &mut Child, port: u16, ausdruck: &str) -> Result<(), String> {
     let beginn = Instant::now();
-    let ausdruck = ausdruck(addon);
     let mut letzter = String::from("Der Hub hat nicht geantwortet");
     let mut id = 0;
     while beginn.elapsed() < FRIST {
@@ -88,11 +108,17 @@ pub fn starten(hub: &Path, addon: &Path) -> Result<(), String> {
             std::thread::sleep(PAUSE);
             continue;
         };
-        let strom = verbinden(port).map_err(|e| e.to_string())?;
-        let (mut ws, _) = tungstenite::client(adresse, strom).map_err(|e| e.to_string())?;
+        let mut ws = match verbunden(port, adresse) {
+            Ok(ws) => ws,
+            Err(e) => {
+                letzter = e;
+                std::thread::sleep(PAUSE);
+                continue;
+            }
+        };
         while beginn.elapsed() < FRIST {
             id += 1;
-            match auswerten(&mut ws, id, &ausdruck) {
+            match auswerten(&mut ws, id, ausdruck) {
                 Ok(s) if s == "ok" || s == "schon da" => return Ok(()),
                 Ok(_) => {}
                 Err(e) => {
@@ -124,6 +150,27 @@ mod tests {
     fn laedt_das_addon_in_eine_laufende_app() {
         let app = std::env::var_os("RLHU_PROBE").expect("RLHU_PROBE");
         starten(Path::new(&app), &Path::new(env!("CARGO_MANIFEST_DIR")).join("addon")).unwrap();
+    }
+
+    #[test]
+    fn inspector_geht_auch_ohne_addon_wieder_zu() {
+        let ordner = tempfile::tempdir().unwrap();
+        let skript = ordner.path().join("app.js");
+        std::fs::write(&skript, "setInterval(() => {}, 1000);").unwrap();
+        let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap().local_addr().unwrap().port();
+        let mut node = Command::new("node").arg(format!("--inspect=127.0.0.1:{port}")).arg(&skript).stderr(Stdio::null()).spawn().expect("node");
+        let warten = |offen: bool| (0..100).any(|_| {
+            std::thread::sleep(PAUSE);
+            debugger_adresse(port).is_some() == offen
+        });
+        let (auf, zu) = (warten(true), {
+            inspector_schliessen(port);
+            warten(false)
+        });
+        let laeuft = node.try_wait().unwrap().is_none();
+        node.kill().unwrap();
+        node.wait().unwrap();
+        assert_eq!((auf, zu, laeuft), (true, true, true));
     }
 
     #[test]

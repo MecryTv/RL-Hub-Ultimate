@@ -1,6 +1,6 @@
 //! Findet den installierten RL Career Hub.
 
-use crate::texte;
+use crate::{texte, verknuepfung};
 use serde_json::Value;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -71,7 +71,7 @@ pub fn finden(bekannt: Option<PathBuf>) -> Option<Fund> {
 }
 
 pub fn laeuft() -> bool {
-    Command::new("tasklist")
+    Command::new(verknuepfung::system32("tasklist.exe"))
         .args(["/NH", "/FO", "CSV", "/FI", &format!("IMAGENAME eq {EXE}")])
         .creation_flags(CREATE_NO_WINDOW)
         .output()

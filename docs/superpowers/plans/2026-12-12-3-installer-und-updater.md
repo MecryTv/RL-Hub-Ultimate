@@ -46,19 +46,19 @@ Es gelten die Regeln aus Bauplan 1. Dazu: Auf dem PC des Nutzers läuft nie ein 
 5. Im Installationsordner liegen fremde Dateien: Die Deinstallation lässt sie liegen.
 
 ### Aufgabe 1: Download, Verknüpfungen, Installation ohne Fenster
-- [ ] Tests mit lokalem Server, Temp-Ordnern und echten `.lnk`-Dateien im Temp-Ordner
-- [ ] `--silent` richtet in einen Temp-Ordner ein, Entfernen stellt alles zurück
+- [x] Tests mit lokalem Server, Temp-Ordnern und echten `.lnk`-Dateien im Temp-Ordner
+- [x] `--silent` richtet in einen Temp-Ordner ein, Entfernen stellt alles zurück
 
 ### Aufgabe 2: Fenster
-- [ ] Assistent mit und ohne vorhandenen Hub, Erweiterung, Abbruch, Fehler, Fertig
-- [ ] Kleines Fenster für Update und Deinstallation
-- [ ] Bilder jeder Seite ohne sichtbares Fenster, Vergleich mit dem Mockup, alle sechs Sprachen
+- [x] Assistent mit und ohne vorhandenen Hub, Erweiterung, Abbruch, Fehler, Fertig
+- [x] Kleines Fenster für Update und Deinstallation
+- [x] Bilder jeder Seite ohne sichtbares Fenster, Vergleich mit dem Mockup, alle sechs Sprachen
 
 ### Aufgabe 3: Updater
-- [ ] Release lesen, Versionen vergleichen, EXE tauschen und zurückrollen
-- [ ] Meldung im Hub, während eines Matches gesperrt
-- [ ] Eigener Name und eigenes Symbol bei der Vollinstallation
+- [x] Release lesen, Versionen vergleichen, EXE tauschen und zurückrollen
+- [x] Meldung im Hub, während eines Matches gesperrt
+- [x] Eigener Name und eigenes Symbol bei der Vollinstallation
 
 ### Aufgabe 4: Veröffentlichung
-- [ ] README, Lizenz, GitHub Actions: Tests bei jedem Push, Release-Entwurf bei einem Versions-Tag
+- [x] README, Lizenz, GitHub Actions: Tests bei jedem Push, Release-Entwurf bei einem Versions-Tag
 - [ ] Stille Installation auf leerem Windows in GitHub Actions

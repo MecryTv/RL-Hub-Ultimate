@@ -12,11 +12,13 @@ Meine eigene Version des **RL Career Hub** für Rocket League. Sie startet den n
 
 - **Profil:** Ein Klick auf dein Namensschild zeigt deine besten Plätze, Statistik, Auszeichnungen und Stationen, dazu alles über dein Team.
 - **Titel zum Auswählen:** Du bestimmst, welcher verdiente Titel im Spiel unter deinem Namen steht. Neu sind Titel für RLCS 1v1 und 2v2, vom Contender bis zum World Champion.
-- **Blau oder Orange:** Vor jeder Serie wird ausgelost, auf welcher Seite du spielst. So siehst du auch die anderen Car-Presets.
+- **Blau oder Orange (noch ausgeschaltet):** Vor jeder Serie wird ausgelost, auf welcher Seite du spielst. So siehst du auch die anderen Car-Presets. Eingeschaltet wird das, sobald ein echtes Match auf Orange nachweislich richtig gezählt wurde.
 - **Updates:** Gibt es eine neue Version, meldet sich der Hub. Ein Klick genügt.
 - **Sechs Sprachen:** Deutsch, Englisch, Spanisch, Portugiesisch (Brasilien), Französisch und Arabisch, immer passend zur Einstellung im Hub.
 
 ## Installieren
+
+Noch gibt es kein Release, die erste Version wird gerade getestet. Danach geht es so:
 
 1. `RL-Hub-Ultimate-Setup.exe` von der [Release-Seite](https://github.com/MecryTv/RL-Hub-Ultimate/releases/latest) laden und starten.
 2. Sprache wählen und den Schritten folgen.

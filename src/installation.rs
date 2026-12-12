@@ -87,8 +87,8 @@ pub fn beschreibbar(ordner: &Path) -> bool {
     ok
 }
 
-/// Tauscht eine Datei aus, auch wenn sie gerade läuft. Geht etwas schief, steht die alte wieder da.
-pub fn ersetzen(ziel: &Path, quelle: &Path) -> io::Result<()> {
+/// Tauscht eine Datei aus, auch wenn sie gerade läuft. Die bisherige liegt danach als `.alt` daneben.
+pub fn tauschen(ziel: &Path, quelle: &Path) -> io::Result<()> {
     let alt = ziel.with_extension("alt");
     let _ = fs::remove_file(&alt);
     let gab_es = ziel.exists();
@@ -98,12 +98,22 @@ pub fn ersetzen(ziel: &Path, quelle: &Path) -> io::Result<()> {
     if let Err(e) = fs::copy(quelle, ziel) {
         let _ = fs::remove_file(ziel);
         if gab_es {
-            fs::rename(&alt, ziel)?;
+            zurueckholen(ziel)?;
         }
         return Err(e);
     }
+    Ok(())
+}
+
+/// Macht `tauschen` rückgängig. Läuft die bisherige EXE noch, lässt sie sich umbenennen, aber weder löschen noch überschreiben.
+pub fn zurueckholen(ziel: &Path) -> io::Result<()> {
+    fs::rename(ziel.with_extension("alt"), ziel)
+}
+
+fn ersetzen(ziel: &Path, quelle: &Path) -> io::Result<()> {
+    tauschen(ziel, quelle)?;
     // Läuft die alte noch, bleibt sie liegen und verschwindet beim nächsten Start.
-    let _ = fs::remove_file(&alt);
+    let _ = fs::remove_file(ziel.with_extension("alt"));
     Ok(())
 }
 
@@ -126,7 +136,10 @@ fn addon_schreiben(ordner: &Path, bisher: &[PathBuf]) -> io::Result<()> {
 }
 
 fn speichern(ordner: &Path, i: &Installation) -> io::Result<()> {
-    fs::write(ordner.join(VERZEICHNIS), serde_json::to_vec_pretty(i)?)
+    // Erst daneben schreiben: Ein Absturz mittendrin darf das Verzeichnis nicht zerstören.
+    let neu = ordner.join("install.neu");
+    fs::write(&neu, serde_json::to_vec_pretty(i)?)?;
+    fs::rename(neu, ordner.join(VERZEICHNIS))
 }
 
 fn umstellen(u: &Umgebung, a: &Auftrag, stand: &mut Installation) -> io::Result<()> {
@@ -259,6 +272,14 @@ pub fn auffrischen(u: &Umgebung, ordner: &Path) -> io::Result<()> {
     anmelden(u, ordner, &stand)
 }
 
+/// Haben wir den Hub mitinstalliert, gab es nur unser Symbol. Nach dem Entfernen braucht er ein eigenes.
+fn hub_erreichbar_halten(u: &Umgebung, hub: &Path) {
+    let orte = [vec![u.desktop.clone(), u.startmenue.clone(), u.taskleiste.clone()], verknuepfung::fuer_alle()].concat();
+    if hub.is_file() && verknuepfung::die_zeigen_auf(hub, &orte).is_empty() {
+        let _ = verknuepfung::schreiben(&u.startmenue.join("RL Career Hub.lnk"), &Ziel::neu(hub, hub));
+    }
+}
+
 fn abmelden(u: &Umgebung) {
     let _ = RegKey::predef(HKEY_CURRENT_USER).delete_subkey_all(&u.eintrag);
 }
@@ -267,6 +288,7 @@ fn abmelden(u: &Umgebung) {
 pub fn entfernen(u: &Umgebung, ordner: &Path) -> io::Result<()> {
     let stand = lesen(ordner).ok_or_else(|| Error::other("install.json fehlt"))?;
     zuruckstellen(ordner, &stand);
+    hub_erreichbar_halten(u, &stand.hub);
     dateien_loeschen(ordner, &stand)?;
     abmelden(u);
     Ok(())
@@ -322,7 +344,7 @@ mod tests {
 
     fn pc() -> Pc {
         static NR: AtomicU32 = AtomicU32::new(0);
-        let ordner = tempfile::tempdir().unwrap();
+        let ordner = verknuepfung::probeordner();
         let o = |n: &str| {
             let p = ordner.path().join(n);
             fs::create_dir_all(&p).unwrap();
@@ -412,7 +434,7 @@ mod tests {
         let lnk = pc.u.startmenue.join("RL Career Hub.lnk");
         assert_eq!(pc.zeigt_auf(&lnk), pc.ziel().join(EXE));
         entfernen(&pc.u, &pc.ziel()).unwrap();
-        assert!(!lnk.exists());
+        assert_eq!(pc.zeigt_auf(&lnk), pc.hub, "der Hub bleibt erreichbar");
     }
 
     #[test]
@@ -512,6 +534,29 @@ mod tests {
         fs::write(&ziel, b"alt").unwrap();
         assert!(ersetzen(&ziel, &ordner.path().join("fehlt")).is_err());
         assert_eq!(fs::read(&ziel).unwrap(), b"alt");
+    }
+
+    #[test]
+    fn laufende_exe_tauschen_und_zurueckholen() {
+        let ordner = tempfile::tempdir().unwrap();
+        let (exe, neu) = (ordner.path().join("a.exe"), ordner.path().join("neu"));
+        let ping = verknuepfung::system32("ping.exe");
+        fs::copy(&ping, &exe).unwrap();
+        fs::write(&neu, b"neu").unwrap();
+        let mut laeuft = std::process::Command::new(&exe).args(["-n", "60", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+        for verschwunden in [false, true] {
+            tauschen(&exe, &neu).unwrap();
+            assert_eq!(fs::read(&exe).unwrap(), b"neu");
+            if verschwunden {
+                fs::remove_file(&exe).unwrap();
+            }
+            zurueckholen(&exe).unwrap();
+            assert_eq!(fs::read(&exe).unwrap(), fs::read(&ping).unwrap());
+        }
+        let noch_an = laeuft.try_wait().unwrap().is_none();
+        laeuft.kill().unwrap();
+        laeuft.wait().unwrap();
+        assert!(noch_an, "die Probe muss bis zum Ende laufen");
     }
 
     #[test]

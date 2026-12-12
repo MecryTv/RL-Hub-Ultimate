@@ -45,7 +45,7 @@ function aktivieren({ version, holen, zeigen, starten, beenden, log, planen = (f
       erledigt = true;
       if (wahl !== 'jetzt') return;
       log(`Update auf ${neu.version}`);
-      starten();
+      await starten();
       beenden();
     } catch (e) { log(`Update-Prüfung: ${e.message}`); }
   }

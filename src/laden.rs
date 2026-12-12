@@ -16,6 +16,8 @@ pub enum Fehler {
     Abgebrochen,
     /// Kein Internet, Server nicht erreichbar, Verbindung weg. Ein neuer Versuch macht weiter.
     Verbindung(String),
+    /// Die Adresse gibt es nicht mehr.
+    Fehlt,
     Pruefsumme,
     Datei(String),
 }
@@ -27,6 +29,8 @@ pub fn agent() -> ureq::Agent {
         .tls_config(TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build())
         .timeout_connect(Some(Duration::from_secs(15)))
         .timeout_recv_response(Some(Duration::from_secs(30)))
+        // Gilt je Lesevorgang: Eine tote Verbindung endet, ein langsamer Download nicht.
+        .timeout_per_read(Some(Duration::from_secs(30)))
         .build()
         .into()
 }
@@ -68,7 +72,7 @@ pub fn laden(url: &str, groesse: u64, sha256: &str, ziel: &Path, abbruch: &Atomi
     }
 
     if da < groesse {
-        let verbindung = |e: ureq::Error| Fehler::Verbindung(e.to_string());
+        let verbindung = |e| if matches!(e, ureq::Error::StatusCode(404)) { Fehler::Fehlt } else { Fehler::Verbindung(e.to_string()) };
         let mut anfrage = agent().get(url);
         if da > 0 {
             anfrage = anfrage.header("Range", format!("bytes={da}-"));
@@ -205,6 +209,19 @@ mod tests {
         let (url, _) = server(None, true);
         assert_eq!(laden(&url, INHALT.len() as u64, &summe(), &ziel, &AtomicBool::new(true), &|_| {}), Err(Fehler::Abgebrochen));
         assert!(matches!(lauf("http://127.0.0.1:1/x", &summe(), &ziel), Err(Fehler::Verbindung(_))));
+    }
+
+    #[test]
+    fn verschwundene_datei_ist_kein_verbindungsfehler() {
+        let ordner = tempfile::tempdir().unwrap();
+        let lauscher = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/weg", lauscher.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut strom, _) = lauscher.accept().unwrap();
+            let _ = BufReader::new(&strom).lines().map_while(Result::ok).find(|z| z.is_empty());
+            strom.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+        });
+        assert_eq!(lauf(&url, &summe(), &ordner.path().join("x.exe")), Err(Fehler::Fehlt));
     }
 
     #[test]

@@ -116,12 +116,21 @@ fn mit_adminrechten(exe: &Path, argumente: &str) -> Result<bool, Grund> {
 
 /// Lädt den offiziellen Hub und richtet ihn still in `ordner` ein.
 pub fn hub_einrichten(ordner: &Path, abbruch: &AtomicBool, melde: &dyn Fn(usize, f32)) -> Result<PathBuf, Grund> {
-    let setup = holen(&HUB, abbruch, &|a| melde(0, a))?;
+    let (setup, sha256) = match holen(&HUB, abbruch, &|a| melde(0, a)) {
+        // Die getestete Version ist nicht mehr online, dann die neueste offizielle.
+        Err(Grund::Laden(Fehler::Fehlt)) => {
+            let neu = aktualisierung::neuester_hub()?;
+            let ziel = zwischenlager().join("RLCareerHub-Setup.exe");
+            laden::laden(&neu.url, neu.groesse, &neu.sha256, &ziel, abbruch, &|n| melde(0, n as f32 / neu.groesse as f32))?;
+            (ziel, neu.sha256)
+        }
+        setup => (setup?, HUB.sha256.to_owned()),
+    };
     if hub::laeuft() {
         return Err(Grund::HubLaeuft);
     }
     melde(1, 0.0);
-    let _halten = laden::gesichert(&setup, HUB.sha256)?;
+    let _halten = laden::gesichert(&setup, &sha256)?;
     // NSIS verlangt /D als letztes Argument und ohne Anführungszeichen.
     let ende = Command::new(&setup).raw_arg(format!("/S /currentuser /D={}", ordner.display())).status()?;
     let exe = ordner.join(hub::EXE);
@@ -131,28 +140,35 @@ pub fn hub_einrichten(ordner: &Path, abbruch: &AtomicBool, melde: &dyn Fn(usize,
     Ok(exe)
 }
 
+/// `false`: BakkesMod ist danach nicht da, egal warum. Alles andere läuft trotzdem weiter.
+fn bakkesmod_einrichten(abbruch: &AtomicBool, melde: &dyn Fn(f32)) -> bool {
+    let versuch = || -> Result<bool, Grund> {
+        let setup = holen(&BAKKESMOD, abbruch, melde)?;
+        let _halten = laden::gesichert(&setup, BAKKESMOD.sha256)?;
+        mit_adminrechten(&setup, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART")
+    };
+    versuch().is_ok_and(|erlaubt| erlaubt) && bakkesmod_da()
+}
+
 /// Gibt Textschlüssel für Hinweise zurück, die am Ende stehen sollen.
 pub fn installieren(u: &Umgebung, plan: &Plan, auftrag: &mut Auftrag, abbruch: &AtomicBool, melde: &dyn Fn(usize, f32)) -> Result<Vec<&'static str>, Grund> {
     let mut schritt = 0;
     let mut hinweise = Vec::new();
+    let mut vom_hub_angelegt = Vec::new();
     if plan.hub_laden {
         let ordner = plan.hub.as_ref().and_then(|f| f.exe.parent()).map_or_else(|| auftrag.ordner.join("RL Career Hub"), Path::to_path_buf);
         let orte = [u.desktop.clone(), u.startmenue.clone()];
         let vorher = verknuepfung::die_zeigen_auf(&ordner.join(hub::EXE), &orte);
         auftrag.hub = hub_einrichten(&ordner, abbruch, melde)?;
         if plan.hub.is_none() {
-            // Es soll nur ein Symbol geben, unseres.
-            for neu in verknuepfung::die_zeigen_auf(&auftrag.hub, &orte).iter().filter(|p| !vorher.contains(p)) {
-                let _ = fs::remove_file(neu);
-            }
+            vom_hub_angelegt = verknuepfung::die_zeigen_auf(&auftrag.hub, &orte);
+            vom_hub_angelegt.retain(|p| !vorher.contains(p));
         }
         schritt = 2;
     }
     if plan.bakkesmod_laden {
         melde(schritt, 0.0);
-        let setup = holen(&BAKKESMOD, abbruch, &|a| melde(schritt, a * 0.5))?;
-        let _halten = laden::gesichert(&setup, BAKKESMOD.sha256)?;
-        if !mit_adminrechten(&setup, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART")? {
+        if !bakkesmod_einrichten(abbruch, &|a| melde(schritt, a * 0.5)) {
             hinweise.push("BakkesMod was not installed. Without it, match results are not counted. You can get it from bakkesmod.com.");
         }
         schritt += 1;
@@ -161,7 +177,13 @@ pub fn installieren(u: &Umgebung, plan: &Plan, auftrag: &mut Auftrag, abbruch: &
     installation::einrichten(u, auftrag, &std::env::current_exe()?)?;
     // Bei der Erweiterung bleibt die Sprache des Hubs, wie sie ist. Ultimate richtet sich in beiden Fällen nach ihr.
     if auftrag.art == Art::Voll {
+        // Es soll nur ein Symbol geben, unseres. Erst jetzt, vorher könnte noch etwas scheitern.
+        for lnk in vom_hub_angelegt {
+            let _ = fs::remove_file(lnk);
+        }
         hub::sprache_setzen(&hub::sprachdatei(), &auftrag.sprache)?;
+    } else if !verknuepfung::die_zeigen_auf(&auftrag.hub, &verknuepfung::fuer_alle()).is_empty() {
+        hinweise.push("The icon for all users still starts RL Career Hub without the new features. Use your own icon on the desktop or in the start menu.");
     }
     melde(schritt, 1.0);
     let _ = fs::remove_dir_all(zwischenlager());

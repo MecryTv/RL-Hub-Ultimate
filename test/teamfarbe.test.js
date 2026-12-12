@@ -70,6 +70,16 @@ test('Punktezeile, Autowechsel und Anstoß ziehen mit', (t) => {
   assert.deepEqual(JSON.parse(fs.readFileSync(a.anstossDatei, 'utf8')).teams, { 0: { lean: 'x' } });
 });
 
+test('Anstoß im ersten Spiel: Der Hub schreibt ihn, bevor das Match als laufend gilt', (t) => {
+  for (const [farbe, soll] of [['orange', { 0: { lean: 'x' } }], ['blau', { 1: { lean: 'x' } }]]) {
+    const a = aufbau(t, farbe);
+    aktivieren(a.hub);
+    a.hub.engine.userSideId({ ...a.st, pendingMatch: null }, a.fx);
+    a.hubFs.writeFileSync(a.anstossDatei, JSON.stringify({ seed: 1, teams: { 1: { lean: 'x' } } }));
+    assert.deepEqual(JSON.parse(fs.readFileSync(a.anstossDatei, 'utf8')).teams, soll, farbe);
+  }
+});
+
 test('Blau: alles bleibt Byte für Byte gleich', (t) => {
   const a = aufbau(t, 'blau');
   aktivieren(a.hub);

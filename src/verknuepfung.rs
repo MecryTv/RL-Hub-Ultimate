@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, IPersistFile, STGM_READWRITE};
-use windows::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Programs, FOLDERID_RoamingAppData, IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath, ShellLink};
+use windows::Win32::UI::Shell::{FOLDERID_CommonPrograms, FOLDERID_Desktop, FOLDERID_Programs, FOLDERID_PublicDesktop, FOLDERID_RoamingAppData, FOLDERID_System, IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath, ShellLink};
 use windows::core::{GUID, HSTRING, Interface, Result};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -98,6 +98,23 @@ pub fn taskleiste() -> Option<PathBuf> {
     Some(bekannter_ordner(&FOLDERID_RoamingAppData)?.join(r"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"))
 }
 
+/// Desktop und Startmenü für alle Benutzer. Ändern darf sie nur ein Administrator.
+pub fn fuer_alle() -> Vec<PathBuf> {
+    [FOLDERID_PublicDesktop, FOLDERID_CommonPrograms].iter().filter_map(bekannter_ordner).collect()
+}
+
+/// Programme von Windows immer mit vollem Pfad, sonst gewinnt eine gleichnamige Datei neben unserer EXE.
+pub fn system32(name: &str) -> PathBuf {
+    bekannter_ordner(&FOLDERID_System).unwrap_or_else(|| r"C:\Windows\System32".into()).join(name)
+}
+
+/// GitHub nennt den Temp-Ordner in Kurzform (`RUNNER~1`), Windows schreibt in Verknüpfungen aber die lange.
+#[cfg(test)]
+pub fn probeordner() -> tempfile::TempDir {
+    let temp = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+    tempfile::tempdir_in(temp.to_string_lossy().trim_start_matches(r"\\?\")).unwrap()
+}
+
 /// Alle Verknüpfungen in den Ordnern und ihren direkten Unterordnern, die auf `programm` zeigen.
 pub fn die_zeigen_auf(programm: &Path, ordner: &[PathBuf]) -> Vec<PathBuf> {
     let inhalt = |p: &Path| std::fs::read_dir(p).into_iter().flatten().flatten().map(|e| e.path()).collect::<Vec<_>>();
@@ -117,7 +134,7 @@ mod tests {
 
     #[test]
     fn schreiben_lesen_aendern() {
-        let ordner = tempfile::tempdir().unwrap();
+        let ordner = probeordner();
         let exe = ordner.path().join("Prüf Ordner").join("App.exe");
         std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
         std::fs::write(&exe, b"x").unwrap();
@@ -144,5 +161,6 @@ mod tests {
     fn bekannte_ordner_gibt_es() {
         assert!(desktop().is_some_and(|p| p.is_dir()));
         assert!(startmenue().is_some_and(|p| p.is_dir()));
+        assert!(fuer_alle().len() == 2 && system32("tasklist.exe").is_file());
     }
 }

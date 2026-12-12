@@ -20,10 +20,16 @@ test('eine kaputte Funktion stoppt die nächste nicht', () => {
   assert.deepEqual(logs, ['Kaputt ist aus: Stelle fehlt', 'Heil ist an']);
 });
 
-test('Teamfarbe nur mit der getesteten Hub-Version', () => {
-  assert.equal(darfTeamfarbe('0.2.0-beta.38', '0.2.0-beta.38'), true);
-  assert.equal(darfTeamfarbe('0.2.0-beta.39', '0.2.0-beta.38'), false);
-  assert.equal(darfTeamfarbe(undefined, '0.2.0-beta.38'), false);
+test('Teamfarbe nur mit der getesteten Hub-Version und erst nach dem Testmatch', () => {
+  const frei = { getestet: '0.2.0-beta.38', teamfarbe: true };
+  const gesperrt = { ...frei, teamfarbe: false };
+  assert.equal(darfTeamfarbe('0.2.0-beta.38', frei), true);
+  assert.equal(darfTeamfarbe('0.2.0-beta.39', frei), false);
+  assert.equal(darfTeamfarbe(undefined, frei), false);
+  assert.equal(darfTeamfarbe('0.2.0-beta.38', gesperrt), false);
+  assert.equal(darfTeamfarbe('0.2.0-beta.38', gesperrt, 'orange'), true, 'das Testmatch selbst');
+  assert.equal(darfTeamfarbe('0.2.0-beta.39', gesperrt, 'orange'), false);
+  assert.equal(darfTeamfarbe('0.2.0-beta.38', {}), false);
 });
 
 test('zweimal laden schadet nicht', (t) => {

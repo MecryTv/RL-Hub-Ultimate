@@ -1,6 +1,6 @@
 name: Release
 
-# Baut bei einem Versions-Tag das Setup, probiert es auf einem leeren Windows aus und legt ein Release als Entwurf an.
+# Prüft bei einem Versions-Tag alles, samt Installation auf einem leeren Windows, und legt ein Release als Entwurf an.
 # Veröffentlicht wird von Hand, erst dann melden sich die installierten Versionen.
 on:
   push:
@@ -30,29 +30,11 @@ jobs:
           if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME, Cargo.toml $version" }
 
       - name: Bauen
-        run: |
-          cargo build --release --locked
-          Copy-Item target/release/rl-hub-ultimate.exe RL-Hub-Ultimate-Setup.exe
-
-      - name: Auf leerem Windows installieren, samt RL Career Hub und BakkesMod
-        run: |
-          function Aufruf($exe, $argumente) {
-            $p = Start-Process $exe -ArgumentList $argumente -Wait -PassThru -RedirectStandardError fehler.txt
-            if ($p.ExitCode -ne 0) { throw "$exe $argumente`n$(Get-Content fehler.txt -Raw)" }
-          }
-          $ziel = 'C:\Probe\RL Hub Ultimate'
-          $desktop = [Environment]::GetFolderPath('Desktop')
-          Aufruf .\RL-Hub-Ultimate-Setup.exe @('--silent', "`"$ziel`"", '--sprache', 'de')
-          foreach ($datei in "$ziel\RL Hub Ultimate.exe", "$ziel\addon\main.js", "$ziel\RL Career Hub\RL Career Hub.exe", "$desktop\RL Hub Ultimate.lnk") {
-            if (-not (Test-Path $datei)) { throw "Fehlt: $datei" }
-          }
-          if (Test-Path "$desktop\RL Career Hub.lnk") { throw 'Es soll nur ein Symbol geben' }
-          if ((Get-Content "$env:APPDATA\rl-career-hub\language.json" -Raw | ConvertFrom-Json).language -ne 'de') { throw 'Sprache nicht übernommen' }
-          Aufruf .\RL-Hub-Ultimate-Setup.exe @('--entfernen', "`"$ziel`"", '--still')
-          if ((Test-Path "$ziel\addon") -or (Test-Path "$ziel\RL Hub Ultimate.exe") -or (Test-Path "$desktop\RL Hub Ultimate.lnk")) { throw 'Nicht vollständig entfernt' }
-          if (-not (Test-Path "$ziel\RL Career Hub\RL Career Hub.exe")) { throw 'Der Hub muss bleiben' }
+        run: cargo build --release --locked
 
       - name: Release als Entwurf
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME RL-Hub-Ultimate-Setup.exe --draft --verify-tag --generate-notes --title "RL Hub Ultimate $env:GITHUB_REF_NAME" --repo $env:GITHUB_REPOSITORY
+        run: |
+          Copy-Item target/release/rl-hub-ultimate.exe RL-Hub-Ultimate-Setup.exe
+          gh release create $env:GITHUB_REF_NAME RL-Hub-Ultimate-Setup.exe --draft --verify-tag --generate-notes --title "RL Hub Ultimate $env:GITHUB_REF_NAME" --repo $env:GITHUB_REPOSITORY
