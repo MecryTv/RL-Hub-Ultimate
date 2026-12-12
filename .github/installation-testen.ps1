@@ -2,6 +2,8 @@
 param([Parameter(Mandatory)][string]$Setup)
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'Nur für GitHub Actions: Das Skript würde hier eine vorhandene Installation ändern.' }
+# Als Meldung am Lauf, das Protokoll selbst sieht man nur angemeldet.
+trap { Write-Host "::error title=Installation::$("$_" -replace '\r?\n', '%0A')"; exit 1 }
 
 function Aufruf([string[]]$argumente) {
   # Nicht -Wait: Das wartet auch auf alles, was ein fremdes Setup nebenbei startet.
