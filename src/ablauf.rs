@@ -131,8 +131,9 @@ pub fn hub_einrichten(ordner: &Path, abbruch: &AtomicBool, melde: &dyn Fn(usize,
     }
     melde(1, 0.0);
     let _halten = laden::gesichert(&setup, &sha256)?;
-    // NSIS verlangt /D als letztes Argument und ohne Anführungszeichen.
-    let ende = Command::new(&setup).raw_arg(format!("/S /currentuser /D={}", ordner.display())).status()?;
+    // Das Setup (electron-builder) liest /D selbst noch einmal aus. Ohne Anführungszeichen um das ganze Argument
+    // endet der Pfad für ihn am ersten Leerzeichen, und der Hub landet still im falschen Ordner.
+    let ende = Command::new(&setup).raw_arg(format!("/S /currentuser \"/D={}\"", ordner.display())).status()?;
     let exe = ordner.join(hub::EXE);
     if !ende.success() || !exe.is_file() {
         return Err(Grund::Sonst(format!("RL Career Hub: {ende}")));
