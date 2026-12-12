@@ -26,6 +26,14 @@ test('a chosen 1v1 title is in your own line with its real ID', () => {
   assert.deepEqual(h.zeilen(), ['fuenf\tRLCS_X_Elite\t', '@you\tRLCS_2026_1v1_World_Champion\tRLCS 2027 1v1 World Champion']);
 });
 
+test('a chosen 3v3 title the hub never awarded still reaches the game', () => {
+  const h = hub();
+  aktivieren(h);
+  h.state.players[0].titles = [{ k: 'regional_champion', y: 2028 }];
+  h.state.locker = { title: 'k:major_contender:2027:Boston' };
+  assert.equal(h.zeilen()[1], '@you\tRLCS_2026_Major_1_Contender\tRLCS 2027 Boston Major Contender');
+});
+
 test('a chosen 3v3 title goes through the picker of the hub', () => {
   const h = hub();
   aktivieren(h);

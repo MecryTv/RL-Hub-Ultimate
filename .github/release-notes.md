@@ -1,7 +1,7 @@
 First public version of RL Hub Ultimate, an unofficial add-on for RL Career Hub.
 
 - **Profile:** click your nameplate to see your best placements, stats, awards, former clubs and your team
-- **Titles:** choose which of your earned titles shows in game, with new ones for RLCS 1v1 and 2v2
+- **Titles:** choose which of your earned titles shows in game, with new ones for RLCS 1v1 and 2v2. Wins from before you installed it count too
 - **Setup:** installs everything you need, or just extends the RL Career Hub you already have
 - **Updates:** the hub tells you when a new version is out
 - **Languages:** English, Spanish, Portuguese (Brazil), French, German and Arabic

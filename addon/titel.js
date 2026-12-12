@@ -2,7 +2,7 @@
 // Brings the title chosen in the profile into the game.
 // The hub's own title picker is switched off in 0.2.0-beta.38: it hands matchTitleLines a copy of the save
 // with locker: null and so always takes the highest 3v3 title. The real save passes through teamById right before that.
-const { duelTitel } = require('./karriere.js');
+const { zusatzTitel } = require('./karriere.js');
 
 function aktivieren({ engine, titles, log = () => {} }) {
   const stellen = { 'engine.matchTitleLines': engine.matchTitleLines, 'engine.teamById': engine.teamById, 'titles.choices': titles.choices };
@@ -25,9 +25,9 @@ function aktivieren({ engine, titles, log = () => {} }) {
       const gewaehlt = state.locker && state.locker.title;
       if (!gewaehlt) return normal();
       const zeilen = matchTitleLines.call(this, { ...kopie, locker: { ...state.locker } }, ...rest);
-      const duell = duelTitel(state, state.seasonHistory).find((t) => t.key === gewaehlt);
-      if (!duell) return zeilen;
-      return [...zeilen.filter((z) => !z.startsWith('@you\t')), `@you\t${duell.id}\t${duell.text}`];
+      const eigener = zusatzTitel(state, state.seasonHistory).find((t) => t.key === gewaehlt);
+      if (!eigener) return zeilen;
+      return [...zeilen.filter((z) => !z.startsWith('@you\t')), `@you\t${eigener.id}\t${eigener.text}`];
     }, normal);
   };
 
@@ -36,8 +36,8 @@ function aktivieren({ engine, titles, log = () => {} }) {
     const liste = choices.call(this, spieler, ...rest);
     if (!echt || !spieler || spieler.id !== echt.userPlayerId || !echt.players.includes(spieler)) return liste;
     return oder(() => {
-      const duelle = duelTitel(echt, echt.seasonHistory);
-      return [...liste, ...duelle.map((t) => ({ key: t.key, id: t.id, text: t.text, display: t.text, kind: t.key.split(':')[2], year: t.jahr }))];
+      const eigene = zusatzTitel(echt, echt.seasonHistory);
+      return [...liste, ...eigene.map((t) => ({ key: t.key, id: t.id, text: t.text, display: t.text, kind: t.key.split(':')[t.modus === '3v3' ? 1 : 2], year: t.jahr }))];
     }, () => liste);
   };
 }

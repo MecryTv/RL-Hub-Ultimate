@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { profil, duelTitel } = require('../addon/karriere.js');
+const { profil, zusatzTitel } = require('../addon/karriere.js');
 const { spielstand, ICH } = require('./spielstand.js');
 
 const lade = (aendern = () => {}) => { const s = spielstand(); aendern(s); return profil(s, s.seasonHistory); };
@@ -88,11 +88,61 @@ test('titles are listed in order of time with the tournament they were earned in
 
 test('duel titles: keys and real title IDs', () => {
   const s = spielstand();
-  const t = duelTitel(s, s.seasonHistory);
+  const t = zusatzTitel(s, s.seasonHistory);
   const wm = t.find((x) => x.key === 'rlhu:1v1:worlds_champion:2027');
   assert.deepEqual([wm.id, wm.text, wm.stufe], ['RLCS_2026_1v1_World_Champion', 'RLCS 2027 1v1 World Champion', 5]);
   assert.equal(t.find((x) => x.key === 'rlhu:2v2:contender:2027').id, 'RLCS_2026_Contender');
   assert.equal(new Set(t.map((x) => x.key)).size, t.length);
+});
+
+test('3v3 titles the hub never awarded are added from earlier seasons', () => {
+  const p = lade((s) => { s.players[0].titles = [{ k: 'regional_champion', y: 2027 }]; });
+  assert.deepEqual(p.titel.filter((t) => t.modus === '3v3').map((t) => [t.key, t.text, t.turnier, t.saison]), [
+    ['k:contender:2027:', 'RLCS 2027 Contender', 'Open 1', 1],
+    ['k:regional_champion:2027:', 'RLCS 2027 Regional Champion', 'Open 2', 1],
+    ['k:major_contender:2027:Boston', 'RLCS 2027 Boston Major Contender', 'Boston Major', 1],
+    ['k:regional_champion:2028:', 'RLCS 2028 Regional Champion', 'Open 1', 2],
+  ]);
+  assert.equal(p.aktiv, 'k:regional_champion:2027:', 'the hub only wears titles it knows by itself');
+  assert.equal(lade((s) => { s.players[0].titles = []; s.locker = { title: 'k:major_contender:2027:Boston' }; }).aktiv, 'k:major_contender:2027:Boston');
+});
+
+test('no duplicate if the hub names the host of a major differently', () => {
+  const p = lade((s) => { s.seasonHistory[0].events.find((e) => e.kind === 'major').name = 'Major 1'; });
+  assert.deepEqual(p.titel.filter((t) => t.key.includes('major')).map((t) => t.key), ['k:major_contender:2027:Boston']);
+});
+
+test('duels left over from last season do not count for the new one', () => {
+  const p = lade((s) => { s.duels = { season: 1, events: s.seasonHistory[0].events.filter((e) => e.mode) }; });
+  assert.equal(p.ich.plaetze[0].anzahl, 1);
+});
+
+test('a tournament your club played without you gives no title', () => {
+  const p = lade((s) => { s.players[0].titles = []; });
+  assert.ok(!p.titel.some((t) => t.modus === '3v3' && t.key.includes('worlds')));
+});
+
+test('duel wins from seasons that are no longer in the save count through the player record', () => {
+  const p = lade((s) => {
+    s.season = 4; s.seasonHistory = [];
+    s.players[0].duels.titles = [{ season: 1, mode: 1, kind: 'finals', regionId: null }, { season: 3, mode: 2, kind: 'open', regionId: 'eu' }];
+  });
+  assert.deepEqual(p.titel.filter((t) => t.modus !== '3v3').map((t) => [t.text, t.saison]), [
+    ['RLCS 2025 1v1 World Championship Contender', 1], ['RLCS 2025 1v1 World Champion', 1], ['RLCS 2027 2v2 Contender', 3], ['RLCS 2027 2v2 Regional Champion', 3],
+  ]);
+  assert.deepEqual([p.ich.plaetze[0].platz, p.ich.plaetze[0].saison], [1, 1]);
+});
+
+test('1v1 and 2v2 wins from the player record stay separate stops on the career path', () => {
+  const p = lade((s) => { s.season = 4; s.seasonHistory = []; s.players[0].duels.titles = [1, 2].map((mode) => ({ season: 1, mode, kind: 'open', regionId: 'eu' })); });
+  assert.deepEqual(p.titel.filter((t) => t.saison === 1).map((t) => t.turnier), ['1v1 Open', '1v1 Open', '2v2 Open', '2v2 Open']);
+});
+
+test('the player record does not count a win twice', () => {
+  const vorher = lade();
+  const p = lade((s) => { s.players[0].duels.titles = [{ season: 1, mode: 1, kind: 'finals', regionId: null }, { season: 1, mode: 1, kind: 'open', regionId: 'eu' }]; });
+  assert.deepEqual(p.titel, vorher.titel);
+  assert.deepEqual(p.ich.plaetze, vorher.ich.plaetze);
 });
 
 test('a title without a matching tournament is not lost', () => {

@@ -25,10 +25,11 @@ function saisonsVon(state, archiv) {
     fixtures: h.fixtures || [], clubAmEnde: h.userTeamId, teams: h.teams || [], players: h.players || [],
   }));
   const events = state.events || [];
+  const duelle = state.duels && (state.duels.season == null || state.duels.season === state.season) ? state.duels.events : null;
   // The hub leaves last season's tournaments in regionEvents.
   const beginn = events.map((e) => e.startDate).sort()[0];
   const jetzt = {
-    nr: state.season, events, duelle: (state.duels && state.duels.events) || [], andere: beginn ? flach(state.regionEvents).filter((e) => e.startDate >= beginn) : [],
+    nr: state.season, events, duelle: duelle || [], andere: beginn ? flach(state.regionEvents).filter((e) => e.startDate >= beginn) : [],
     fixtures: state.fixtures || [], clubAmEnde: state.userTeamId, teams: state.teams || [], players: state.players || [],
   };
   return [...alte, jetzt].sort((a, b) => a.nr - b.nr).map((s) => ({ ...s, jahr: jahrVon(s.events.find((e) => e.kind === 'worlds')) }));
@@ -56,7 +57,7 @@ function clubImTurnier(saison, event, ich) {
 const platzVon = (event, club) => ((event.standings || []).find((x) => x.teamId === club) || {}).placement || null;
 
 function duellePlaetze(saisons, ich) {
-  return saisons.flatMap((s) => s.duelle.flatMap((e) => {
+  const plaetze = saisons.flatMap((s) => s.duelle.flatMap((e) => {
     const p = (e.placings || []).find((x) => (x.playerIds || []).includes(ich));
     if (!p) return [];
     const andererId = p.playerIds.find((id) => id !== ich);
@@ -65,6 +66,17 @@ function duellePlaetze(saisons, ich) {
     const partner = e.mode === 2 ? (bekannt ? bekannt.name : String(p.name || '').split(' & ').find((n) => n !== eigener)) : null;
     return [{ modus: `${e.mode}v${e.mode}`, finale: e.kind === 'finals', platz: p.place, saison: s.nr, jahr: jahrVon(e), datum: e.startDate, partner: partner || null }];
   }));
+  // Wins also stay in the player record, even for seasons the hub has not archived.
+  const jetzt = saisons[saisons.length - 1];
+  const spieler = jetzt.players.find((x) => x.id === ich);
+  for (const sieg of (spieler && spieler.duels && spieler.duels.titles) || []) {
+    const modus = `${sieg.mode}v${sieg.mode}`, finale = sieg.kind === 'finals';
+    if (!jetzt.jahr || plaetze.some((p) => p.saison === sieg.season && p.modus === modus && p.finale === finale)) continue;
+    const jahr = jetzt.jahr - (jetzt.nr - sieg.season);
+    // The record has no date. This one only puts the win in the right order: Opens in summer, finals at the end.
+    plaetze.push({ modus, finale, platz: 1, saison: sieg.season, jahr, datum: `${jahr}-${finale ? '09' : '07'}-0${sieg.mode}`, partner: null });
+  }
+  return plaetze;
 }
 
 function duelTitel(state, archiv) {
@@ -92,12 +104,23 @@ function titelFuerPlatz(event, platz) {
   return null;
 }
 
+// The hub awards 3v3 titles only for the current season. What it missed before is added from the tournaments you played.
 function clubTitel(spieler, gespielt) {
-  return (spieler.titles || []).filter((t) => !t.id && TITEL[t.k]).map((t) => {
+  const vergeben = (spieler.titles || []).filter((t) => !t.id && TITEL[t.k]);
+  const schluessel = (t) => `k:${t.k}:${t.y}:${t.h || ''}`;
+  const alle = new Map(vergeben.map((t) => [schluessel(t), t]));
+  for (const g of gespielt) {
+    const major = g.event.kind === 'major', h = austragungsort(g.event);
+    // Without a clear host the hub may have awarded this title under another name.
+    if (major && !h) continue;
+    const t = { k: titelFuerPlatz(g.event, g.platz), y: g.jahr, ...(major && { h }) };
+    if (t.k && t.y && !alle.has(schluessel(t))) alle.set(schluessel(t), { ...t, nachgetragen: true });
+  }
+  return [...alle].map(([key, t]) => {
     const art = TITEL[t.k];
     const quelle = gespielt.find((g) => g.jahr === t.y && titelFuerPlatz(g.event, g.platz) === t.k && (!t.h || austragungsort(g.event) === t.h));
     return {
-      key: `k:${t.k}:${t.y}:${t.h || ''}`,
+      key, nachgetragen: !!t.nachgetragen,
       id: t.h === 'Paris' ? art.id.replace('Major_1', 'Major_2') : art.id,
       text: `RLCS ${t.y} ${t.h ? t.h + ' ' : ''}${art.text}`,
       modus: '3v3', stufe: art.stufe, jahr: t.y, saison: quelle ? quelle.saison : null, turnier: quelle ? quelle.event.name : null, datum: quelle ? quelle.event.startDate : '',
@@ -110,7 +133,7 @@ function aktiverTitel(state, titel) {
   const gewaehlt = state.locker && titel.find((t) => t.key === state.locker.title);
   if (gewaehlt) return gewaehlt.key;
   const rang = (t) => TITEL[t.key.split(':')[1]].rang;
-  const hoechster = titel.filter((t) => t.modus === '3v3').reduce((a, b) => (!a || rang(b) > rang(a) || (rang(b) === rang(a) && b.jahr >= a.jahr) ? b : a), null);
+  const hoechster = titel.filter((t) => t.modus === '3v3' && !t.nachgetragen).reduce((a, b) => (!a || rang(b) > rang(a) || (rang(b) === rang(a) && b.jahr >= a.jahr) ? b : a), null);
   return hoechster && hoechster.key;
 }
 
@@ -185,20 +208,31 @@ function teamVon(state, saisons, starter) {
   };
 }
 
-function profil(state, archiv, { starter } = {}) {
-  const saisons = saisonsVon(state, archiv);
+function gespielteTurniere(state, saisons) {
   const ich = state.userPlayerId;
-  const gespielt = ich == null ? [] : saisons.flatMap((s) => s.events.filter((e) => e.stage === 'done').sort(zeitlich).flatMap((event) => {
+  return ich == null ? [] : saisons.flatMap((s) => s.events.filter((e) => e.stage === 'done').sort(zeitlich).flatMap((event) => {
     const clubId = clubImTurnier(s, event, ich);
     const platz = clubId == null ? null : platzVon(event, clubId);
     if (!platz) return [];
     const club = s.teams.find((t) => t.id === clubId) || (state.teams || []).find((t) => t.id === clubId) || {};
     return [{ event, platz, clubId, club: club.name || null, logo: club.logo || null, saison: s.nr, jahr: s.jahr }];
   }));
+}
+
+// Titles the hub does not know: 1v1, 2v2 and 3v3 from earlier seasons. titel.js brings them into the game.
+function zusatzTitel(state, archiv) {
+  const spieler = (state.players || []).find((p) => p.id === state.userPlayerId);
+  if (!spieler) return [];
+  return [...clubTitel(spieler, gespielteTurniere(state, saisonsVon(state, archiv))).filter((t) => t.nachgetragen), ...duelTitel(state, archiv)];
+}
+
+function profil(state, archiv, { starter } = {}) {
+  const saisons = saisonsVon(state, archiv);
+  const gespielt = gespielteTurniere(state, saisons);
   const eigener = ichVon(state, saisons, gespielt);
   const titel = eigener && [...clubTitel(eigener.spieler, gespielt), ...duelTitel(state, archiv)]
     .sort((a, b) => String(a.datum).localeCompare(String(b.datum)) || a.stufe - b.stufe);
   return { ich: eigener, team: teamVon(state, saisons, starter), titel, aktiv: titel && aktiverTitel(state, titel) };
 }
 
-module.exports = { profil, duelTitel };
+module.exports = { profil, zusatzTitel };

@@ -194,7 +194,7 @@ Same tiers and spelling as the Hub's 3v3 titles, each for 1v1 and 2v2:
 | Took part in the main field of the Open | RLCS 2027 1v1 Contender |
 
 - The year is the year in which the tournament ends. The Hub sends ID and text separately to the game (`RLCS_2026_Regional_Champion` with "RLCS 2028 Regional Champion"), so the year is right despite the 2026 in the ID.
-- Who took part is in the tournament placings (`placings` with `playerIds`). Titles from completed seasons count retroactively, as far as the save contains them.
+- Who took part is in the tournament placings (`placings` with `playerIds`). Titles from completed seasons count retroactively, as far as the save contains them. [user] This includes 3v3 titles, which the Hub itself only adds for the current season. They can be worn, but are never put on automatically.
 - The World Champion titles use Rocket League's real title IDs (`RLCS_2026_1v1_World_Champion`, `RLCS_2026_2v2_World_Champion`), the others use those of the matching 3v3 titles.
 - The Hub's title selection is still switched off in 0.2.0-beta.38, and it always takes the highest 3v3 title. RL Hub Ultimate makes the choice possible. If the Hub unlocks its locker, the titles show up there as well. The choice is made in one place, and both views show the same thing.
 - Titles stay in English in all languages, as in the game.
