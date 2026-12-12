@@ -1,4 +1,4 @@
-//! Fremde Programme, die dazugehören. Sie kommen immer von der offiziellen Seite und werden nur mit passender Prüfsumme ausgeführt.
+//! Third-party programs we depend on. They always come from the official source and only run if the checksum matches.
 
 pub struct Datei {
     pub name: &'static str,
@@ -7,7 +7,7 @@ pub struct Datei {
     pub sha256: &'static str,
 }
 
-/// Muss zu `addon/hub-version.json` passen, das prüft ein Test.
+/// Has to match `addon/hub-version.json`, a test checks that.
 pub const HUB_VERSION: &str = "0.2.0-beta.38";
 pub const HUB: Datei = Datei {
     name: "RLCareerHub-Setup-0.2.0-beta.38.exe",

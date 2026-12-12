@@ -1,4 +1,4 @@
-//! Verknüpfungen (`.lnk`) lesen und schreiben.
+//! Reads and writes shortcuts (`.lnk`).
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -28,7 +28,7 @@ impl Ziel {
 }
 
 fn link() -> Result<IShellLinkW> {
-    // SAFETY: Mehrfaches Initialisieren im selben Thread ist erlaubt, das Objekt wird von windows-rs verwaltet.
+    // SAFETY: initialising more than once on the same thread is allowed, and windows-rs manages the object.
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)
@@ -42,7 +42,7 @@ fn text(puffer: &[u16]) -> String {
 pub fn lesen(pfad: &Path) -> Result<Ziel> {
     let link = link()?;
     let (mut programm, mut argumente, mut ordner, mut symbol, mut symbol_nr) = ([0; 1024], [0; 1024], [0; 1024], [0; 1024], 0);
-    // SAFETY: Alle Puffer leben bis nach den Aufrufen, ihre Länge geht als Slice mit.
+    // SAFETY: all buffers outlive the calls, and their length is passed along as a slice.
     unsafe {
         link.cast::<IPersistFile>()?.Load(&HSTRING::from(pfad), STGM_READWRITE)?;
         link.GetPath(&mut programm, std::ptr::null_mut(), 0)?;
@@ -59,11 +59,11 @@ pub fn lesen(pfad: &Path) -> Result<Ziel> {
     })
 }
 
-/// Ändert eine vorhandene Verknüpfung oder legt sie an. Andere Eigenschaften einer vorhandenen bleiben stehen.
+/// Changes an existing shortcut or creates it. Other properties of an existing one are kept.
 pub fn schreiben(pfad: &Path, ziel: &Ziel) -> Result<()> {
     let link = link()?;
     let datei = link.cast::<IPersistFile>()?;
-    // SAFETY: Die HSTRINGs leben jeweils bis zum Ende des Aufrufs.
+    // SAFETY: each HSTRING lives until its call ends.
     unsafe {
         if pfad.is_file() {
             datei.Load(&HSTRING::from(pfad), STGM_READWRITE)?;
@@ -77,7 +77,7 @@ pub fn schreiben(pfad: &Path, ziel: &Ziel) -> Result<()> {
 }
 
 fn bekannter_ordner(id: &GUID) -> Option<PathBuf> {
-    // SAFETY: Windows gibt einen eigenen, nullterminierten Puffer zurück, der hier wieder freigegeben wird.
+    // SAFETY: Windows returns its own null-terminated buffer, which is freed here.
     unsafe {
         let roh = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
         let pfad = roh.to_string().ok().map(PathBuf::from);
@@ -98,24 +98,24 @@ pub fn taskleiste() -> Option<PathBuf> {
     Some(bekannter_ordner(&FOLDERID_RoamingAppData)?.join(r"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"))
 }
 
-/// Desktop und Startmenü für alle Benutzer. Ändern darf sie nur ein Administrator.
+/// Desktop and start menu for all users. Only an administrator may change them.
 pub fn fuer_alle() -> Vec<PathBuf> {
     [FOLDERID_PublicDesktop, FOLDERID_CommonPrograms].iter().filter_map(bekannter_ordner).collect()
 }
 
-/// Programme von Windows immer mit vollem Pfad, sonst gewinnt eine gleichnamige Datei neben unserer EXE.
+/// Always use the full path for Windows programs, otherwise a file with the same name next to our EXE wins.
 pub fn system32(name: &str) -> PathBuf {
     bekannter_ordner(&FOLDERID_System).unwrap_or_else(|| r"C:\Windows\System32".into()).join(name)
 }
 
-/// GitHub nennt den Temp-Ordner in Kurzform (`RUNNER~1`), Windows schreibt in Verknüpfungen aber die lange.
+/// GitHub reports the temp folder in its short form (`RUNNER~1`), but Windows stores the long one in shortcuts.
 #[cfg(test)]
 pub fn probeordner() -> tempfile::TempDir {
     let temp = std::fs::canonicalize(std::env::temp_dir()).unwrap();
     tempfile::tempdir_in(temp.to_string_lossy().trim_start_matches(r"\\?\")).unwrap()
 }
 
-/// Alle Verknüpfungen in den Ordnern und ihren direkten Unterordnern, die auf `programm` zeigen.
+/// All shortcuts in the folders and their direct subfolders that point to `programm`.
 pub fn die_zeigen_auf(programm: &Path, ordner: &[PathBuf]) -> Vec<PathBuf> {
     let inhalt = |p: &Path| std::fs::read_dir(p).into_iter().flatten().flatten().map(|e| e.path()).collect::<Vec<_>>();
     let gleich = |a: &Path| a.to_string_lossy().to_lowercase() == programm.to_string_lossy().to_lowercase();
@@ -147,7 +147,7 @@ mod tests {
         std::fs::create_dir(&unter).unwrap();
         std::fs::copy(&lnk, unter.join("Zweite.lnk")).unwrap();
         std::fs::write(ordner.path().join("kaputt.lnk"), b"nichts").unwrap();
-        let mut treffer = die_zeigen_auf(Path::new(&exe.to_string_lossy().to_uppercase()), &[ordner.path().into(), "Z:\\gibt es nicht".into()]);
+        let mut treffer = die_zeigen_auf(Path::new(&exe.to_string_lossy().to_uppercase()), &[ordner.path().into(), "Z:\\does not exist".into()]);
         treffer.sort();
         assert_eq!(treffer, [unter.join("Zweite.lnk"), lnk.clone()]);
 

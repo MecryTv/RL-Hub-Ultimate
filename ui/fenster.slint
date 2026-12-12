@@ -1,4 +1,4 @@
-// Fenster für Installation, Update und Deinstallation. Farben und Maße aus dem abgenommenen Entwurf.
+// Windows for installing, updating and uninstalling. Colors and sizes come from the approved design.
 
 export global T {
     in property <string> sprache: "en";
@@ -146,7 +146,7 @@ component Wahl inherits Rectangle {
     Schrift { x: T.rtl ? 16px : 50px; y: 36px; width: parent.width - 66px; height: 46px; text: root.text; font-size: 14px; color: Farbe.leise; wrap: word-wrap; }
 }
 
-// Ladebalken: der Boost-Schweif aus dem Logo, der Ball rollt mit.
+// Progress bar: the boost trail from the logo, with the ball rolling along.
 component Schweif inherits Rectangle {
     in property <float> anteil;
     property <length> lang: 17px + (root.width - 34px) * clamp(root.anteil, 0, 1);
@@ -260,7 +260,7 @@ export component Assistent inherits Window {
     Rectangle {
         WindowMoveArea { height: 60px; y: 0px; }
 
-        // Linke Seite mit Logo und Schritten
+        // Left side with logo and steps
         Rectangle {
             x: T.rtl ? parent.width - self.width : 0px;
             width: 292px;
@@ -285,7 +285,7 @@ export component Assistent inherits Window {
             }
         }
 
-        // Rechte Seite
+        // Right side
         Rectangle {
             x: T.rtl ? 38px : 330px;
             y: 38px;
@@ -388,7 +388,7 @@ export component Assistent inherits Window {
                 Haken { text: root.erweiterung ? T.s("Start RL Career Hub now") : T.s("Start RL Hub Ultimate now"); an <=> root.jetzt-starten; }
             }
 
-            // Knöpfe unten
+            // Buttons at the bottom
             HorizontalLayout {
                 y: parent.height - 40px;
                 height: 40px;
@@ -412,7 +412,7 @@ export component Assistent inherits Window {
     }
 }
 
-// Kleines Fenster für Update, Deinstallation und Meldungen
+// Small window for updates, uninstalling and messages
 export component Klein inherits Window {
     title: "RL Hub Ultimate";
     icon: @image-url("../assets/logo.png");

@@ -1,5 +1,5 @@
-//! Startet den Hub mit offenem Inspector und lädt darüber das Addon in seinen Hauptprozess.
-//! Der Inspector lauscht nur auf 127.0.0.1, das Addon schließt ihn nach einer Sekunde wieder.
+//! Starts the hub with an open inspector and uses it to load the addon into the main process.
+//! The inspector only listens on 127.0.0.1, and the addon closes it after one second.
 
 use serde_json::{Value, json};
 use std::io::{Read, Write};
@@ -15,7 +15,7 @@ const PAUSE: Duration = Duration::from_millis(100);
 pub fn ausdruck(addon: &Path) -> String {
     let main = json!(addon.join("main.js").to_string_lossy());
     let ordner = json!(addon.to_string_lossy());
-    format!("process.mainModule ? process.mainModule.require({main}).attach({{ ordner: {ordner} }}) : 'warte'")
+    format!("process.mainModule ? process.mainModule.require({main}).attach({{ ordner: {ordner} }}) : 'wait'")
 }
 
 fn verbinden(port: u16) -> std::io::Result<TcpStream> {
@@ -58,7 +58,7 @@ fn auswerten(ws: &mut WebSocket<TcpStream>, id: u32, ausdruck: &str) -> Result<S
         }
         let fehler = &antwort["result"]["exceptionDetails"];
         if !fehler.is_null() {
-            return Err(fehler["exception"]["description"].as_str().unwrap_or("Fehler im Addon").to_owned());
+            return Err(fehler["exception"]["description"].as_str().unwrap_or("Error in the addon").to_owned());
         }
         return Ok(antwort["result"]["result"]["value"].as_str().unwrap_or_default().to_owned());
     }
@@ -69,7 +69,7 @@ fn verbunden(port: u16, adresse: String) -> Result<WebSocket<TcpStream>, String>
     tungstenite::client(adresse, strom).map(|(ws, _)| ws).map_err(|e| e.to_string())
 }
 
-/// Sonst schließt ihn das Addon. Offen dürfte er nicht bleiben, darüber kann jedes lokale Programm Code im Hub ausführen.
+/// Normally the addon does this. It must not stay open: any local program could run code in the hub through it.
 fn inspector_schliessen(port: u16) {
     const ZU: &str = "setTimeout((i) => i.close(), 100, process.mainModule ? process.mainModule.require('inspector') : require('inspector')), 'ok'";
     if let Some(mut ws) = debugger_adresse(port).and_then(|a| verbunden(port, a).ok()) {
@@ -87,7 +87,7 @@ pub fn starten(hub: &Path, addon: &Path) -> Result<(), String> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|e| format!("Der Hub ließ sich nicht starten: {e}"))?;
+        .map_err(|e| format!("The hub could not be started: {e}"))?;
 
     let ergebnis = addon_laden(&mut kind, port, &ausdruck(addon));
     if ergebnis.is_err() {
@@ -98,11 +98,11 @@ pub fn starten(hub: &Path, addon: &Path) -> Result<(), String> {
 
 fn addon_laden(kind: &mut Child, port: u16, ausdruck: &str) -> Result<(), String> {
     let beginn = Instant::now();
-    let mut letzter = String::from("Der Hub hat nicht geantwortet");
+    let mut letzter = String::from("The hub did not respond");
     let mut id = 0;
     while beginn.elapsed() < FRIST {
         if kind.try_wait().is_ok_and(|s| s.is_some()) {
-            return Err("Der Hub wurde gleich wieder beendet".into());
+            return Err("The hub closed again right away".into());
         }
         let Some(adresse) = debugger_adresse(port) else {
             std::thread::sleep(PAUSE);
@@ -119,7 +119,7 @@ fn addon_laden(kind: &mut Child, port: u16, ausdruck: &str) -> Result<(), String
         while beginn.elapsed() < FRIST {
             id += 1;
             match auswerten(&mut ws, id, ausdruck) {
-                Ok(s) if s == "ok" || s == "schon da" => return Ok(()),
+                Ok(s) if s == "ok" || s == "already loaded" => return Ok(()),
                 Ok(_) => {}
                 Err(e) => {
                     letzter = e;
@@ -144,9 +144,9 @@ mod tests {
         assert!(a.contains(r#"ordner: "D:\\Spiele\\Für 'mich'\\addon""#), "{a}");
     }
 
-    /// Läuft nur auf Zuruf gegen eine Probe-App: RLHU_PROBE=<exe> cargo test -- --ignored
+    /// Only on request, against a sample app: RLHU_PROBE=<exe> cargo test -- --ignored
     #[test]
-    #[ignore = "braucht RLHU_PROBE"]
+    #[ignore = "needs RLHU_PROBE"]
     fn laedt_das_addon_in_eine_laufende_app() {
         let app = std::env::var_os("RLHU_PROBE").expect("RLHU_PROBE");
         starten(Path::new(&app), &Path::new(env!("CARGO_MANIFEST_DIR")).join("addon")).unwrap();

@@ -7,7 +7,7 @@ const { spielstand, ICH } = require('./spielstand.js');
 const lade = (aendern = () => {}) => { const s = spielstand(); aendern(s); return profil(s, s.seasonHistory); };
 const platz = (p, art) => p.ich.plaetze.find((x) => x.art === art);
 
-test('beste Plätze zählen mit dem Club, für den man gespielt hat', () => {
+test('best placements count with the club you played for', () => {
   const p = lade();
   const open = platz(p, 'open');
   assert.equal(open.platz, 1);
@@ -17,13 +17,13 @@ test('beste Plätze zählen mit dem Club, für den man gespielt hat', () => {
   assert.deepEqual([major.platz, major.name, major.saison, major.clubs], [3, 'Boston Major', 1, [{ name: 'Adler', anzahl: 1 }]]);
 });
 
-test('ohne eigenes Spiel kein Platz, auch wenn der Club dabei war', () => {
+test('no placement without playing, even if the club took part', () => {
   const p = lade();
   assert.equal(platz(p, 'worlds').platz, null);
   assert.equal(platz(p, 'lcq').platz, null);
 });
 
-test('1v1 und 2v2 kommen aus den Platzierungen, mit Partner', () => {
+test('1v1 and 2v2 come from the placements, with partner', () => {
   const p = lade();
   assert.deepEqual([platz(p, 'worlds1v1').platz, platz(p, 'worlds1v1').saison], [1, 1]);
   assert.equal(platz(p, 'worlds2v2').platz, null);
@@ -31,12 +31,12 @@ test('1v1 und 2v2 kommen aus den Platzierungen, mit Partner', () => {
   assert.deepEqual([platz(q, 'worlds2v2').platz, platz(q, 'worlds2v2').partner], [2, 'Zwei']);
 });
 
-test('Saison ohne Einzelspiele zählt für den Club am Saisonende', () => {
+test('a season without single games counts for the club at the end of the season', () => {
   const p = lade((s) => { s.seasonHistory[0].fixtures = []; });
   assert.equal(platz(p, 'lcq').platz, 2);
 });
 
-test('Statistik: Karriere ist Vergangenes plus laufende Saison', () => {
+test('stats: career is the past plus the current season', () => {
   const { statistik } = lade().ich;
   assert.equal(statistik.saison.goals, 5);
   assert.equal(statistik.karriere.goals, 25);
@@ -44,14 +44,14 @@ test('Statistik: Karriere ist Vergangenes plus laufende Saison', () => {
   assert.equal(statistik.duelle.goals, 30);
 });
 
-test('Auszeichnungen und Stationen, neueste zuerst', () => {
+test('awards and clubs, newest first', () => {
   const { ich } = lade();
   assert.deepEqual(ich.auszeichnungen, [{ saison: 2, anzahl: 2 }, { saison: 1, anzahl: 1 }]);
   assert.deepEqual(ich.stationen.map((x) => [x.club, x.saisonVon, x.aktuell]), [['Chamäleons', 2, true], ['Biber', 1, false], ['Adler', 1, false]]);
   assert.equal(ich.stationen[2].bis, 'Boston Major');
 });
 
-test('Team: eigene Turniere des Clubs, Reste der Vorsaison nicht doppelt', () => {
+test('team: own tournaments of the club, leftovers from last season not twice', () => {
   const { team } = lade();
   assert.equal(team.club.name, 'Chamäleons');
   assert.deepEqual(team.turniere.map((t) => [t.name, t.saison, t.platz]), [['Open 1', 2, 1], ['Last Chance Qualifier', 1, 2], ['Open 2', 1, 1], ['Open 1', 1, 2]]);
@@ -59,17 +59,17 @@ test('Team: eigene Turniere des Clubs, Reste der Vorsaison nicht doppelt', () =>
   assert.deepEqual([team.laeuft.name, team.laeuft.stand], ['Lyon Major', 'playoffs']);
 });
 
-test('Team: Rangliste, Gleichstand teilt sich den Platz', () => {
+test('team: ranking, a tie shares the place', () => {
   const { team } = lade();
   assert.deepEqual([team.rang, team.punkte, team.rangRegion], [2, 40, 1]);
 });
 
-test('Team: Kader mit Startern zuerst, der eigene Spieler ist dabei', () => {
+test('team: roster with starters first, the own player is included', () => {
   const { kader } = lade().team;
   assert.deepEqual(kader.map((k) => [k.name, k.rating, k.start, k.ich]), [['Ich', 90, true, true], ['<b>Sechs</b>', 85, true, false], ['Fünf', 80, true, false]]);
 });
 
-test('Titel stehen in zeitlicher Reihenfolge beim Turnier, in dem sie verdient wurden', () => {
+test('titles are listed in order of time with the tournament they were earned in', () => {
   const { titel } = lade();
   assert.deepEqual(titel.map((t) => [t.text, t.turnier, t.saison]), [
     ['RLCS 2027 Contender', 'Open 1', 1],
@@ -86,7 +86,7 @@ test('Titel stehen in zeitlicher Reihenfolge beim Turnier, in dem sie verdient w
   assert.equal(titel[2].key, 'k:major_contender:2027:Boston');
 });
 
-test('Duell-Titel: Schlüssel und echte Titel-IDs', () => {
+test('duel titles: keys and real title IDs', () => {
   const s = spielstand();
   const t = duelTitel(s, s.seasonHistory);
   const wm = t.find((x) => x.key === 'rlhu:1v1:worlds_champion:2027');
@@ -95,12 +95,12 @@ test('Duell-Titel: Schlüssel und echte Titel-IDs', () => {
   assert.equal(new Set(t.map((x) => x.key)).size, t.length);
 });
 
-test('ein Titel ohne passendes Turnier geht nicht verloren', () => {
+test('a title without a matching tournament is not lost', () => {
   const { titel } = lade((s) => s.players[0].titles.push({ k: 'worlds_champion', y: 2030 }, { k: 'worlds_elite', y: 2021, id: 'RLCS_X_Elite' }));
   assert.deepEqual(titel.filter((t) => !t.turnier).map((t) => t.key), ['k:worlds_champion:2030:']);
 });
 
-test('neue Karriere ohne Turniere und Manager-Karriere öffnen ohne Fehler', () => {
+test('a new career without tournaments and a manager career open without errors', () => {
   const neu = lade((s) => Object.assign(s, { season: 1, seasonHistory: [], events: [], regionEvents: undefined, fixtures: [], duels: undefined, ranking: {}, players: [{ id: ICH, name: 'Ich', teamId: 12, rating: 60 }] }));
   assert.ok(neu.ich.plaetze.every((x) => x.platz === null));
   assert.deepEqual(neu.titel, []);
@@ -112,20 +112,20 @@ test('neue Karriere ohne Turniere und Manager-Karriere öffnen ohne Fehler', () 
   assert.equal(chef.team.club.name, 'Chamäleons');
 });
 
-test('ohne Club gibt es kein Team, aber den eigenen Reiter', () => {
+test('without a club there is no team, but still the own tab', () => {
   const p = lade((s) => { s.userTeamId = -1; });
   assert.equal(p.team, null);
   assert.equal(platz(p, 'open').platz, 1);
 });
 
-test('aktiver Titel: die Wahl, sonst wie der Hub der höchste 3v3-Titel', () => {
+test('active title: the choice, otherwise the highest 3v3 title like the hub', () => {
   assert.equal(lade().aktiv, 'k:major_contender:2027:Boston');
   assert.equal(lade((s) => s.players[0].titles.push({ k: 'worlds_contender', y: 2027 }, { k: 'major_champion', y: 2026, h: 'Paris' })).aktiv, 'k:major_champion:2026:Paris');
   assert.equal(lade((s) => { s.locker = { title: 'rlhu:1v1:worlds_champion:2027' }; }).aktiv, 'rlhu:1v1:worlds_champion:2027');
-  assert.equal(lade((s) => { s.locker = { title: 'gibt es nicht' }; }).aktiv, 'k:major_contender:2027:Boston');
+  assert.equal(lade((s) => { s.locker = { title: 'does not exist' }; }).aktiv, 'k:major_contender:2027:Boston');
   assert.equal(lade((s) => { s.players[0].titles = []; }).aktiv, null);
 });
 
-test('Saison-MVP aus den Erfolgen, nur der eigene', () => {
+test('season MVP from the honours, only your own', () => {
   assert.deepEqual(lade((s) => { s.honours = ['Saison 1: Adler ist Weltmeister  |  MVP: Ich (19 MVPs)', 'Saison 2: Biber ist Weltmeister  |  MVP: Ichabod (3 MVPs)', 'RLCS 1v1']; }).ich.saisonMvp, [1]);
 });

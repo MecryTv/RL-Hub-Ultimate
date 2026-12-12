@@ -1,9 +1,9 @@
-//! Texte in den sechs Sprachen des Hubs. Schlüssel ist der englische Text.
+//! Texts in the hub's six languages. The English text is the key.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-/// Reihenfolge der Übersetzungen in `texte.json`, Englisch steht im Schlüssel.
+/// Order of the translations in `texte.json`, English is the key.
 const CODES: [&str; 5] = ["de", "es", "pt", "fr", "ar"];
 pub const SPRACHEN: [(&str, &str); 6] = [("en", "English"), ("es", "Español"), ("pt", "Português (Brasil)"), ("fr", "Français"), ("de", "Deutsch"), ("ar", "العربية")];
 
@@ -40,11 +40,11 @@ mod tests {
         let quellen = [include_str!("../ui/fenster.slint"), include_str!("ablauf.rs"), include_str!("fenster.rs"), include_str!("main.rs")].concat();
         let benutzt = |k: &str| quellen.contains(&format!("\"{k}\""));
         for schluessel in TEXTE.keys() {
-            assert!(benutzt(schluessel), "nicht mehr benutzt: {schluessel}");
+            assert!(benutzt(schluessel), "no longer used: {schluessel}");
         }
         for stueck in include_str!("../ui/fenster.slint").split("T.s(\"").skip(1) {
             let schluessel = stueck.split('"').next().unwrap();
-            assert!(TEXTE.contains_key(schluessel), "fehlt: {schluessel}");
+            assert!(TEXTE.contains_key(schluessel), "missing: {schluessel}");
         }
     }
 

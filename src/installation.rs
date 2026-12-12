@@ -1,4 +1,4 @@
-//! Legt RL Hub Ultimate in einem Ordner ab, stellt Verknüpfungen um und macht beides wieder rückgängig.
+//! Puts RL Hub Ultimate into a folder, redirects shortcuts and undoes both again.
 
 use crate::verknuepfung::{self, Ziel};
 use serde::{Deserialize, Serialize};
@@ -23,7 +23,7 @@ pub enum Art {
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 pub struct Umgestellt {
     pub pfad: PathBuf,
-    /// Leer, wenn es die Verknüpfung vorher nicht gab.
+    /// Empty if the shortcut did not exist before.
     pub vorher: Option<Ziel>,
 }
 
@@ -36,12 +36,12 @@ pub struct Installation {
     pub verknuepfungen: Vec<Umgestellt>,
 }
 
-/// Orte auf diesem PC. Tests setzen eigene ein.
+/// Places on this PC. Tests use their own.
 pub struct Umgebung {
     pub desktop: PathBuf,
     pub startmenue: PathBuf,
     pub taskleiste: PathBuf,
-    /// Schlüssel unter HKCU für Windows „Apps“
+    /// Key under HKCU for "Apps" in the Windows settings
     pub eintrag: String,
 }
 
@@ -62,7 +62,7 @@ pub struct Auftrag {
     pub hub: PathBuf,
     pub desktop: bool,
     pub startmenue: bool,
-    /// Nur bei der Vollinstallation: Sprache, auf die der ganze Hub umgestellt wird
+    /// Full installation only: the language the whole hub is switched to
     pub sprache: String,
 }
 
@@ -76,7 +76,7 @@ pub fn vorhandene(u: &Umgebung) -> Option<(PathBuf, Installation)> {
     Some((ordner.clone(), lesen(&ordner)?))
 }
 
-/// Prüft durch Ausprobieren, ob wir hier schreiben dürfen, und räumt wieder auf.
+/// Tries out whether we may write here and cleans up after itself.
 pub fn beschreibbar(ordner: &Path) -> bool {
     let vorher = ordner.ancestors().find(|p| p.exists()).map(Path::to_path_buf);
     let probe = ordner.join(".rlhu-probe");
@@ -87,7 +87,7 @@ pub fn beschreibbar(ordner: &Path) -> bool {
     ok
 }
 
-/// Tauscht eine Datei aus, auch wenn sie gerade läuft. Die bisherige liegt danach als `.alt` daneben.
+/// Replaces a file, even while it is running. The previous one stays next to it as `.alt`.
 pub fn tauschen(ziel: &Path, quelle: &Path) -> io::Result<()> {
     let alt = ziel.with_extension("alt");
     let _ = fs::remove_file(&alt);
@@ -105,24 +105,24 @@ pub fn tauschen(ziel: &Path, quelle: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// Macht `tauschen` rückgängig. Läuft die bisherige EXE noch, lässt sie sich umbenennen, aber weder löschen noch überschreiben.
+/// Undoes `tauschen`. While the previous EXE is still running it can be renamed, but neither deleted nor overwritten.
 pub fn zurueckholen(ziel: &Path) -> io::Result<()> {
     fs::rename(ziel.with_extension("alt"), ziel)
 }
 
 fn ersetzen(ziel: &Path, quelle: &Path) -> io::Result<()> {
     tauschen(ziel, quelle)?;
-    // Läuft die alte noch, bleibt sie liegen und verschwindet beim nächsten Start.
+    // If the old one is still running, it stays and disappears on the next start.
     let _ = fs::remove_file(ziel.with_extension("alt"));
     Ok(())
 }
 
-/// Alles, was in dieser Version zu uns gehört.
+/// Everything that belongs to us in this version.
 fn eigene_dateien() -> Vec<PathBuf> {
     std::iter::once(EXE.into()).chain(ADDON.iter().map(|(name, _)| Path::new("addon").join(name))).collect()
 }
 
-/// Addon auspacken. Dateien, die es in dieser Version nicht mehr gibt, verschwinden.
+/// Unpacks the addon. Files that no longer exist in this version are removed.
 fn addon_schreiben(ordner: &Path, bisher: &[PathBuf]) -> io::Result<()> {
     fs::create_dir_all(ordner.join("addon"))?;
     for (name, inhalt) in ADDON {
@@ -136,7 +136,7 @@ fn addon_schreiben(ordner: &Path, bisher: &[PathBuf]) -> io::Result<()> {
 }
 
 fn speichern(ordner: &Path, i: &Installation) -> io::Result<()> {
-    // Erst daneben schreiben: Ein Absturz mittendrin darf das Verzeichnis nicht zerstören.
+    // Write next to it first: a crash halfway through must not destroy install.json.
     let neu = ordner.join("install.neu");
     fs::write(&neu, serde_json::to_vec_pretty(i)?)?;
     fs::rename(neu, ordner.join(VERZEICHNIS))
@@ -161,7 +161,7 @@ fn umstellen(u: &Umgebung, a: &Auftrag, stand: &mut Installation) -> io::Result<
             let ziel = Ziel::neu(&exe, &a.hub);
             let vorhandene = verknuepfung::die_zeigen_auf(&a.hub, &[u.desktop.clone(), u.startmenue.clone(), u.taskleiste.clone()]);
             if vorhandene.is_empty() {
-                // Ohne Verknüpfung käme niemand an die Funktionen heran.
+                // Without a shortcut nobody could reach the features.
                 return setze(u.startmenue.join("RL Career Hub.lnk"), &ziel);
             }
             for pfad in vorhandene {
@@ -175,7 +175,7 @@ fn umstellen(u: &Umgebung, a: &Auftrag, stand: &mut Installation) -> io::Result<
 fn zuruckstellen(ordner: &Path, i: &Installation) {
     let exe = ordner.join(EXE);
     for v in &i.verknuepfungen {
-        // Hat jemand die Verknüpfung inzwischen gelöscht oder selbst geändert, bleibt es dabei.
+        // If someone has deleted or changed the shortcut in the meantime, leave it that way.
         if !verknuepfung::lesen(&v.pfad).is_ok_and(|z| z.programm == exe) {
             continue;
         }
@@ -204,7 +204,7 @@ fn anmelden(u: &Umgebung, ordner: &Path, i: &Installation) -> io::Result<()> {
     schluessel.set_value("NoRepair", &1u32)
 }
 
-/// Verknüpfungen wieder auf eine Installation zeigen lassen, die schon einmal eingerichtet war.
+/// Points the shortcuts back to an installation that was set up before.
 fn wieder_anwenden(ordner: &Path, i: &Installation) {
     let exe = ordner.join(EXE);
     let ziel = Ziel::neu(&exe, if i.art == Art::Voll { &exe } else { &i.hub });
@@ -213,7 +213,7 @@ fn wieder_anwenden(ordner: &Path, i: &Installation) {
     }
 }
 
-/// Richtet ein, stellt um oder zieht um. Scheitert etwas, gilt wieder der Stand von vorher.
+/// Installs, switches the type or moves to another folder. If anything fails, the previous state is restored.
 pub fn einrichten(u: &Umgebung, a: &Auftrag, eigene_exe: &Path) -> io::Result<()> {
     let alt = vorhandene(u);
     if let Some((ordner, i)) = &alt {
@@ -262,9 +262,9 @@ pub fn einrichten(u: &Umgebung, a: &Auftrag, eigene_exe: &Path) -> io::Result<()
     ergebnis
 }
 
-/// Nach einem Update: Addon der neuen EXE auspacken und die Version eintragen. Alles andere bleibt.
+/// After an update: unpack the addon of the new EXE and record the version. Everything else stays.
 pub fn auffrischen(u: &Umgebung, ordner: &Path) -> io::Result<()> {
-    let mut stand = lesen(ordner).ok_or_else(|| Error::other("install.json fehlt"))?;
+    let mut stand = lesen(ordner).ok_or_else(|| Error::other("install.json is missing"))?;
     addon_schreiben(ordner, &stand.dateien)?;
     stand.dateien = eigene_dateien();
     stand.version = env!("CARGO_PKG_VERSION").into();
@@ -272,7 +272,7 @@ pub fn auffrischen(u: &Umgebung, ordner: &Path) -> io::Result<()> {
     anmelden(u, ordner, &stand)
 }
 
-/// Haben wir den Hub mitinstalliert, gab es nur unser Symbol. Nach dem Entfernen braucht er ein eigenes.
+/// If we installed the hub along with us, ours was the only icon. After removal the hub needs its own.
 fn hub_erreichbar_halten(u: &Umgebung, hub: &Path) {
     let orte = [vec![u.desktop.clone(), u.startmenue.clone(), u.taskleiste.clone()], verknuepfung::fuer_alle()].concat();
     if hub.is_file() && verknuepfung::die_zeigen_auf(hub, &orte).is_empty() {
@@ -284,9 +284,9 @@ fn abmelden(u: &Umgebung) {
     let _ = RegKey::predef(HKEY_CURRENT_USER).delete_subkey_all(&u.eintrag);
 }
 
-/// Entfernt nur, was wir selbst angelegt haben.
+/// Removes only what we created ourselves.
 pub fn entfernen(u: &Umgebung, ordner: &Path) -> io::Result<()> {
-    let stand = lesen(ordner).ok_or_else(|| Error::other("install.json fehlt"))?;
+    let stand = lesen(ordner).ok_or_else(|| Error::other("install.json is missing"))?;
     zuruckstellen(ordner, &stand);
     hub_erreichbar_halten(u, &stand.hub);
     dateien_loeschen(ordner, &stand)?;
@@ -304,7 +304,7 @@ fn dateien_loeschen(ordner: &Path, stand: &Installation) -> io::Result<()> {
         }
     }
     if let Some(e) = fehler {
-        // Das Verzeichnis bleibt, damit ein zweiter Versuch den Rest noch findet.
+        // install.json stays, so that a second attempt still finds the rest.
         return Err(e);
     }
     let _ = fs::remove_file(ordner.join(VERZEICHNIS));
@@ -313,7 +313,7 @@ fn dateien_loeschen(ordner: &Path, stand: &Installation) -> io::Result<()> {
     Ok(())
 }
 
-/// Der Hub kann seine Verknüpfungen bei einem eigenen Update neu anlegen. Dann wieder auf uns zeigen lassen.
+/// The hub may recreate its shortcuts during its own update. If so, point them back to us.
 pub fn erweiterung_auffrischen(ordner: &Path) {
     let Some(stand) = lesen(ordner).filter(|s| s.art == Art::Erweiterung) else { return };
     let ziel = Ziel::neu(&ordner.join(EXE), &stand.hub);
@@ -386,7 +386,7 @@ mod tests {
         assert!(ziel.join("addon/main.js").is_file() && ziel.join("addon/icon.ico").is_file());
         assert_eq!(pc.zeigt_auf(&pc.u.desktop.join("RL Hub Ultimate.lnk")), ziel.join(EXE));
         assert!(pc.u.startmenue.join("RL Hub Ultimate.lnk").is_file());
-        assert_eq!(pc.zeigt_auf(&pc.u.desktop.join("RL Career Hub.lnk")), pc.hub, "der normale Hub bleibt, wie er ist");
+        assert_eq!(pc.zeigt_auf(&pc.u.desktop.join("RL Career Hub.lnk")), pc.hub, "the normal hub stays as it is");
         assert_eq!(vorhandene(&pc.u).unwrap().0, ziel);
 
         entfernen(&pc.u, &ziel).unwrap();
@@ -434,7 +434,7 @@ mod tests {
         let lnk = pc.u.startmenue.join("RL Career Hub.lnk");
         assert_eq!(pc.zeigt_auf(&lnk), pc.ziel().join(EXE));
         entfernen(&pc.u, &pc.ziel()).unwrap();
-        assert_eq!(pc.zeigt_auf(&lnk), pc.hub, "der Hub bleibt erreichbar");
+        assert_eq!(pc.zeigt_auf(&lnk), pc.hub, "the hub stays reachable");
     }
 
     #[test]
@@ -462,7 +462,7 @@ mod tests {
     #[test]
     fn scheitern_laesst_nichts_halbes_zurueck() {
         let pc = pc();
-        let fehlt = pc.ordner.path().join("gibt es nicht.exe");
+        let fehlt = pc.ordner.path().join("does not exist.exe");
         assert!(einrichten(&pc.u, &pc.auftrag(Art::Erweiterung), &fehlt).is_err());
         assert!(!pc.ziel().exists() && vorhandene(&pc.u).is_none());
         assert_eq!(pc.zeigt_auf(&pc.u.desktop.join("RL Career Hub.lnk")), pc.hub);
@@ -474,7 +474,7 @@ mod tests {
             let pc = pc();
             einrichten(&pc.u, &pc.auftrag(art), &pc.exe).unwrap();
             let neu = pc.ordner.path().join("Woanders");
-            let fehlt = pc.ordner.path().join("gibt es nicht.exe");
+            let fehlt = pc.ordner.path().join("does not exist.exe");
             assert!(einrichten(&pc.u, &Auftrag { ordner: neu.clone(), ..pc.auftrag(Art::Voll) }, &fehlt).is_err());
             assert!(!neu.exists());
             let (ordner, stand) = vorhandene(&pc.u).unwrap();
@@ -490,7 +490,7 @@ mod tests {
     #[test]
     fn halb_ausgepacktes_addon_bleibt_nicht_liegen() {
         let pc = pc();
-        // Ein Ordner an der Stelle einer Addon-Datei lässt das Auspacken mittendrin scheitern.
+        // A folder in place of an addon file makes unpacking fail halfway through.
         let (letzte, _) = ADDON[ADDON.len() - 1];
         fs::create_dir_all(pc.ziel().join("addon").join(letzte).join("x")).unwrap();
         assert!(einrichten(&pc.u, &pc.auftrag(Art::Voll), &pc.exe).is_err());
@@ -556,7 +556,7 @@ mod tests {
         let noch_an = laeuft.try_wait().unwrap().is_none();
         laeuft.kill().unwrap();
         laeuft.wait().unwrap();
-        assert!(noch_an, "die Probe muss bis zum Ende laufen");
+        assert!(noch_an, "the sample has to keep running until the end");
     }
 
     #[test]
@@ -566,6 +566,6 @@ mod tests {
         assert!(beschreibbar(&tief));
         assert!(!ordner.path().join("a").exists());
         assert!(!beschreibbar(Path::new("relativ")));
-        assert!(!beschreibbar(Path::new(r"Z:\gibt\es\nicht")));
+        assert!(!beschreibbar(Path::new(r"Z:\does\not\exist")));
     }
 }

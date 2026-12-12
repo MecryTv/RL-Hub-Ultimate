@@ -1,15 +1,15 @@
 'use strict';
-// Bringt den im Profil gewählten Titel ins Spiel.
-// Die Titelauswahl des Hubs ist in 0.2.0-beta.38 abgeschaltet: Er übergibt matchTitleLines eine Kopie des Spielstands
-// mit locker: null und nimmt so immer den höchsten 3v3-Titel. Den echten Spielstand sieht er direkt davor in teamById.
+// Brings the title chosen in the profile into the game.
+// The hub's own title picker is switched off in 0.2.0-beta.38: it hands matchTitleLines a copy of the save
+// with locker: null and so always takes the highest 3v3 title. The real save passes through teamById right before that.
 const { duelTitel } = require('./karriere.js');
 
 function aktivieren({ engine, titles, log = () => {} }) {
   const stellen = { 'engine.matchTitleLines': engine.matchTitleLines, 'engine.teamById': engine.teamById, 'titles.choices': titles.choices };
-  for (const [name, f] of Object.entries(stellen)) if (typeof f !== 'function') throw new Error(`${name} fehlt in dieser Hub-Version`);
+  for (const [name, f] of Object.entries(stellen)) if (typeof f !== 'function') throw new Error(`${name} is missing in this hub version`);
 
-  // Ein Fehler hier darf kein Match aufhalten, dann gilt eben die Wahl des Hubs.
-  const oder = (f, sonst) => { try { return f(); } catch (e) { log(`Titel: ${e.message}`); return sonst(); } };
+  // An error here must not hold up a match, the hub's own choice applies then.
+  const oder = (f, sonst) => { try { return f(); } catch (e) { log(`Titles: ${e.message}`); return sonst(); } };
 
   let echt = null;
   const { teamById, matchTitleLines } = engine;

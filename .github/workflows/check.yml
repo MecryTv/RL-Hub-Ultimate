@@ -1,4 +1,4 @@
-name: Prüfen
+name: Check
 
 on:
   push:
@@ -17,22 +17,22 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - name: Addon
+      - name: Addon tests
         run: node --test "test/*.test.js"
-      # Einzelne Schritte: In einem gemeinsamen zählt nur der letzte Befehl.
-      - name: Rust-Tests
+      # Separate steps: in a shared one only the last command counts.
+      - name: Rust tests
         run: cargo test --locked
       - name: Clippy
         run: cargo clippy --locked --all-targets -- -D warnings
 
-  installation:
+  install:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - name: Bauen
+      - name: Build
         run: cargo build --release --locked
-      - name: Auf leerem Windows installieren, samt RL Career Hub und BakkesMod, und wieder entfernen
-        run: ./.github/installation-testen.ps1 target/release/rl-hub-ultimate.exe
+      - name: Install on a clean Windows with RL Career Hub and BakkesMod, then remove it again
+        run: ./.github/test-install.ps1 target/release/rl-hub-ultimate.exe

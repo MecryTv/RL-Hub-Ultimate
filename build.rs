@@ -1,6 +1,6 @@
 use std::{env, fs, path::Path};
 
-/// Schreibt eine Liste aller Dateien aus `addon/` samt Inhalt, damit die EXE sie beim Installieren auspacken kann.
+/// Writes a list of all files in `addon/` with their contents, so that the EXE can unpack them during installation.
 fn addon_einbetten() {
     println!("cargo:rerun-if-changed=addon");
     let mut dateien: Vec<_> = fs::read_dir("addon").unwrap().map(|e| e.unwrap().path()).collect();
@@ -20,7 +20,7 @@ fn addon_einbetten() {
 
 fn main() {
     addon_einbetten();
-    slint_build::compile("ui/fenster.slint").expect("Fenster übersetzen");
+    slint_build::compile("ui/fenster.slint").expect("compile the windows");
     println!("cargo:rerun-if-changed=assets/icon.ico");
     winresource::WindowsResource::new()
         .set_icon("assets/icon.ico")
@@ -28,5 +28,5 @@ fn main() {
         .set("FileDescription", "RL Hub Ultimate")
         .set("CompanyName", "MecryTv")
         .compile()
-        .expect("Programmsymbol einbetten");
+        .expect("embed the program icon");
 }

@@ -1,5 +1,5 @@
 (daten) => {
-  // Läuft im Hauptfenster des Hubs, bei jedem Laden der Seite neu.
+  // Runs in the hub's main window, again on every page load.
   const version = document.querySelector('.version-label');
   if (!version || version.querySelector('.rlhu-marke')) return;
   const marke = document.createElement('b');

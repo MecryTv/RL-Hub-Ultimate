@@ -12,43 +12,43 @@ const temp = (t) => {
   return ordner;
 };
 
-test('eine kaputte Funktion stoppt die nächste nicht', () => {
+test('a broken feature does not stop the next one', () => {
   const logs = [];
   let lief = false;
-  funktionen([['Kaputt', () => { throw new Error('Stelle fehlt'); }], ['Heil', () => { lief = true; }]], (m) => logs.push(m));
+  funktionen([['Broken', () => { throw new Error('part missing'); }], ['Fine', () => { lief = true; }]], (m) => logs.push(m));
   assert.equal(lief, true);
-  assert.deepEqual(logs, ['Kaputt ist aus: Stelle fehlt', 'Heil ist an']);
+  assert.deepEqual(logs, ['Broken is off: part missing', 'Fine is on']);
 });
 
-test('Teamfarbe nur mit der getesteten Hub-Version und erst nach dem Testmatch', () => {
+test('team color only with the tested hub version and only after the test match', () => {
   const frei = { getestet: '0.2.0-beta.38', teamfarbe: true };
   const gesperrt = { ...frei, teamfarbe: false };
   assert.equal(darfTeamfarbe('0.2.0-beta.38', frei), true);
   assert.equal(darfTeamfarbe('0.2.0-beta.39', frei), false);
   assert.equal(darfTeamfarbe(undefined, frei), false);
   assert.equal(darfTeamfarbe('0.2.0-beta.38', gesperrt), false);
-  assert.equal(darfTeamfarbe('0.2.0-beta.38', gesperrt, 'orange'), true, 'das Testmatch selbst');
+  assert.equal(darfTeamfarbe('0.2.0-beta.38', gesperrt, 'orange'), true, 'the test match itself');
   assert.equal(darfTeamfarbe('0.2.0-beta.39', gesperrt, 'orange'), false);
   assert.equal(darfTeamfarbe('0.2.0-beta.38', {}), false);
 });
 
-test('zweimal laden schadet nicht', (t) => {
+test('loading twice does no harm', (t) => {
   const ordner = path.join(temp(t), 'addon');
   fs.mkdirSync(ordner);
   assert.equal(attach({ ordner }), 'ok');
-  assert.equal(attach({ ordner }), 'schon da');
+  assert.equal(attach({ ordner }), 'already loaded');
 });
 
-test('Protokoll wird über 1 MB gekürzt und behält das Ende', (t) => {
+test('the log is cut above 1 MB and keeps its end', (t) => {
   const datei = path.join(temp(t), 'log.txt');
-  fs.writeFileSync(datei, 'a\n'.repeat(700000) + 'letzte Zeile\n');
-  protokoll(datei)('neu');
+  fs.writeFileSync(datei, 'a\n'.repeat(700000) + 'last line\n');
+  protokoll(datei)('new');
   const text = fs.readFileSync(datei, 'utf8');
   assert.ok(text.length < 300000, String(text.length));
-  assert.match(text, /letzte Zeile\n.* neu\n$/);
+  assert.match(text, /last line\n.* new\n$/);
 });
 
-test('Kennzeichnung je nach Installationsart', () => {
+test('label depends on the installation type', () => {
   assert.equal(marke(null), 'RL Hub Ultimate');
   assert.equal(marke({ art: 'voll' }), 'RL Hub Ultimate');
   assert.equal(marke({ art: 'erweiterung' }), '+ Ultimate');

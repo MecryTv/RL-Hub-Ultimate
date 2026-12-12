@@ -1,249 +1,249 @@
 # RL Hub Ultimate 0.1.0
 
-Stand 2026-12-12, Aufgabe W-0001. Status: vom Nutzer freigegeben am 2026-12-12, samt Titel-Reiter.
+As of 2026-12-12, task W-0001. Status: approved by the user on 2026-12-12, including the Title tab.
 
-Legende: **[Nutzer]** hat der Nutzer so entschieden. **[Vorschlag]** ist von Claude ergänzt und mit diesem Dokument zur Abnahme gestellt.
+Legend: **[user]** means the user decided this. **[proposal]** was added by Claude and is submitted with this document for approval.
 
-## Worum es geht
+## What this is about
 
-RL Hub Ultimate ist die eigene Version des RL Career Hub von MecryTv. Wer sie will, lädt eine `.exe` von GitHub, klickt sich durch wenige Schritte und hat alles, was dazugehört. Wer den RL Career Hub schon benutzt, kann ihn stattdessen nur erweitern und startet ihn weiter wie gewohnt.
+RL Hub Ultimate is MecryTv's own take on RL Career Hub, the app by STA & Elekid. Anyone who wants it downloads an `.exe` from GitHub, clicks through a few steps and has everything that belongs to it. Anyone who already uses the RL Career Hub can extend it instead and keeps starting it the usual way.
 
-Der Nutzer wollte ausdrücklich die schlanke Fassung: den normalen Hub plus wenige eigene Funktionen. Aus RL Career+ wird nichts übernommen.
+The user explicitly wanted the slim version: the normal Hub plus a few features of its own. Nothing is taken over from RL Career+.
 
-## Ziele
+## Goals
 
-1. Installer als eine `.exe`, Assistent Schritt für Schritt, installiert auch den RL Career Hub. Wer den Hub schon hat, wählt zwischen Vollinstallation und Erweiterung. [Nutzer]
-2. Updater, der neue Releases selbst erkennt, meldet und nach einem Klick installiert. [Nutzer]
-3. Zufällige Teamfarbe, auch für den Nutzer selbst. [Nutzer]
-4. Profilfenster hinter dem Namensschild mit den Reitern Ich, Team und Titel. [Nutzer]
-5. Titel für RLCS 1v1 und 2v2. [Nutzer]
-6. „RL Hub Ultimate“ in Hellblau mit Glow unter der Versionsnummer. [Nutzer]
-7. Alle Texte folgen der Sprache, die im Hub eingestellt ist. [Nutzer]
+1. Installer as a single `.exe`, a step-by-step wizard that also installs the RL Career Hub. If the Hub is already there, the user chooses between full installation and extension. [user]
+2. Updater that detects new releases on its own, announces them and installs after one click. [user]
+3. Random team color, for the user's own team too. [user]
+4. Profile window behind the nameplate with the tabs Me, Team and Title. [user]
+5. Titles for RLCS 1v1 and 2v2. [user]
+6. "RL Hub Ultimate" in light blue with a glow under the version number. [user]
+7. All texts follow the language set in the Hub. [user]
 
-## Was es nicht wird
+## What it will not be
 
-- Kein selbst getippter Titel. [Nutzer]
-- Keine Funktionen aus RL Career+ (Overlay, Crowd, EWC, Pro Life und so weiter).
-- Keine Änderung an den Dateien des Hubs und keine am Spielstand, außer dem gewählten Titel. Das gilt auch für die Erweiterung, sie ändert nur Verknüpfungen.
-- Kein macOS, kein Linux.
+- No self-typed title. [user]
+- No features from RL Career+ (overlay, crowd, EWC, Pro Life and so on).
+- No changes to the Hub's files and none to the save, except the chosen title. This also applies to the extension, which only changes shortcuts.
+- No macOS, no Linux.
 
-## Was nie passieren darf
+## What must never happen
 
-- Code, Bilder oder Logos aus dem Hub landen im öffentlichen Repo. Das gilt auch für Screenshots in der README, auf denen Club-Logos oder Spielerfotos zu sehen sind.
-- Ein Match wird mit vertauschtem Ergebnis gezählt.
-- Ein Spielstand geht verloren.
-- Der Hub startet nicht mehr, weil eine Zusatzfunktion kaputt ist.
-- Ein Fenster holt sich den Vordergrund, während Rocket League im Vollbild läuft.
+- Code, images or logos from the Hub end up in the public repo. This includes screenshots in the README that show club logos or player photos.
+- A match is counted with the result swapped.
+- A save is lost.
+- The Hub no longer starts because an add-on feature is broken.
+- A window grabs the foreground while Rocket League runs in fullscreen.
 
-## Was der Bauende wissen muss
+## What the builder needs to know
 
-Geprüft am RL Career Hub 0.2.0-beta.38:
+Checked against RL Career Hub 0.2.0-beta.38:
 
-- Der Hub ist eine Electron-App von STA & Elekid, Closed Source, verschleierter Code, keine Lizenz. Releases liegen öffentlich unter `Elekid123/RLCareerHub-releases`. `beta/build-config.json` steht auf `accessMode: public`. Der frühere Beta-Key dürfte damit entfallen, das ist auf einem frischen System zu prüfen.
-- Der offizielle Installer ist ein NSIS-Paket von electron-builder (278 MB) und läuft still mit `/S /currentuser /D=<Ordner>` (`/D=` als letztes Argument, ohne Anführungszeichen). Es gibt pro Windows-Benutzer nur eine Installation: Ein zweiter Ordner würde die vorhandene ersetzen.
-- Der Hub lässt sich mit `--inspect=<Port>` starten. Darüber kann man im Hauptprozess ein eigenes Modul laden und den Inspector wieder schließen. Die alte Version (privates Repo `MecryTv/RL-Career-Hub`, `src/launcher.js`, `src/inproc.js`) macht das seit beta.36 so und taugt als Nachschlagewerk.
-- Die Module des Hubs sind im Hauptprozess über den `require`-Cache erreichbar, etwa `engine/league.js` und `engine/titles.js` (Export `choices`, `chosen`, `matchLines`).
-- Im Hub-Fenster gibt es `window.I18N` mit `getLanguage()`, `setLanguage()`, `tl(text)` und `dir()`. Sprachen: Englisch, Deutsch, Spanisch, Portugiesisch, Französisch, Arabisch (von rechts nach links).
-- BakkesMod ist nötig, damit Ergebnisse gezählt werden. Offizielles Setup: `BakkesModSetup.exe` (11 MB) unter `bakkesmodorg/BakkesModInjectorCpp`. Es braucht Administratorrechte.
-- Die Bots, PyTorch und alles Weitere richtet der Hub selbst in seinem Einrichten-Reiter ein. Das bleibt so.
+- The Hub is an Electron app by STA & Elekid, closed source, obfuscated code, no license. Releases are public under `Elekid123/RLCareerHub-releases`. `beta/build-config.json` is set to `accessMode: public`. The former beta key should therefore no longer be needed, which has to be checked on a fresh system.
+- The official installer is an NSIS package from electron-builder (278 MB) and runs silently with `/S /currentuser /D=<folder>` (with spaces in the path, the whole `/D=` argument has to be in quotation marks). There is only one installation per Windows user: a second folder would replace the existing one.
+- The Hub can be started with `--inspect=<port>`. This lets you load your own module in the main process and close the inspector again. An earlier private version has done it this way since beta.36.
+- The Hub's modules can be reached in the main process through the `require` cache, for example `engine/league.js` and `engine/titles.js` (exports `choices`, `chosen`, `matchLines`).
+- The Hub window has `window.I18N` with `getLanguage()`, `setLanguage()`, `tl(text)` and `dir()`. Languages: English, German, Spanish, Portuguese, French, Arabic (right to left).
+- BakkesMod is needed for results to be counted. Official setup: `BakkesModSetup.exe` (11 MB) under `bakkesmodorg/BakkesModInjectorCpp`. It requires administrator rights.
+- The bots, PyTorch and everything else are set up by the Hub itself in its Setup tab. That stays as it is.
 
-## Wege, die zur Wahl standen
+## Options that were considered
 
-**Wie RL Hub Ultimate und der Hub zusammenkommen**
+**How RL Hub Ultimate and the Hub come together**
 
-1. **Zusatz zum offiziellen Hub (gewählt).** Der Installer holt den Hub beim Installieren von der offiziellen Release-Seite, RL Hub Ultimate lädt sich beim Start dazu. Der Nutzer merkt davon nichts außer dem Download. Nachteil: Ändert ein Hub-Update wichtige Stellen, muss nachgezogen werden.
-2. **Hub in die `.exe` einpacken.** Gleiches Ergebnis für den Spieler, auch ohne Internet. Dafür bräuchte es die Erlaubnis von STA & Elekid, denn das Repo ist öffentlich und der Hub hat keine Lizenz. Mit schriftlicher Erlaubnis ließe sich das später umstellen, ohne dass sich am Installer sonst etwas ändert.
-3. **Alles selbst nachbauen.** Monate Arbeit für etwas, das es schon gibt.
+1. **Add-on to the official Hub (chosen).** The installer fetches the Hub from the official release page during installation, and RL Hub Ultimate attaches itself at startup. The user notices nothing except the download. Downside: if a Hub update changes important places, the add-on has to be adjusted.
+2. **Bundle the Hub into the `.exe`.** Same result for the player, even without internet. This would need permission from STA & Elekid, because the repo is public and the Hub has no license. With written permission this could be switched later without changing anything else in the installer.
+3. **Rebuild everything ourselves.** Months of work for something that already exists.
 
-Der Wunsch des Nutzers war „der Hub soll schon drin sein, sodass man nur meine Version installieren muss“. Weg 1 erfüllt den zweiten Teil wörtlich, den ersten durch den automatischen Download.
+The user's wish was "the Hub should already be inside, so that you only have to install my version". Option 1 fulfills the second part literally and the first part through the automatic download.
 
-**Womit die Fenster gebaut werden**
+**What the windows are built with**
 
-1. **Rust mit Slint (gewählt).** Natives Fenster ohne Browser, kleine Datei, wenig RAM. Rahmenloses Fenster, Verläufe und Bilder sind vorgesehen. Gezeichnet wird mit dem Software-Renderer, der braucht keine Grafikkarte. Arabisch ist damit geprüft.
-2. **Rust mit Tauri/WebView2.** Die Entwürfe ließen sich eins zu eins übernehmen, dafür läuft ein Browser mit. Der Nutzer wollte Rust gerade wegen des RAM-Verbrauchs.
+1. **Rust with Slint (chosen).** Native window without a browser, small file, little RAM. Borderless windows, gradients and images are supported. Drawing uses the software renderer, which needs no graphics card. Arabic has been tested with it.
+2. **Rust with Tauri/WebView2.** The drafts could be taken over one to one, but a browser runs along with it. The user wanted Rust precisely because of RAM usage.
 
-## Aufbau
+## Structure
 
 ```
-RL-Hub-Ultimate-Setup.exe   (von GitHub)
-        |  installiert
+RL-Hub-Ultimate-Setup.exe   (from GitHub)
+        |  installs
         v
-<Ordner>\RL Hub Ultimate.exe   gleiche Datei, startet den Hub und beendet sich
-<Ordner>\addon\                JavaScript, das im Hub läuft
-<Ordner>\install.json          Version, Art, Hub-Ordner, installierte Dateien, Sprache
-<Ordner>\RL Career Hub\        nur, wenn vorher keiner da war
+<folder>\RL Hub Ultimate.exe   same file, starts the Hub and exits
+<folder>\addon\                JavaScript that runs inside the Hub
+<folder>\install.json          version, type, Hub folder, installed files, language
+<folder>\RL Career Hub\        only if there was none before
 ```
 
-Ein Rust-Programm mit vier Aufgaben. Ohne `install.json` daneben zeigt es den Assistenten, sonst startet es den Hub. `--update` und `--uninstall` gehören dazu, `--silent <Ordner>` für Tests. [Vorschlag]
+One Rust program with four jobs. Without an `install.json` next to it, it shows the wizard, otherwise it starts the Hub. `--update` and `--uninstall` are part of it, and `--silent <folder>` for tests. [proposal]
 
 ### Installer
 
-Entwurf B, siehe Mockup. Die allererste Frage ist die Sprache, voreingestellt ist immer Englisch. [Nutzer] Danach folgen Ordner, Verknüpfungen, Installieren und Fertig. Ist schon ein Hub da, kommt nach der Sprache der Schritt „Art“:
+Draft B, see mockup. The very first question is the language, with English always preselected. [user] Then come folder, shortcuts, install and done. If a Hub is already there, the "Type" step comes after the language:
 
-| | Vollinstallation | Erweiterung |
+| | Full installation | Extension |
 |---|---|---|
-| Gedacht für | eine eigene App | alle, die ihren RL Career Hub behalten wollen |
-| Name und Symbol | RL Hub Ultimate, auch im Fenstertitel und in der Taskleiste | RL Career Hub, alles wie bisher |
-| Verknüpfungen | eigene auf Desktop und im Startmenü, wählbar | keine neuen, die vorhandenen des Hubs starten ihn jetzt mit den Funktionen |
-| Der vorhandene Hub | startet über sein eigenes Symbol weiter ohne Zusatz | startet über sein Symbol mit Zusatz |
-| Unter der Versionsnummer | „RL Hub Ultimate“ | „+ Ultimate“ [Vorschlag] |
-| Sprache | Die gewählte gilt für alles, auch für den Hub selbst. [Nutzer] | Es bleibt die Sprache, die im RL Career Hub eingestellt ist. [Nutzer] |
-| Funktionen, Updates, Spielstände | gleich | gleich |
+| Meant for | an app of its own | everyone who wants to keep their RL Career Hub |
+| Name and icon | RL Hub Ultimate, also in the window title and in the taskbar | RL Career Hub, everything as before |
+| Shortcuts | its own on the desktop and in the Start menu, selectable | no new ones, the Hub's existing ones now start it with the features |
+| The existing Hub | keeps starting through its own icon without the add-on | starts through its icon with the add-on |
+| Under the version number | "RL Hub Ultimate" | "+ Ultimate" [proposal] |
+| Language | The chosen one applies to everything, including the Hub itself. [user] | The language set in the RL Career Hub stays. [user] |
+| Features, updates, saves | the same | the same |
 
-Vorausgewählt ist die Vollinstallation. Startet man das Setup später noch einmal, kann man umstellen. [Vorschlag]
+Full installation is preselected. If you run the setup again later, you can switch. [proposal]
 
-Technisch unterscheiden sich beide nur in Verknüpfungen, Name und Symbol. Bei der Erweiterung zeigen die vorhandenen Verknüpfungen „RL Career Hub“ (Desktop, Startmenü, Taskleiste) auf das Programm von RL Hub Ultimate, mit dem Symbol des Hubs. Die alten Ziele stehen in `install.json` und kommen beim Deinstallieren zurück. Wer die `RL Career Hub.exe` direkt im Ordner startet, bekommt den Hub ohne Zusatz.
+Technically the two differ only in shortcuts, name and icon. With the extension, the existing "RL Career Hub" shortcuts (desktop, Start menu, taskbar) point to the RL Hub Ultimate program, with the Hub's icon. The old targets are stored in `install.json` and come back on uninstall. Anyone who starts `RL Career Hub.exe` directly in its folder gets the Hub without the add-on.
 
-Die Schritte im Einzelnen:
+The steps in detail:
 
-1. **Ordner.** Installationsordner mit „Ändern“. Darunter, was dazugehört: RL Career Hub und BakkesMod, jeweils „schon da“ oder „wird geladen“ mit Größe.
-   - Vorgabe: neben einem vorhandenen Hub, sonst `%LOCALAPPDATA%\Programs\RL Hub Ultimate`. Ein Ordner ohne Schreibrechte wird mit Hinweis abgelehnt.
-2. **Verknüpfungen.** Desktop und Startmenü, beide vorausgewählt. Entfällt bei der Erweiterung.
-3. **Installieren.** Fortschritt als Boost-Schweif mit rollendem Ball. Abbrechen lässt keine halbe Installation zurück.
-4. **Fertig.** Häkchen „jetzt starten“.
+1. **Folder.** Installation folder with "Change". Below it, what belongs to it: RL Career Hub and BakkesMod, each either "already there" or "will be downloaded" with its size.
+   - Default: next to an existing Hub, otherwise `%LOCALAPPDATA%\Programs\RL Hub Ultimate`. A folder without write permission is rejected with a note.
+2. **Shortcuts.** Desktop and Start menu, both preselected. Skipped for the extension.
+3. **Install.** Progress shown as a boost trail with a rolling ball. Canceling leaves no half-finished installation behind.
+4. **Done.** Checkbox "start now".
 
-Regeln:
+Rules:
 
-- Ist ein Hub da, bleibt er in seinem Ordner. Ist er älter als die getestete Version, wird er dort aktualisiert. Ist er neuer, bleibt er unangetastet.
-- Ist keiner da, kommt die getestete Version nach `<Ordner>\RL Career Hub`. Die Verknüpfungen, die der Hub-Installer dabei selbst anlegt, entfernt RL Hub Ultimate wieder, damit es nur ein Symbol gibt. Nach dem Deinstallieren steht der Hub dafür im Startmenü. [Vorschlag]
-- Adresse, Größe und SHA-Prüfsumme des Hub-Installers und des BakkesMod-Setups stehen fest in der jeweiligen Version von RL Hub Ultimate. Stimmt die Prüfsumme nicht, wird nichts ausgeführt.
-- BakkesMod läuft über sein offizielles Setup, Windows fragt dafür einmal nach Administratorrechten. Lehnt man ab, geht die Installation ohne BakkesMod weiter und Schritt 4 sagt, was fehlt.
-- Ist die getestete Hub-Version nicht mehr online, nimmt der Installer die neueste offizielle und prüft sie mit der Prüfsumme, die GitHub zu deren Release nennt. Sie gilt dann als nicht getestet, siehe Teamfarbe.
-- Fragt der Hub beim ersten Start doch nach einem Beta-Key, ist das seine eigene Abfrage. Der Installer fragt nie danach.
-- Abgebrochene Downloads werden fortgesetzt.
-- Rocket League selbst wird nicht installiert. Fehlt es, sagt Schritt 4 das.
-- Eintrag unter Windows „Apps“. Die Deinstallation entfernt nur eigene Dateien. Hub, BakkesMod und Spielstände bleiben, das Fenster sagt das dazu. [Vorschlag]
-- Die `.exe` ist nicht signiert, ein Zertifikat kostet jährlich Geld. Windows zeigt deshalb beim ersten Start „Der Computer wurde durch Windows geschützt“. Die README erklärt, wie man weiterkommt.
+- If a Hub is there, it stays in its folder. If it is older than the tested version, it is updated there. If it is newer, it is left untouched.
+- If none is there, the tested version goes to `<folder>\RL Career Hub`. The shortcuts that the Hub installer creates on its own are removed again by RL Hub Ultimate, so that there is only one icon. After uninstalling, the Hub is available in the Start menu for that reason. [proposal]
+- Address, size and SHA checksum of the Hub installer and of the BakkesMod setup are fixed in the respective version of RL Hub Ultimate. If the checksum does not match, nothing is run.
+- BakkesMod runs through its official setup, and Windows asks once for administrator rights. If the user declines, the installation continues without BakkesMod and step 4 says what is missing.
+- If the tested Hub version is no longer online, the installer takes the newest official one and checks it against the checksum that GitHub lists for that release. It then counts as untested, see Team color.
+- If the Hub asks for a beta key on first start after all, that is its own prompt. The installer never asks for one.
+- Interrupted downloads are resumed.
+- Rocket League itself is not installed. If it is missing, step 4 says so.
+- Entry under Windows "Apps". Uninstalling removes only our own files. Hub, BakkesMod and saves stay, and the window says so. [proposal]
+- The `.exe` is not signed, because a certificate costs money every year. Windows therefore shows "Windows protected your PC" on first start. The README explains how to get past it.
 
 ### Start
 
-- Läuft der Hub schon, fragt RL Hub Ultimate, ob es ihn neu starten soll. Während eines Matches wird nicht neu gestartet.
-- Es startet den Hub, lädt das Addon, schließt den Inspector und beendet sich. Danach läuft kein eigener Prozess mehr.
-- Klappt das Laden nicht, läuft der Hub normal ohne Zusatz weiter, und eine Meldung sagt das.
-- Jede Funktion prüft beim Laden, ob sie ihre Stellen im Hub findet. Wenn nicht, schaltet sich nur diese Funktion ab und schreibt es ins Protokoll (`<Ordner>\log.txt`).
+- If the Hub is already running, RL Hub Ultimate asks whether it should restart it. It does not restart during a match.
+- It starts the Hub, loads the add-on, closes the inspector and exits. After that no process of its own keeps running.
+- If loading fails, the Hub keeps running normally without the add-on, and a message says so.
+- Each feature checks on loading whether it finds its places in the Hub. If not, only that feature switches itself off and writes this to the log (`<folder>\log.txt`).
 
 ### Updater
 
-Abgenommen wie im Mockup.
+Approved as in the mockup.
 
-- Prüft beim Hub-Start und danach stündlich das neueste normale Release von `MecryTv/RL-Hub-Ultimate`. Vorabversionen und Entwürfe zählen nicht.
-- Meldung unten rechts im Hub: Version, die ersten Punkte aus dem Release-Text, „Jetzt aktualisieren“ und „Später“. „Später“ gilt bis zum nächsten Hub-Start.
-- Während eines Matches ist „Jetzt aktualisieren“ gesperrt.
-- Nach dem Klick: herunterladen, Prüfsumme gegen die Angabe von GitHub prüfen, Hub schließen, Dateien tauschen, neu starten. Braucht das Release einen neueren Hub, wird er im selben Durchgang aktualisiert.
-- Geht etwas schief, bleibt die alte Version startbar.
-- Die eigene Update-Funktion des Hubs bleibt, wie sie ist. Aktualisiert sich der Hub damit selbst, startet er danach einmal ohne Zusatz. Ab dem nächsten Start über die Verknüpfung ist alles wieder da. Schreibt der Hub-Installer dabei die Verknüpfungen neu, stellt RL Hub Ultimate die Erweiterung wieder her. [Vorschlag]
+- Checks at Hub start and then every hour for the newest regular release of `MecryTv/RL-Hub-Ultimate`. Pre-releases and drafts do not count.
+- Notice at the bottom right of the Hub: version, the first points from the release text, "Update now" and "Later". "Later" applies until the next Hub start.
+- "Update now" is disabled during a match.
+- After the click: download, check the checksum against the one given by GitHub, close the Hub, swap the files, restart. If the release needs a newer Hub, it is updated in the same pass.
+- If something goes wrong, the old version stays startable.
+- The Hub's own update function stays as it is. If the Hub updates itself with it, it starts once without the add-on afterwards. From the next start through the shortcut, everything is back. If the Hub installer rewrites the shortcuts in the process, RL Hub Ultimate restores the extension. [proposal]
 
-### Teamfarbe
+### Team color
 
-Heute sitzt der Nutzer immer in Team 0, also Blau. Der Hub schreibt das in die Match-Vorgabe (`rlbot_match.json`, Feld `team` je Auto), das Plugin meldet das Ergebnis über `last_result.json` zurück (`teamGoals`, `oppGoals`, `team` je Spieler).
+Today the user always sits in team 0, which is blue. The Hub writes this into the match setup (`rlbot_match.json`, field `team` per car), and the plugin reports the result back through `last_result.json` (`teamGoals`, `oppGoals`, `team` per player).
 
-- Für jede Serie wird ausgelost, ob die eigene Mannschaft Blau oder Orange ist, 50 zu 50. Innerhalb einer Serie bleibt die Farbe, auch nach einem Neustart des Hubs. [Vorschlag]
-- Die Auslosung hängt fest an der Serie, sie lässt sich also jederzeit neu ausrechnen und muss nicht gespeichert werden.
-- Sie läuft nur mit einer Hub-Version, die für das jeweilige Release getestet wurde. Bei jeder anderen bleibt man Blau, alles Übrige funktioniert weiter. [Vorschlag]
-- Das gilt für 3v3, 2v2 und 1v1 in der Karriere. Beim Zusehen bleibt es bei Blau, denn dort nimmt der Hub fest Team 0 als eigenes und würde das Ergebnis vertauschen. Trainings bleiben, wie sie sind.
-- Getauscht werden müssen: die Teams der Autos, Namen und Farben auf der Anzeigetafel, die Punktezeile oben, Taktik- und Anstoßbefehle an das eigene Team. Das Ergebnis braucht keinen Rücktausch, der Hub ordnet es über den eigenen Spieler zu.
-- Was dafür spricht, dass es geht: Das Plugin führt die Seite als Angabe mit (`tactic balanced for team 0`, `kickoff call … for team 0`). Was dagegen sprechen könnte: Es enthält auch die Meldung `moved you to the blue side (your club)`.
+- For each series it is drawn whether the user's own team is blue or orange, 50 to 50. Within a series the color stays, even after a restart of the Hub. [proposal]
+- The draw is tied to the series, so it can be recomputed at any time and does not need to be stored.
+- It only runs with a Hub version that was tested for the respective release. With any other, you stay blue and everything else keeps working. [proposal]
+- This applies to 3v3, 2v2 and 1v1 in the career. When spectating it stays blue, because there the Hub always takes team 0 as its own and would swap the result. Training sessions stay as they are.
+- What has to be swapped: the teams of the cars, names and colors on the scoreboard, the score bug at the top, tactic and kickoff commands to the own team. The result needs no swap back, because the Hub assigns it through the user's own player.
+- What speaks for it working: the plugin carries the side as a parameter (`tactic balanced for team 0`, `kickoff call … for team 0`). What might speak against it: it also contains the message `moved you to the blue side (your club)`.
 
-Deshalb bleibt die Teamfarbe ausgeschaltet (`"teamfarbe": false` in `addon/hub-version.json`), bis eine Probe mit einem echten Match auf Orange bestanden ist. Das Testmatch schaltet sie über `RLHU_FARBE` ein. Geprüft wird: Man startet auf Orange und bleibt dort, die Anzeigetafel zeigt die richtigen Namen und Farben, Ergebnis und Statistik stimmen nach Sieg und Niederlage, Taktik und Anstoß wirken auf das eigene Team.
+Therefore team color stays switched off (`"teamfarbe": false` in `addon/hub-version.json`) until a trial with a real match on orange has passed. The test match switches it on through `RLHU_FARBE`. What is checked: you start on orange and stay there, the scoreboard shows the right names and colors, result and stats are correct after a win and after a loss, tactics and kickoff act on the own team.
 
-Dazu kommt eine harte Bedingung: Ein Match auf Orange muss auch dann richtig gezählt werden, wenn der Hub mittendrin abstürzt und ohne Zusatz neu startet. Meldet das Plugin `teamGoals` und `oppGoals` aus Sicht des Spielers, ist das von selbst so. Wenn nicht, und es findet sich kein sicherer Weg, gibt es keine Teamfarbe.
+There is also a hard condition: a match on orange must be counted correctly even if the Hub crashes in the middle and restarts without the add-on. If the plugin reports `teamGoals` and `oppGoals` from the player's point of view, this holds automatically. If not, and no safe way is found, there is no team color.
 
-Ausgeliefert wird sie nur für die Spielarten, in denen alles stimmt. Klappt es in 3v3, aber nicht beim Zusehen, bleibt das Zusehen auf Blau. Klappt 3v3 nicht, kommt die Funktion nicht in 0.1.0, und der Nutzer entscheidet, wie es weitergeht.
+It is shipped only for the game modes in which everything is correct. If it works in 3v3 but not when spectating, spectating stays on blue. If 3v3 does not work, the feature does not make it into 0.1.0, and the user decides how to proceed.
 
-### Profil
+### Profile
 
-Abgenommen wie im Mockup A (`entwurf-3.html`), ohne eigenen Titeltext. Der Titel-Reiter ist neu, siehe `titel-3.html`.
+Approved as in mockup A (`entwurf-3.html`), without a title text of its own. The Title tab is new, see `titel-3.html`.
 
-Das Namensschild oben links wird anklickbar, auch mit der Tastatur. Das Fenster schließt mit ×, Escape oder Klick daneben.
+The nameplate at the top left becomes clickable, also with the keyboard. The window closes with ×, Escape or a click outside it.
 
-**Ich**
+**Me**
 
-| Bereich | Woher |
+| Area | Source |
 |---|---|
-| Kopf: Banner, Bild, Name, Titel, Club, Alter, Land, Wertung | `state.profile`, Spieler aus `state.players` |
-| Meine besten Plätze: 1v1-WM, 2v2-WM, Regional Open, Major, WM 3v3, Last Chance Qualifier | `standings` und `placings` der Turniere aus `state.events`, `state.duels.events` und `state.seasonHistory` |
-| Statistik: Saison, Karriere, 1v1/2v2 | `player.season`, `player.career`, `player.duels.stats`. Karriere ist `career` plus laufende Saison, weil der Hub die Saison erst am Ende dazuzählt |
-| Auszeichnungen | `player.awards`, Saison-MVP |
-| Vertrag und Werte | Vertrag, Gehalt, Konto, Follower, Moral, Vertrauen |
-| Stationen | Clubs je Saison |
+| Header: banner, picture, name, title, club, age, country, rating | `state.profile`, player from `state.players` |
+| My best finishes: 1v1 Worlds, 2v2 Worlds, Regional Open, Major, 3v3 Worlds, Last Chance Qualifier | `standings` and `placings` of the tournaments from `state.events`, `state.duels.events` and `state.seasonHistory` |
+| Stats: season, career, 1v1/2v2 | `player.season`, `player.career`, `player.duels.stats`. Career is `career` plus the current season, because the Hub only adds the season at its end |
+| Awards | `player.awards`, season MVP |
+| Contract and values | contract, salary, account, followers, morale, trust |
+| Stations | clubs per season |
 
-„Ich“ zählt jeden Platz mit dem Club, für den man bei diesem Turnier gespielt hat. Der Club ergibt sich aus den Spielen mit `userPlayed`. Beispiel: Ein Spieler gewinnt in Saison 1 ein Open mit Club A und wechselt dann zu Club B. Der Sieg steht unter „Ich“, aber nicht unter „Team“. Ein Turnier ohne ein einziges eigenes Spiel zählt nicht für „Ich“. Enthält eine alte Saison keine Einzelspiele mehr, gilt der Club am Saisonende.
+"Me" counts every finish with the club the user played for at that tournament. The club follows from the games with `userPlayed`. Example: a player wins an Open in season 1 with club A and then moves to club B. The win appears under "Me" but not under "Team". A tournament without a single game of the user's own does not count for "Me". If an old season no longer contains individual games, the club at the end of the season applies.
 
-**Team**: Club, Region, Ranglistenplätze, Manager, Follower, Kader mit Wertung, beste Plätze des Clubs und eine Liste aller Turniere, neueste zuerst. Zählt auch Turniere vor dem eigenen Wechsel.
+**Team**: club, region, ranking positions, manager, followers, roster with rating, the club's best finishes and a list of all tournaments, newest first. Also counts tournaments from before the user's own move.
 
-**Titel**: Mischung aus Spielerkarte, Bühne und Karriereweg. [Nutzer]
+**Title**: a mix of player card, stage and career path. [user]
 
-- In der Mitte steht die eigene Spielerkarte mit Wertung, Club, Bild und Name. Sie zeigt den Titel, das Turnier und die Saison, und ihre Farbe richtet sich nach der Stufe: Silber für Contender, Blau für Regional Champion und Major Contender, Lila für Major Champion und World Championship Contender, Gold für World Champion.
-- Links und rechts stehen die Titel davor und danach als dunklere Karten mit Symbol.
-- Darunter läuft der Karriereweg: alle Turniere mit Titel in zeitlicher Reihenfolge, nach Saison getrennt, jeder Titel ein Symbol zum Anklicken. Der Boost-Schweif füllt sich bis zum angezeigten Titel, der Ball aus dem Logo rollt dorthin. Passt nicht alles in die Breite, scrollt der Weg mit, auch mit dem Mausrad.
-- Blättern geht mit Pfeilknöpfen, Pfeiltasten, den Karten daneben und dem Weg. Blättern allein ändert nichts. Erst „Diesen Titel tragen“ legt ihn fest, er gilt ab dem nächsten Match. Ein grüner Punkt zeigt auf dem Weg den aktiven.
-- Beim Öffnen steht der aktive Titel in der Mitte. Ohne einen verdienten Titel zeigt die Karte den Namen ohne Titel und sagt, dass der erste mit einem RLCS-Turnier kommt.
-- Die Laufrichtung des Weges bleibt auch auf Arabisch von links nach rechts.
+- In the middle is the user's own player card with rating, club, picture and name. It shows the title, the tournament and the season, and its color depends on the tier: silver for Contender, blue for Regional Champion and Major Contender, purple for Major Champion and World Championship Contender, gold for World Champion.
+- Left and right are the titles before and after, as darker cards with an icon.
+- Below runs the career path: all tournaments with a title in chronological order, separated by season, each title an icon to click. The boost trail fills up to the displayed title, and the ball from the logo rolls there. If it does not all fit in the width, the path scrolls along, also with the mouse wheel.
+- Browsing works with arrow buttons, arrow keys, the neighboring cards and the path. Browsing alone changes nothing. Only "Wear this title" sets it, and it applies from the next match. A green dot on the path marks the active one.
+- On opening, the active title is in the middle. Without an earned title, the card shows the name without a title and says that the first one comes with an RLCS tournament.
+- The direction of the path stays left to right in Arabic too.
 
-Längere Listen scrollen innerhalb ihres Kastens. In einer Manager-Karriere gibt es keinen eigenen Spieler, dann zeigt das Fenster nur „Team“. [Vorschlag]
+Longer lists scroll inside their box. In a manager career there is no player of your own, so the window shows only "Team". [proposal]
 
-### Titel für 1v1 und 2v2
+### Titles for 1v1 and 2v2
 
-Gleiche Stufen und Schreibweise wie bei den 3v3-Titeln des Hubs, jeweils für 1v1 und 2v2:
+Same tiers and spelling as the Hub's 3v3 titles, each for 1v1 and 2v2:
 
-| Leistung | Titel |
+| Achievement | Title |
 |---|---|
-| Weltmeisterschaft gewonnen | RLCS 2027 1v1 World Champion |
-| Bei der Weltmeisterschaft dabei | RLCS 2027 1v1 World Championship Contender |
-| Regionales Open gewonnen | RLCS 2027 1v1 Regional Champion |
-| Beim Open im Hauptfeld dabei | RLCS 2027 1v1 Contender |
+| World Championship won | RLCS 2027 1v1 World Champion |
+| Took part in the World Championship | RLCS 2027 1v1 World Championship Contender |
+| Regional Open won | RLCS 2027 1v1 Regional Champion |
+| Took part in the main field of the Open | RLCS 2027 1v1 Contender |
 
-- Das Jahr ist das Jahr, in dem das Turnier endet. Der Hub schickt ID und Text getrennt ans Spiel (`RLCS_2026_Regional_Champion` mit „RLCS 2028 Regional Champion“), das Jahr stimmt also trotz der 2026 in der ID.
-- Wer dabei war, steht in den Platzierungen der Turniere (`placings` mit `playerIds`). Titel aus abgeschlossenen Saisons zählen rückwirkend, soweit der Spielstand sie enthält.
-- Die World-Champion-Titel nutzen die echten Titel-IDs von Rocket League (`RLCS_2026_1v1_World_Champion`, `RLCS_2026_2v2_World_Champion`), die übrigen die der passenden 3v3-Titel.
-- Die Titelauswahl des Hubs ist in 0.2.0-beta.38 noch abgeschaltet, er nimmt immer den höchsten 3v3-Titel. RL Hub Ultimate macht die Wahl möglich. Schaltet der Hub seinen Locker frei, erscheinen die Titel auch dort. Gewählt wird an einer Stelle, beide Ansichten zeigen dasselbe.
-- Titel bleiben in allen Sprachen englisch, wie im Spiel.
-- Sie gelten für den eigenen Spieler, nicht für die Bots. [Vorschlag]
-- Startet man später den normalen Hub ohne RL Hub Ultimate, darf ein gewählter 1v1-Titel dort keinen Fehler auslösen.
+- The year is the year in which the tournament ends. The Hub sends ID and text separately to the game (`RLCS_2026_Regional_Champion` with "RLCS 2028 Regional Champion"), so the year is right despite the 2026 in the ID.
+- Who took part is in the tournament placings (`placings` with `playerIds`). Titles from completed seasons count retroactively, as far as the save contains them.
+- The World Champion titles use Rocket League's real title IDs (`RLCS_2026_1v1_World_Champion`, `RLCS_2026_2v2_World_Champion`), the others use those of the matching 3v3 titles.
+- The Hub's title selection is still switched off in 0.2.0-beta.38, and it always takes the highest 3v3 title. RL Hub Ultimate makes the choice possible. If the Hub unlocks its locker, the titles show up there as well. The choice is made in one place, and both views show the same thing.
+- Titles stay in English in all languages, as in the game.
+- They apply to the user's own player, not to the bots. [proposal]
+- If the user later starts the normal Hub without RL Hub Ultimate, a chosen 1v1 title must not cause an error there.
 
-### Sprachen
+### Languages
 
-- Englisch, Spanisch, Portugiesisch (Brasilien), Französisch, Deutsch und Arabisch. Es gilt immer die Sprache, die im Hub unter Einrichtung gewählt ist. [Nutzer]
-- Das Addon fragt zuerst das Wörterbuch des Hubs (`I18N.tl`), damit Begriffe wie „Paraden“ überall gleich heißen. Was dort fehlt, steht in eigenen Sprachdateien unter `addon/lang/`. Das sind ungefähr 60 kurze Texte, die Claude übersetzt. Ein DeepL-Key ist dafür nicht nötig.
-- Wechselt man die Sprache unter Einrichtung, ziehen Profil, Update-Meldung und Update-Fenster ohne Neustart nach. Arabisch läuft von rechts nach links.
-- Zahlen, Geld und Platzierungen folgen der Sprache („1.“ und „1st“).
-- Installer und Update-Fenster haben dieselben sechs Sprachen. Nach der Installation zählt nur noch die Einstellung des Hubs (`language.json` in seinem Datenordner), nach ihr richten sich Profil, Meldung, Update-Fenster und Deinstallation.
-- Fehlt ein Text, erscheint Englisch.
+- English, Spanish, Portuguese (Brazil), French, German and Arabic. The language chosen in the Hub under Setup always applies. [user]
+- The add-on asks the Hub's dictionary (`I18N.tl`) first, so that terms like "Saves" are called the same everywhere. What is missing there is in language files of our own under `addon/lang/`. That is about 60 short texts, which Claude translates. A DeepL key is not needed for this.
+- If the language is changed under Setup, profile, update notice and update window follow without a restart. Arabic runs from right to left.
+- Numbers, money and placings follow the language ("1." and "1st").
+- Installer and update window have the same six languages. After installation only the Hub's setting counts (`language.json` in its data folder), and profile, notice, update window and uninstall follow it.
+- If a text is missing, English appears.
 
-### Kennzeichnung
+### Label
 
-Unter `v0.2.0-beta.38` steht „RL Hub Ultimate“, bei der Erweiterung „+ Ultimate“, kursiv, hellblau, mit Glow. Alle sieben Sekunden läuft ein Lichtstreifen durch, außer Windows hat Animationen abgeschaltet. Nur im Hauptfenster des Hubs. Der Schriftzug fängt keine Klicks ab.
+Under `v0.2.0-beta.38` it says "RL Hub Ultimate", for the extension "+ Ultimate", in italics, light blue, with a glow. Every seven seconds a streak of light runs through, unless Windows has animations turned off. Only in the Hub's main window. The lettering does not catch clicks.
 
-## Repo und Veröffentlichung
+## Repo and publication
 
-- `MecryTv/RL-Hub-Ultimate`, öffentlich. README mit Bild 1, Programmsymbol aus Bild 2. Beide liegen unter `docs/readme-logo.png` und `assets/`.
-- Die README nennt den RL Career Hub mit Link, sagt klar „inoffiziell, nicht von STA & Elekid“ und erklärt die Windows-Warnung.
-- Lizenz für den eigenen Code: MIT. [Vorschlag]
-- Ein Versions-Tag baut über GitHub Actions die `.exe` und legt ein Release als Entwurf an. Der Nutzer gibt es mit einem Klick frei, erst dann melden die Updater es. [Vorschlag]
-- Jede Version nennt die Hub-Version, mit der sie getestet wurde.
+- `MecryTv/RL-Hub-Ultimate`, public. README with image 1, program icon from image 2. Both are in `docs/readme-logo.png` and `assets/`.
+- The README names the RL Career Hub with a link, states clearly "unofficial, not from STA & Elekid" and explains the Windows warning.
+- License for our own code: MIT. [proposal]
+- A version tag builds the `.exe` through GitHub Actions and creates a release as a draft. The user approves it with one click, and only then do the updaters announce it. [proposal]
+- Each version names the Hub version it was tested with.
 
-## Prüfen
+## Testing
 
-- Beste Plätze, Clubzuordnung, Titel und Auslosung: automatische Tests mit einem kleinen, selbst gebauten Spielstand. Der echte Spielstand des Nutzers kommt nicht ins Repo.
-- Versionsvergleich, Prüfsummen und Deinstallation: Tests in Rust.
-- Erweiterung einrichten, umstellen und entfernen: Danach zeigen alle Verknüpfungen wieder auf ihr altes Ziel.
-- Installation auf leerem System: im Lauf von GitHub Actions oder in der Windows-Sandbox, nie auf dem PC des Nutzers, weil der Hub-Installer dort die vorhandene Installation ersetzen würde.
-- Teamfarbe und Titel im Spiel: Testmatches mit dem Nutzer. Vorher wird der Spielstand gesichert.
-- Jede Sprache einmal als Bild, dazu der Vergleich mit den Mockups.
+- Best finishes, club assignment, titles and the draw: automatic tests with a small, self-built save. The user's real save does not go into the repo.
+- Version comparison, checksums and uninstall: tests in Rust.
+- Setting up, switching and removing the extension: afterwards all shortcuts point to their old target again.
+- Installation on an empty system: during a GitHub Actions run or in Windows Sandbox, never on the user's PC, because the Hub installer would replace the existing installation there.
+- Team color and titles in the game: test matches with the user. The save is backed up beforehand.
+- Each language once as an image, plus the comparison with the mockups.
 
-## Reihenfolge
+## Order
 
-1. Probe Teamfarbe
-2. Start, Addon-Grundlage, Kennzeichnung
-3. Profil, Titel, Sprachen
-4. Installer mit beiden Arten, Deinstallation
+1. Trial of team color
+2. Start, add-on foundation, label
+3. Profile, titles, languages
+4. Installer with both types, uninstall
 5. Updater
-6. Teamfarbe fertig, GitHub Actions, README, Release 0.1.0
+6. Team color finished, GitHub Actions, README, release 0.1.0
 
-## Dem Bauenden überlassen
+## Left to the builder
 
-Dateiaufteilung, Namen im Code, an welcher Stelle im Hub die Teams getauscht werden, Protokollformat, Feinheiten der Animationen, solange das Ergebnis den Mockups entspricht.
+File layout, names in the code, where in the Hub the teams are swapped, log format, fine points of the animations, as long as the result matches the mockups.
 
 ## Mockups
 
-`.superpowers/brainstorm/…/content/entwurf-3.html` und für den Titel-Reiter `titel-3.html`, nur lokal, weil Club-Logos und Spielerfotos darin sind.
+`.superpowers/brainstorm/…/content/entwurf-3.html` and, for the Title tab, `titel-3.html`, local only because club logos and player photos are in them.

@@ -1,8 +1,8 @@
 'use strict';
-// Rechnet aus dem Spielstand aus, was das Profil zeigt. Ohne Nebenwirkung und ohne Sprache.
-// Läuft im Hauptprozess (Titel fürs Spiel) und im Hub-Fenster (Anzeige).
+// Works out from the save what the profile shows. No side effects, no language.
+// Runs in the main process (titles for the game) and in the hub window (display).
 
-// rang: Reihenfolge, in der der Hub den höchsten Titel bestimmt
+// rang: the order in which the hub picks the highest title
 const TITEL = {
   challenger: { stufe: 0, rang: 1, id: 'RLCS_2026_Challenger', text: 'Challenger' },
   contender: { stufe: 0, rang: 2, id: 'RLCS_2026_Contender', text: 'Contender' },
@@ -17,7 +17,7 @@ const WERTE = ['games', 'wins', 'mvps', 'goals', 'shots', 'assists', 'saves'];
 const zeitlich = (a, b) => String(a.startDate).localeCompare(String(b.startDate));
 const jahrVon = (e) => Number(String((e && (e.endDate || e.startDate)) || '').slice(0, 4)) || null;
 
-// Alle Saisons im gleichen Format, die älteste zuerst.
+// All seasons in the same format, oldest first.
 function saisonsVon(state, archiv) {
   const flach = (regionen) => Object.values(regionen || {}).flat();
   const alte = (archiv || []).filter((h) => h && h.season < state.season).map((h) => ({
@@ -25,7 +25,7 @@ function saisonsVon(state, archiv) {
     fixtures: h.fixtures || [], clubAmEnde: h.userTeamId, teams: h.teams || [], players: h.players || [],
   }));
   const events = state.events || [];
-  // Der Hub lässt in regionEvents Turniere der Vorsaison stehen.
+  // The hub leaves last season's tournaments in regionEvents.
   const beginn = events.map((e) => e.startDate).sort()[0];
   const jetzt = {
     nr: state.season, events, duelle: (state.duels && state.duels.events) || [], andere: beginn ? flach(state.regionEvents).filter((e) => e.startDate >= beginn) : [],
@@ -34,7 +34,7 @@ function saisonsVon(state, archiv) {
   return [...alte, jetzt].sort((a, b) => a.nr - b.nr).map((s) => ({ ...s, jahr: jahrVon(s.events.find((e) => e.kind === 'worlds')) }));
 }
 
-// Für welchen Club hat der eigene Spieler dieses Turnier gespielt?
+// Which club did the own player play this tournament for?
 function clubImTurnier(saison, event, ich) {
   if (!saison.fixtures.length) return saison.clubAmEnde;
   const stimmen = new Map();
@@ -73,7 +73,7 @@ function duelTitel(state, archiv) {
     const arten = d.finale ? ['worlds_contender', ...(d.platz === 1 ? ['worlds_champion'] : [])] : ['contender', ...(d.platz === 1 ? ['regional_champion'] : [])];
     return arten.map((k) => ({
       key: `rlhu:${d.modus}:${k}:${d.jahr}`,
-      // Rocket League hat für diese beiden Siege eigene Titel.
+      // Rocket League has its own titles for these two wins.
       id: k === 'worlds_champion' ? `RLCS_2026_${d.modus}_World_Champion` : TITEL[k].id,
       text: `RLCS ${d.jahr} ${d.modus} ${TITEL[k].text}`,
       modus: d.modus, stufe: TITEL[k].stufe, jahr: d.jahr, saison: d.saison, turnier: `${d.modus} ${d.finale ? 'Worlds' : 'Open'}`, datum: d.datum,
@@ -84,7 +84,7 @@ function duelTitel(state, archiv) {
 
 const austragungsort = (event) => (/^(.*?)\s+Major$/.exec(event.name || '') || [])[1];
 
-// Welchen Titel vergibt der Hub für diesen Platz?
+// Which title does the hub award for this placement?
 function titelFuerPlatz(event, platz) {
   if (event.kind === 'worlds') return platz === 1 ? 'worlds_champion' : 'worlds_contender';
   if (event.kind === 'major') return platz === 1 ? 'major_champion' : 'major_contender';
@@ -105,7 +105,7 @@ function clubTitel(spieler, gespielt) {
   });
 }
 
-// Der gewählte Titel, sonst der, den der Hub von selbst nimmt: der höchste 3v3-Titel.
+// The chosen title, otherwise the one the hub picks by itself: the highest 3v3 title.
 function aktiverTitel(state, titel) {
   const gewaehlt = state.locker && titel.find((t) => t.key === state.locker.title);
   if (gewaehlt) return gewaehlt.key;
@@ -155,7 +155,7 @@ function ichVon(state, saisons, gespielt) {
   return {
     spieler,
     plaetze: [bester('worlds1v1', wm('1v1')), bester('worlds2v2', wm('2v2')), ...['open', 'major', 'worlds', 'lcq'].map((k) => bester(k, clubArt(k)))],
-    // Der Hub zählt die laufende Saison erst am Ende zur Karriere dazu.
+    // The hub only adds the current season to the career once it has ended.
     statistik: { saison: werte(spieler.season), karriere: werte(spieler.career, spieler.season), duelle: werte(spieler.duels && spieler.duels.stats) },
     saisonMvp: (state.honours || []).filter((h) => String(h).includes(`MVP: ${spieler.name} (`)).map((h) => Number((/\d+/.exec(h) || [])[0])).filter(Boolean),
     auszeichnungen: Object.entries(mvps).map(([saison, anzahl]) => ({ saison: Number(saison), anzahl })).sort((a, b) => b.saison - a.saison),

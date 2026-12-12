@@ -1,4 +1,4 @@
-//! Lädt eine Datei, setzt abgebrochene Downloads fort und gibt sie nur mit richtiger Prüfsumme frei.
+//! Downloads a file, resumes interrupted downloads and only releases it if the checksum is right.
 
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
@@ -14,9 +14,9 @@ pub const KENNUNG: &str = "RL-Hub-Ultimate";
 #[derive(Debug, PartialEq)]
 pub enum Fehler {
     Abgebrochen,
-    /// Kein Internet, Server nicht erreichbar, Verbindung weg. Ein neuer Versuch macht weiter.
+    /// No internet, server unreachable, connection lost. Another attempt picks up from there.
     Verbindung(String),
-    /// Die Adresse gibt es nicht mehr.
+    /// The address no longer exists.
     Fehlt,
     Pruefsumme,
     Datei(String),
@@ -25,11 +25,11 @@ pub enum Fehler {
 pub fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .user_agent(KENNUNG)
-        // Verschlüsselung und Zertifikate von Windows
+        // Encryption and certificates provided by Windows
         .tls_config(TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build())
         .timeout_connect(Some(Duration::from_secs(15)))
         .timeout_recv_response(Some(Duration::from_secs(30)))
-        // Gilt je Lesevorgang: Eine tote Verbindung endet, ein langsamer Download nicht.
+        // Applies to each read: a dead connection ends, a slow download does not.
         .timeout_per_read(Some(Duration::from_secs(30)))
         .build()
         .into()
@@ -48,7 +48,7 @@ pub fn pruefsumme(datei: &Path) -> std::io::Result<String> {
     Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// Hält die Datei bis zum Ende offen und für andere gesperrt, damit sie zwischen Prüfen und Ausführen niemand tauscht.
+/// Keeps the file open and locked for others, so that nobody can swap it between checking and running it.
 pub fn gesichert(datei: &Path, sha256: &str) -> Result<File, Fehler> {
     const NUR_LESEN_ERLAUBT: u32 = 1;
     let halten = OpenOptions::new().read(true).share_mode(NUR_LESEN_ERLAUBT).open(datei).map_err(|e| Fehler::Datei(e.to_string()))?;
@@ -78,7 +78,7 @@ pub fn laden(url: &str, groesse: u64, sha256: &str, ziel: &Path, abbruch: &Atomi
             anfrage = anfrage.header("Range", format!("bytes={da}-"));
         }
         let mut antwort = anfrage.call().map_err(verbindung)?;
-        // Ohne 206 schickt der Server alles von vorn.
+        // Without a 206 the server sends everything from the beginning.
         if antwort.status() != 206 {
             da = 0;
         }
@@ -101,7 +101,7 @@ pub fn laden(url: &str, groesse: u64, sha256: &str, ziel: &Path, abbruch: &Atomi
             }
         }
         if da < groesse {
-            return Err(Fehler::Verbindung("Verbindung abgebrochen".into()));
+            return Err(Fehler::Verbindung("connection lost".into()));
         }
     }
 
@@ -126,7 +126,7 @@ mod tests {
         Sha256::digest(INHALT).iter().map(|b| format!("{b:02x}")).collect()
     }
 
-    /// Kleiner Server. `kappe`: so viele Bytes schickt er beim ersten Mal, dann bricht er ab.
+    /// Small server. `kappe`: how many bytes it sends the first time before it stops.
     fn server(kappe: Option<usize>, kann_range: bool) -> (String, mpsc::Receiver<Option<usize>>) {
         let lauscher = TcpListener::bind("127.0.0.1:0").unwrap();
         let adresse = format!("http://{}/datei", lauscher.local_addr().unwrap());

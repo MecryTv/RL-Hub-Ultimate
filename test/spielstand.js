@@ -1,6 +1,6 @@
 'use strict';
-// Kleiner erfundener Spielstand im Format des Hubs. Saison 1: erst Adler, dann Biber, am Ende bei den Chamäleons.
-// Saison 2 läuft, der Spieler ist bei den Chamäleons.
+// Small made-up save in the hub's format. Season 1: first Adler, then Biber, at the end Chamäleons.
+// Season 2 is running, the player is with Chamäleons.
 const ICH = 1;
 const clubs = [
   { id: 10, name: 'Adler', logo: 'a.png', region: 'eu', playerIds: [2, 3] },
@@ -35,7 +35,7 @@ const saison1 = {
   regionEvents: { sam: [turnier(120, 'open', 'Open 1', '2026-11-01', [13, 12]), turnier(121, 'open', 'Open 2', '2027-01-01', [12, 13])] },
   fixtures: [
     spiel(100, 10, 11), spiel(100, 13, 10), spiel(101, 10, 11), spiel(101, 10, 13),
-    // Im Boston Major nur ein Spiel: Die eigene Seite verraten die Zeilen der Anzeigetafel.
+    // Only one game at the Boston Major: the scoreboard rows reveal the own side.
     { ...spiel(102, 11, 10), games: [{ homeLines: [{ id: 4 }], awayLines: [{ id: ICH }] }] },
     spiel(103, 11, 10), spiel(103, 13, 11), spiel(105, 10, 11, false),
   ],
@@ -60,7 +60,7 @@ const spielstand = () => structuredClone({
     turnier(201, 'major', 'Lyon Major', '2028-02-01', [], { stage: 'playoffs', field: [12, 13] }),
     turnier(202, 'worlds', 'World Championship', '2028-09-01', [], { stage: 'pending' }),
   ],
-  // Der Hub räumt die Turniere der Vorsaison hier nicht weg.
+  // The hub does not clear last season's tournaments here.
   regionEvents: { sam: saison1.regionEvents.sam, eu: [turnier(220, 'open', 'Open 1', '2027-11-01', [10, 11])] },
   fixtures: [spiel(200, 12, 13)],
   duels: { events: [duell(210, 1, 'open', 'RLCS 1v1 Open', '2028-06-01', [], { stage: 'pending' })] },

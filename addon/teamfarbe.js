@@ -1,23 +1,23 @@
 'use strict';
-// Hängt die ausgeloste Teamfarbe an den Hub. Der Hub rechnet weiter mit sich selbst als Team 0,
-// getauscht wird nur, was an Rocket League, die Bots und die Punktezeile geht.
-// Das Ergebnis braucht keinen Rücktausch: Der Hub ordnet es über den Spieler mit "me" zu.
+// Hooks the drawn team color into the hub. The hub keeps treating you as team 0,
+// only what goes to Rocket League, the bots and the score bug is swapped.
+// The result needs no swapping back: the hub assigns it through the player marked "me".
 const path = require('path');
 const seiten = require('./seiten.js');
 
 function aktivieren({ engine, presets, scorebug, fs, matchDatei, anstossDatei, erzwungen, log }) {
   const stellen = { 'engine.userSideId': engine.userSideId, 'presets.dress': presets.dress, 'presets.onAnotherBody': presets.onAnotherBody, 'scorebug.specFor': scorebug.specFor };
-  for (const [name, f] of Object.entries(stellen)) if (typeof f !== 'function') throw new Error(`${name} fehlt in dieser Hub-Version`);
+  for (const [name, f] of Object.entries(stellen)) if (typeof f !== 'function') throw new Error(`${name} is missing in this hub version`);
 
   const istOrange = (state, fx) => {
     if (erzwungen && state && fx && !fx.spectating && state.userPlayerId != null) return erzwungen === 'orange';
     return seiten.orange(state, fx);
   };
-  let letztes = null; // die laufende Serie
-  let gefragt = null; // die Serie, um die es dem Hub zuletzt ging
+  let letztes = null; // the current series
+  let gefragt = null; // the series the hub last asked about
   const laeuftAufOrange = () => !!letztes && letztes.state.pendingMatch === letztes.fx.id && istOrange(letztes.state, letztes.fx);
   const anderes = (team) => (laeuftAufOrange() ? 1 - team : team);
-  const versuch = (was, f, sonst) => { try { return f(); } catch (e) { log(`Teamfarbe, ${was}: ${e.message}`); return sonst; } };
+  const versuch = (was, f, sonst) => { try { return f(); } catch (e) { log(`Team color, ${was}: ${e.message}`); return sonst; } };
 
   const { userSideId } = engine;
   engine.userSideId = function (state, fx, ...rest) {
@@ -44,21 +44,21 @@ function aktivieren({ engine, presets, scorebug, fs, matchDatei, anstossDatei, e
     let raus = daten;
     if (typeof datei === 'string' && typeof daten === 'string') {
       const ziel = normal(datei);
-      if (ziel === match && laeuftAufOrange()) raus = versuch('Match-Datei', () => {
+      if (ziel === match && laeuftAufOrange()) raus = versuch('match file', () => {
         const spec = JSON.parse(daten);
         if (!spec.cars.some((c) => c.type === 'human')) return daten;
-        log(`Serie ${letztes.fx.id}: du spielst auf Orange`);
+        log(`Series ${letztes.fx.id}: you play on orange`);
         return JSON.stringify(seiten.tauscheAutos(spec), null, 1);
       }, daten);
-      // Im ersten Spiel schreibt der Hub den Anstoß, bevor er das Match als laufend einträgt.
-      else if (ziel === anstoss && gefragt && istOrange(gefragt.state, gefragt.fx)) raus = versuch('Anstoß', () => JSON.stringify(seiten.tauscheAnstoss(JSON.parse(daten))), daten);
+      // In the first game the hub writes the kickoff before it marks the match as running.
+      else if (ziel === anstoss && gefragt && istOrange(gefragt.state, gefragt.fx)) raus = versuch('kickoff', () => JSON.stringify(seiten.tauscheAnstoss(JSON.parse(daten))), daten);
     }
     return writeFileSync.call(this, datei, raus, ...rest);
   };
   fs.readFileSync = function (datei, ...rest) {
     const daten = readFileSync.call(this, datei, ...rest);
     if (typeof datei !== 'string' || typeof daten !== 'string' || !daten.includes('"ultimateOrange"') || normal(datei) !== match) return daten;
-    return versuch('Match-Datei lesen', () => JSON.stringify(seiten.tauscheAutos(JSON.parse(daten)), null, 1), daten);
+    return versuch('reading the match file', () => JSON.stringify(seiten.tauscheAutos(JSON.parse(daten)), null, 1), daten);
   };
 }
 

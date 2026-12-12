@@ -1,12 +1,12 @@
 'use strict';
-// Auslosung der Teamfarbe und Umrechnung der Daten, die der Hub für ein Match schreibt.
+// Draws the team color and converts the data the hub writes for a match.
 
-// Fest an die Serie gebunden: Die Farbe lässt sich jederzeit neu ausrechnen und übersteht einen Neustart.
+// Tied to the series: the color can be worked out again at any time and survives a restart.
 function orange(state, fx) {
   if (!state || !fx || fx.spectating || state.userPlayerId == null) return false;
   let h = 0x811c9dc5;
   for (const c of `${state.startDate}|${fx.id}`) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
-  // Nachmischen, sonst hängt die Farbe aufeinanderfolgender Serien zusammen.
+  // Mix again, otherwise the colors of consecutive series are related.
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
   return ((h ^ (h >>> 16)) >>> 31) === 1;

@@ -1,9 +1,9 @@
-/* Namensschild: zeigt, dass es sich anklicken lässt */
+/* Nameplate: shows that it can be clicked */
 .topbar .ident-wrap[role="button"] { cursor: pointer; transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.12s; }
 .topbar .ident-wrap[role="button"]:hover { transform: translateY(-1px); filter: drop-shadow(0 0 12px rgba(56, 226, 255, 0.55)); }
 .topbar .ident-wrap[role="button"]:focus-visible { outline: 2px solid #38e2ff; outline-offset: 3px; }
 
-/* Profilfenster, gezeichnet für 1280 mal 720 und auf die Fenstergröße gezoomt */
+/* Profile window, drawn for 1280 by 720 and zoomed to the window size */
 .rlhu-profil {
   --panel: #191f22; --panel2: #232b2f; --raise: #313b40; --rule: rgba(255, 255, 255, 0.09); --dim: #a8b6ba;
   --cyan: #38e2ff; --cyan-ink: #04222a; --green: #4ade80;
@@ -26,7 +26,7 @@
 .rlhu-ohne { display: grid !important; place-items: center; background: var(--raise) !important; color: var(--dim); font-weight: 700; }
 .rlhu-aufhell { background: #e9efef !important; }
 
-/* Kopf */
+/* Header */
 .rlhu-ph { position: relative; flex: none; height: 140px; background: #10171a; }
 .rlhu-banner { position: absolute; inset: 0; background-size: cover; background-position: 50% 34%; }
 .rlhu-banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(13, 18, 20, 0.94) 0%, rgba(13, 18, 20, 0.74) 34%, rgba(13, 18, 20, 0) 66%); }
@@ -45,7 +45,7 @@
 .rlhu-profil .rlhu-tabs button[aria-selected="true"] { background: #dfe9ee; color: #0e1114; border-bottom-color: #0aa6c6; }
 .rlhu-inhalt { flex: 1; min-height: 0; }
 
-/* Reiter Ich und Team */
+/* Tabs Me and Team */
 .rlhu-ich, .rlhu-team { height: 100%; display: grid; gap: 14px; padding: 14px 28px 18px; }
 .rlhu-ich { grid-template-columns: 1.35fr 1fr 0.86fr; }
 .rlhu-team { grid-template-columns: 1.1fr 1fr 1fr; }
@@ -95,7 +95,7 @@ h4 + .rlhu-pp { border-top: none; }
 .rlhu-tl .rlhu-sieg { color: #ffd257; }
 .rlhu-tl small { color: var(--dim); }
 
-/* Reiter Titel */
+/* Tab Titles */
 .rlhu-k0 { --c: #d4dde0; --d: #7d8b92; --g: rgba(212, 221, 224, 0.3); }
 .rlhu-k1 { --c: #7fd6ff; --d: #2d7fb0; --g: rgba(80, 180, 255, 0.42); }
 .rlhu-k2 { --c: #b79bff; --d: #6a49c4; --g: rgba(150, 110, 255, 0.45); }
@@ -132,7 +132,7 @@ h4 + .rlhu-pp { border-top: none; }
 .rlhu-r { right: 28px; }
 .rlhu-leer2 { display: grid; place-items: center; text-align: center; padding: 0 180px; color: var(--dim); background: #12181b; border-top: 1px solid var(--rule); }
 
-/* Karriereweg */
+/* Career path */
 .rlhu-weg { position: relative; background: #12181b; border-top: 1px solid var(--rule); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .rlhu-bahn { position: relative; height: 100%; }
 .rlhu-gleis, .rlhu-schweif { position: absolute; top: 70px; left: 24px; height: 8px; border-radius: 9px; }
@@ -153,7 +153,7 @@ h4 + .rlhu-pp { border-top: none; }
 .rlhu-sz { position: absolute; top: 0; bottom: 0; border-left: 1px solid rgba(255, 255, 255, 0.14); }
 .rlhu-sz span { position: absolute; left: 9px; top: 5px; font: 700 13px/1 var(--cond); white-space: nowrap; }
 
-/* Update-Meldung */
+/* Update message */
 .rlhu-meldung { position: fixed; inset-inline-end: 26px; bottom: 26px; z-index: 10000; width: 392px; background: #232b2f; color: #fff; border-radius: 4px; overflow: hidden; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); font: 15px/1.5 "Bahnschrift", "Segoe UI", Arial, sans-serif; }
 .rlhu-meldung::before { content: ""; display: block; height: 4px; background: linear-gradient(90deg, #1f7bff 0%, #38e2ff 34%, #d8f3e2 50%, #ffe0a0 60%, #ffb629 75%, #ff4d00 100%); }
 .rlhu-mb { padding: 16px 18px 18px; }

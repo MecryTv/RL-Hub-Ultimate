@@ -2,7 +2,7 @@
 name = "rl-hub-ultimate"
 version = "0.1.0"
 edition = "2024"
-description = "Startet den RL Career Hub mit den Funktionen von RL Hub Ultimate"
+description = "Starts RL Career Hub with the features of RL Hub Ultimate"
 license = "MIT"
 publish = false
 
@@ -19,7 +19,7 @@ windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_C
 winreg = "0.56.0"
 
 [features]
-# Nur beim Entwickeln: Bilder aller Fenster mit `--bilder <Ordner>`
+# Development only: images of all windows with `--bilder <folder>`
 bilder = []
 
 [profile.release]

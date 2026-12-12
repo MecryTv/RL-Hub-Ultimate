@@ -1,4 +1,4 @@
-//! Verbindet die Fenster aus `ui/fenster.slint` mit dem Ablauf. Gearbeitet wird in einem eigenen Thread.
+//! Connects the windows from `ui/fenster.slint` to the installation steps. The work happens in its own thread.
 
 use crate::ablauf::{self, Grund, Plan};
 use crate::aktualisierung;
@@ -31,13 +31,13 @@ where
     global.set_sprache(sprache.into());
 }
 
-/// Runde Ecken wie bei jedem anderen Fenster. Windows 10 kennt das nicht, dort bleiben sie eckig.
+/// Rounded corners like any other window. Windows 10 does not support them, so they stay square there.
 fn runde_ecken(fenster: &slint::Window) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     let griff = fenster.window_handle();
     if let Ok(RawWindowHandle::Win32(h)) = griff.window_handle().map(|h| h.as_raw()) {
         let rund = DWMWCP_ROUND;
-        // SAFETY: Das Fenster lebt, übergeben wird ein einzelner Wert mit passender Größe.
+        // SAFETY: the window is alive, and we pass a single value with its matching size.
         let _ = unsafe { DwmSetWindowAttribute(HWND(h.hwnd.get() as *mut _), DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const rund).cast(), size_of_val(&rund) as u32) };
     }
 }
@@ -58,7 +58,7 @@ fn liste(sprache: &str, schluessel: &[&str], aktuell: usize) -> ModelRc<Schritt>
     ModelRc::new(VecModel::from_iter(schritte))
 }
 
-/// Anteil am ganzen Balken. Der große Download bekommt den größten Teil.
+/// Share of the whole progress bar. The big download gets most of it.
 fn gesamt(schluessel: &[&str], schritt: usize, anteil: f32) -> f32 {
     let gewicht = |s: &&str| if *s == "Downloading RL Career Hub" || *s == "Downloading" { 8.0 } else { 1.0 };
     let summe: f32 = schluessel.iter().map(gewicht).sum();
@@ -79,7 +79,7 @@ fn fehlertext(sprache: &str, grund: &Grund) -> (String, String) {
 }
 
 fn ordner_waehlen(start: &Path) -> Option<PathBuf> {
-    // SAFETY: Übliche COM-Nutzung im Fenster-Thread, der zurückgegebene Text wird hier freigegeben.
+    // SAFETY: ordinary COM use on the window thread, the returned string is freed here.
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
@@ -98,7 +98,7 @@ fn ordner_waehlen(start: &Path) -> Option<PathBuf> {
     }
 }
 
-/// Wir legen immer einen eigenen Ordner an, damit beim Entfernen nichts Fremdes dazwischenliegt.
+/// We always create our own folder, so that nobody else's files are in the way when uninstalling.
 fn mit_eigenem_ordner(gewaehlt: PathBuf) -> PathBuf {
     if gewaehlt.file_name().is_some_and(|n| n.eq_ignore_ascii_case("RL Hub Ultimate")) { gewaehlt } else { gewaehlt.join("RL Hub Ultimate") }
 }
@@ -139,8 +139,8 @@ fn assistent_bauen(u: &Umgebung, plan: &Plan, sprache: &str) -> Result<(Assisten
     Ok((f, ordner))
 }
 
-/// Gibt den Installationsordner zurück, wenn danach gestartet werden soll.
-/// Beginnt immer auf Englisch, die erste Frage ist die Sprache.
+/// Returns the installation folder if the hub should be started afterwards.
+/// Always begins in English, the first question is the language.
 pub fn assistent() -> Result<Option<PathBuf>, PlatformError> {
     let u = Arc::new(Umgebung::echt().ok_or_else(|| PlatformError::from("Desktop"))?);
     let plan = Arc::new(ablauf::planen());
@@ -179,7 +179,7 @@ pub fn assistent() -> Result<Option<PathBuf>, PlatformError> {
             }
         }
     });
-    // Alt+F4 und die Taskleiste dürfen eine laufende Installation nicht abwürgen.
+    // Alt+F4 and the taskbar must not cut off a running installation.
     f.window().on_close_requested({
         let schwach = f.as_weak();
         move || {
@@ -308,7 +308,7 @@ fn fortschritt(schwach: slint::Weak<Klein>, sprache: String, schritte: &'static 
 const UPDATE: &[&str] = &["Downloading", "Installing the update", "Restarting"];
 const HUB_UPDATE: &[&str] = &["Downloading RL Career Hub", "Setting up RL Career Hub"];
 
-/// `Ok(false)`: Es gibt nichts Neueres.
+/// `Ok(false)`: there is nothing newer.
 fn aktualisieren(ordner: &Path, melde: &dyn Fn(usize, f32)) -> Result<bool, Grund> {
     melde(0, 0.0);
     let Some(release) = aktualisierung::neuestes()? else { return Ok(false) };
@@ -322,7 +322,7 @@ fn aktualisieren(ordner: &Path, melde: &dyn Fn(usize, f32)) -> Result<bool, Grun
     let exe = ordner.join(EXE);
     installation::tauschen(&exe, &neu)?;
     drop(halten);
-    // Das neue Programm packt sein eigenes Addon aus. Klappt das nicht, kommt das alte zurück.
+    // The new program unpacks its own addon. If that fails, the old one comes back.
     if !Command::new(&exe).arg("--auffrischen").status().is_ok_and(|s| s.success()) {
         installation::zurueckholen(&exe)?;
         if let Some(u) = Umgebung::echt() {
@@ -335,7 +335,7 @@ fn aktualisieren(ordner: &Path, melde: &dyn Fn(usize, f32)) -> Result<bool, Grun
     Ok(true)
 }
 
-/// Lädt und tauscht, zeigt dabei das Update-Fenster. `true`: neu starten.
+/// Downloads and swaps while showing the update window. `true`: restart.
 pub fn update(ordner: PathBuf, sprache: &str) -> Result<bool, PlatformError> {
     let f = klein(sprache)?;
     let fertig = Rc::new(Cell::new(false));
@@ -379,7 +379,7 @@ pub fn update(ordner: PathBuf, sprache: &str) -> Result<bool, PlatformError> {
     Ok(fertig.get())
 }
 
-/// Zieht den RL Career Hub auf die getestete Version nach. Klappt es nicht, läuft eben der alte weiter.
+/// Brings RL Career Hub up to the tested version. If that fails, the old one simply keeps running.
 pub fn hub_update(ordner: PathBuf, sprache: &str) -> Result<(), PlatformError> {
     let f = klein(sprache)?;
     arbeitet(&f, sprache, "RL Career Hub is being updated", HUB_UPDATE);
@@ -413,7 +413,7 @@ pub fn entfernen(ordner: PathBuf, sprache: &str) -> Result<(), PlatformError> {
     zeigen(&f)
 }
 
-/// Nur beim Entwickeln: zeichnet alle Seiten außerhalb des Bildschirms und speichert sie als Bild.
+/// Development only: draws every page off screen and saves it as an image.
 #[cfg(feature = "bilder")]
 pub fn bilder(ziel: &Path) -> Result<(), PlatformError> {
     use crate::hub::Fund;
@@ -457,7 +457,7 @@ pub fn bilder(ziel: &Path) -> Result<(), PlatformError> {
             f.show()?;
             speichern(format!("klein-{fall}-{sprache}"), f.window().take_snapshot()?);
             f.window().dispatch_event(slint::platform::WindowEvent::CloseRequested);
-            assert_eq!(f.window().is_visible(), fall == "update", "während der Arbeit bleibt das Fenster offen");
+            assert_eq!(f.window().is_visible(), fall == "update", "the window stays open while it is working");
             f.hide()?;
         }
     }

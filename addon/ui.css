@@ -1,4 +1,4 @@
-/* Kennzeichnung unter der Versionsnummer */
+/* Label below the version number */
 .version-label:has(.rlhu-marke) { text-align: right; }
 .rlhu-marke {
   display: block;
@@ -8,7 +8,7 @@
   letter-spacing: 0.05em;
   text-shadow: 0 0 4px rgba(56, 226, 255, 0.95), 0 0 12px rgba(56, 226, 255, 0.7), 0 0 26px rgba(31, 123, 255, 0.75);
 }
-/* Lichtstreifen */
+/* Light sweep */
 .rlhu-marke::after {
   content: attr(data-text);
   position: absolute;

@@ -4,51 +4,55 @@
 
 # RL Hub Ultimate
 
-Meine eigene Version des **RL Career Hub** für Rocket League. Sie startet den normalen Hub und bringt ein paar Dinge mit, die mir gefehlt haben.
+My own take on **RL Career Hub** for Rocket League. It starts the normal hub and adds a few things I was missing.
 
-> Inoffizielles Fanprojekt. Nicht von STA & Elekid, Psyonix oder Epic Games.
+> Unofficial fan project. Not made or endorsed by STA & Elekid, Psyonix or Epic Games.
 
-## Was dazukommt
+## What it adds
 
-- **Profil:** Ein Klick auf dein Namensschild zeigt deine besten Plätze, Statistik, Auszeichnungen und Stationen, dazu alles über dein Team.
-- **Titel zum Auswählen:** Du bestimmst, welcher verdiente Titel im Spiel unter deinem Namen steht. Neu sind Titel für RLCS 1v1 und 2v2, vom Contender bis zum World Champion.
-- **Blau oder Orange (noch ausgeschaltet):** Vor jeder Serie wird ausgelost, auf welcher Seite du spielst. So siehst du auch die anderen Car-Presets. Eingeschaltet wird das, sobald ein echtes Match auf Orange nachweislich richtig gezählt wurde.
-- **Updates:** Gibt es eine neue Version, meldet sich der Hub. Ein Klick genügt.
-- **Sechs Sprachen:** Deutsch, Englisch, Spanisch, Portugiesisch (Brasilien), Französisch und Arabisch, immer passend zur Einstellung im Hub.
+- **Profile:** Click your nameplate to see your best placements, stats, awards and former clubs, plus everything about your team.
+- **Pick your title:** Choose which of your earned titles shows under your name in game. There are new titles for RLCS 1v1 and 2v2, from Contender to World Champion.
+- **Blue or orange (still switched off):** Before every series it draws which side you play on, so you get to see the other car presets too. I will switch it on once a real match on orange has been counted correctly.
+- **Updates:** The hub tells you when a new version is out. One click installs it.
+- **Six languages:** English, Spanish, Portuguese (Brazil), French, German and Arabic. It follows the language you set in the hub.
 
-## Installieren
+## Install
 
-Noch gibt es kein Release, die erste Version wird gerade getestet. Danach geht es so:
+There is no release yet, the first version is still being tested. After that it works like this:
 
-1. `RL-Hub-Ultimate-Setup.exe` von der [Release-Seite](https://github.com/MecryTv/RL-Hub-Ultimate/releases/latest) laden und starten.
-2. Sprache wählen und den Schritten folgen.
+1. Download `RL-Hub-Ultimate-Setup.exe` from the [release page](https://github.com/MecryTv/RL-Hub-Ultimate/releases/latest) and run it.
+2. Pick your language and follow the steps.
 
-Mehr brauchst du nicht: Fehlen der RL Career Hub oder BakkesMod, lädt das Setup beide von ihren offiziellen Seiten und richtet sie mit ein. Für BakkesMod fragt Windows einmal nach Administratorrechten, danach öffnet es sich von selbst. Nötig sind Windows 10 oder 11, Rocket League und Internet.
+That is all you need. If RL Career Hub or BakkesMod is missing, the setup downloads both from their official sources and installs them for you. Windows asks for administrator rights once for BakkesMod, which then opens by itself. You need Windows 10 or 11, Rocket League and an internet connection.
 
-**Windows warnt beim ersten Start?** „Der Computer wurde durch Windows geschützt“ erscheint, weil die Datei nicht kostenpflichtig signiert ist. Über „Weitere Informationen“ und „Trotzdem ausführen“ geht es weiter. Die Prüfsumme (SHA-256) steht bei jedem Release neben der Datei.
+**Windows shows a warning?** "Windows protected your PC" appears because the file is not signed with a paid certificate. Click "More info", then "Run anyway". Every release lists the SHA-256 checksum next to the file if you want to compare it.
 
-### Vollinstallation oder Erweiterung
+### Full installation or extension
 
-Hast du den RL Career Hub schon, kannst du wählen:
+If you already have RL Career Hub, you can choose:
 
-| | Vollinstallation | Erweiterung |
+| | Full installation | Extension |
 |---|---|---|
-| Name und Symbol | RL Hub Ultimate | bleibt RL Career Hub |
-| Dein bisheriger Hub | startet über sein Symbol weiter ohne Zusatz | startet über sein Symbol mit allen Funktionen |
-| Sprache | die im Setup gewählte, für den ganzen Hub | die im Hub eingestellte |
-| Spielstände | dieselben | dieselben |
+| Name and icon | RL Hub Ultimate | stays RL Career Hub |
+| Your existing hub | its icon still starts it without the extras | its icon starts it with all features |
+| Language | the one you pick in the setup, for the whole hub | the one set in the hub |
+| Saves | the same | the same |
 
-Umstellen geht jederzeit: einfach das Setup noch einmal starten. Entfernen kannst du RL Hub Ultimate in Windows unter „Apps“. Hub, BakkesMod und Spielstände bleiben dabei erhalten.
+You can switch at any time by running the setup again. To remove RL Hub Ultimate, use "Apps" in the Windows settings. The hub, BakkesMod and your saves stay.
 
-## Wie es funktioniert
+## How it works
 
-RL Hub Ultimate ändert keine Datei des RL Career Hub. Es startet ihn, lädt seine Funktionen dazu und beendet sich wieder. Danach läuft kein zusätzliches Programm. Passt eine Funktion nicht zur Hub-Version, schaltet sich nur diese Funktion ab. Was geladen wurde, steht in `log.txt` im Installationsordner.
+RL Hub Ultimate does not change any RL Career Hub files. It starts the hub, loads its features into it and exits, so no extra program keeps running. If a feature does not fit your hub version, only that feature turns itself off. `log.txt` in the installation folder lists what was loaded.
 
-Der Hub selbst gehört STA & Elekid. Er ist hier nicht enthalten, das Setup lädt ihn von [Elekid123/RLCareerHub-releases](https://github.com/Elekid123/RLCareerHub-releases/releases).
+The hub itself belongs to STA & Elekid. It is not included here, the setup downloads it from [Elekid123/RLCareerHub-releases](https://github.com/Elekid123/RLCareerHub-releases/releases).
 
-## Selbst bauen
+## Found a bug?
 
-Nötig sind [Rust](https://rustup.rs) mit den C++-Build-Tools von Visual Studio und für die Tests [Node.js](https://nodejs.org) ab Version 22.
+Please open an [issue](https://github.com/MecryTv/RL-Hub-Ultimate/issues) and attach `log.txt`. If something breaks with RL Hub Ultimate running, check whether it also happens in the normal hub before you report it to its developers.
+
+## Build it yourself
+
+You need [Rust](https://rustup.rs) with the Visual Studio C++ build tools, and [Node.js](https://nodejs.org) 22 or newer for the tests.
 
 ```powershell
 cargo build --release
@@ -56,21 +60,21 @@ cargo test
 node --test "test/*.test.js"
 ```
 
-Das fertige Programm liegt in `target\release\rl-hub-ultimate.exe`. Es ist Setup, Starter und Updater zugleich, das Addon aus `addon/` steckt darin.
+The program ends up in `target\release\rl-hub-ultimate.exe`. It is setup, launcher and updater in one, with the addon from `addon/` built in. Names in the code are German, comments and docs are English.
 
-### Neue Version veröffentlichen
+### Publishing a new version
 
-1. Version in `Cargo.toml` erhöhen. Für einen neuen RL Career Hub auch `src/bestandteile.rs` und `addon/hub-version.json` anpassen.
-2. Einen Tag wie `v0.2.0` hochladen. GitHub baut die Datei und legt ein Release als Entwurf an.
-3. Den Entwurf prüfen und veröffentlichen. Erst dann melden sich die installierten Versionen. Die ersten drei Punkte aus dem Text erscheinen in der Meldung.
+1. Raise the version in `Cargo.toml`. For a new RL Career Hub version, also update `src/bestandteile.rs` and `addon/hub-version.json`.
+2. Push a tag such as `v0.2.0`. GitHub builds the file and creates a draft release.
+3. Check the draft and publish it. Only then do installed versions offer the update. The first three bullet points of the release text appear in that message.
 
-## Dank
+## Thanks
 
-- [RL Career Hub](https://github.com/Elekid123/RLCareerHub-releases) von STA & Elekid, ohne den es das hier nicht gäbe
-- [BakkesMod](https://bakkesmod.com), [RLBot](https://rlbot.org)
+- [RL Career Hub](https://github.com/Elekid123/RLCareerHub-releases) by STA & Elekid, without which this would not exist
+- [BakkesMod](https://bakkesmod.com) and [RLBot](https://rlbot.org)
 
 [![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-dark.svg)](https://slint.dev)
 
-## Lizenz
+## License
 
-[MIT](LICENSE). Rocket League ist eine Marke von Psyonix und Epic Games.
+[MIT](LICENSE). Rocket League is a trademark of Psyonix and Epic Games.

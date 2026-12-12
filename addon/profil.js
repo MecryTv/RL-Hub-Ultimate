@@ -1,6 +1,6 @@
 ({ karriere, worte }) => {
-  // Profilfenster und Update-Meldung. Läuft im Hauptfenster des Hubs und nutzt dessen Daten (S), Bilder (logoSrc, photoOf) und Wörterbuch (I18N).
-  // Namen kommen aus dem Spielstand, deshalb geht Text nur über textContent in die Seite.
+  // Profile window and update message. Runs in the hub's main window and uses its data (S), images (logoSrc, photoOf) and dictionary (I18N).
+  // Names come from the save, so text only enters the page through textContent.
   if (window.__rlhuProfil) return;
   window.__rlhuProfil = true;
 
@@ -130,7 +130,7 @@
   const ABSTAND = 118, RAND = 80, BREITE = 1172;
   function reiterTitel(p, nachWahl) {
     const alle = p.titel;
-    // Halt auf dem Karriereweg: alle Titel aus demselben Turnier
+    // A stop on the career path: all titles from the same tournament
     const halte = [];
     alle.forEach((x, i) => {
       const letzter = halte[halte.length - 1];
@@ -265,7 +265,7 @@
     }
   }
 
-  // Meldung unten rechts. Die Antwort geht an addon/updater.js zurück.
+  // Message at the bottom right. The answer goes back to addon/updater.js.
   let letzteMeldung = null;
   window.__rlhuMeldung = ({ version, bisher, punkte }) => new Promise((antworten) => {
     if (letzteMeldung) letzteMeldung();
@@ -286,14 +286,14 @@
     document.body.append(karte);
   });
 
-  // Tasten gehören dem offenen Fenster, sonst reagiert der Hub darunter mit.
+  // Keys belong to the open window, otherwise the hub underneath reacts as well.
   addEventListener('keydown', (e) => {
     if (offen && offen.taste) { e.stopImmediatePropagation(); offen.taste(e); return; }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.topbar .ident-wrap')) { e.preventDefault(); oeffne(); }
   }, true);
   document.addEventListener('click', (e) => { if (!offen && e.target.closest('.topbar .ident-wrap')) oeffne(); });
 
-  // Der Hub zeichnet die Kopfzeile ständig neu, deshalb jedes Mal wieder anklickbar machen.
+  // The hub keeps redrawing its header, so make it clickable again each time.
   const anklickbar = () => {
     const n = document.querySelector('.topbar .ident-wrap:not([role])');
     if (!n) return;

@@ -10,7 +10,7 @@ const { orange } = require('../addon/seiten.js');
 const state = { startDate: '2026-10-01', userPlayerId: 19, userTeamId: 34, pendingMatch: null };
 const serie = (farbe) => { for (let id = 1; ; id++) if (orange(state, { id }) === (farbe === 'orange')) return { id, homeId: 34, awayId: 7 }; };
 
-// Bildet nach, wie der Hub ein Match aufbaut: erst userSideId, dann die Autos, dann die Datei.
+// Mimics how the hub sets up a match: first userSideId, then the cars, then the file.
 function aufbau(t, farbe, extra = {}) {
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'rlhu-'));
   t.after(() => fs.rmSync(ordner, { recursive: true, force: true }));
@@ -37,18 +37,18 @@ function aufbau(t, farbe, extra = {}) {
 }
 const teams = (datei) => JSON.parse(fs.readFileSync(datei, 'utf8')).cars.map((c) => c.team);
 
-test('Orange: Datei ist getauscht, der Hub liest sie wie gewohnt', (t) => {
+test('orange: the file is swapped, the hub reads it as usual', (t) => {
   const a = aufbau(t, 'orange');
   aktivieren(a.hub);
   a.spiel();
   assert.deepEqual(teams(a.matchDatei), [1, 1, 0]);
-  assert.deepEqual(a.presetTeams, [1, 0], 'Presets kommen von der Seite, auf der das Auto wirklich spielt');
+  assert.deepEqual(a.presetTeams, [1, 0], 'presets come from the side the car really plays on');
   const gelesen = JSON.parse(a.hubFs.readFileSync(a.matchDatei, 'utf8'));
   assert.deepEqual(gelesen.cars.map((c) => c.team), [0, 0, 1]);
   assert.equal('ultimateOrange' in gelesen, false);
 });
 
-test('Orange bleibt über die ganze Serie, auch wenn der Hub die Datei neu schreibt', (t) => {
+test('orange lasts the whole series, even if the hub rewrites the file', (t) => {
   const a = aufbau(t, 'orange');
   aktivieren(a.hub);
   a.spiel();
@@ -60,7 +60,7 @@ test('Orange bleibt über die ganze Serie, auch wenn der Hub die Datei neu schre
   }
 });
 
-test('Punktezeile, Autowechsel und Anstoß ziehen mit', (t) => {
+test('score bug, car change and kickoff follow along', (t) => {
   const a = aufbau(t, 'orange');
   aktivieren(a.hub);
   a.spiel();
@@ -70,7 +70,7 @@ test('Punktezeile, Autowechsel und Anstoß ziehen mit', (t) => {
   assert.deepEqual(JSON.parse(fs.readFileSync(a.anstossDatei, 'utf8')).teams, { 0: { lean: 'x' } });
 });
 
-test('Anstoß im ersten Spiel: Der Hub schreibt ihn, bevor das Match als laufend gilt', (t) => {
+test('kickoff in the first game: the hub writes it before the match counts as running', (t) => {
   for (const [farbe, soll] of [['orange', { 0: { lean: 'x' } }], ['blau', { 1: { lean: 'x' } }]]) {
     const a = aufbau(t, farbe);
     aktivieren(a.hub);
@@ -80,7 +80,7 @@ test('Anstoß im ersten Spiel: Der Hub schreibt ihn, bevor das Match als laufend
   }
 });
 
-test('Blau: alles bleibt Byte für Byte gleich', (t) => {
+test('blue: everything stays the same, byte for byte', (t) => {
   const a = aufbau(t, 'blau');
   aktivieren(a.hub);
   const text = a.spiel();
@@ -89,7 +89,7 @@ test('Blau: alles bleibt Byte für Byte gleich', (t) => {
   assert.deepEqual(a.hub.scorebug.specFor({ state: a.st, fx: a.fx }).left, 'MIB');
 });
 
-test('Zuschauen bleibt auf Blau', (t) => {
+test('spectating stays on blue', (t) => {
   const a = aufbau(t, 'orange');
   a.fx.spectating = true;
   aktivieren(a.hub);
@@ -97,7 +97,7 @@ test('Zuschauen bleibt auf Blau', (t) => {
   assert.equal(fs.readFileSync(a.matchDatei, 'utf8'), text);
 });
 
-test('Training ohne laufendes Karriere-Match bleibt gleich', (t) => {
+test('training without a running career match stays the same', (t) => {
   const a = aufbau(t, 'orange');
   a.st.pendingMatch = null;
   aktivieren(a.hub);
@@ -105,7 +105,7 @@ test('Training ohne laufendes Karriere-Match bleibt gleich', (t) => {
   assert.equal(fs.readFileSync(a.matchDatei, 'utf8'), text);
 });
 
-test('andere Dateien, Buffer und kaputtes JSON gehen unverändert durch', (t) => {
+test('other files, buffers and broken JSON pass through unchanged', (t) => {
   const a = aufbau(t, 'orange');
   aktivieren(a.hub);
   a.spiel();
@@ -119,31 +119,31 @@ test('andere Dateien, Buffer und kaputtes JSON gehen unverändert durch', (t) =>
   assert.equal(String(a.hubFs.readFileSync(a.matchDatei)), 'abc');
 });
 
-test('Groß- und Kleinschreibung im Pfad ist egal', (t) => {
+test('upper and lower case in the path do not matter', (t) => {
   const a = aufbau(t, 'orange');
   aktivieren({ ...a.hub, matchDatei: a.matchDatei.toUpperCase() });
   a.spiel();
   assert.deepEqual(teams(a.matchDatei), [1, 1, 0]);
 });
 
-test('Absturz mitten im Match: Die Datei ist auch ohne Addon gültig', (t) => {
+test('crash during a match: the file is valid without the addon too', (t) => {
   const a = aufbau(t, 'orange');
   aktivieren(a.hub);
   a.spiel();
   const spec = JSON.parse(fs.readFileSync(a.matchDatei, 'utf8'));
   assert.deepEqual(spec.cars.map((c) => c.name || c.type), ['human', 'Sad', 'Joreuz']);
   const ich = spec.cars.find((c) => c.type === 'human').team;
-  assert.deepEqual(spec.cars.filter((c) => c.team === ich).length, 2, 'das eigene Team bleibt zusammen');
+  assert.deepEqual(spec.cars.filter((c) => c.team === ich).length, 2, 'your own team stays together');
 });
 
-test('fehlt eine Stelle im Hub, wird nichts umhüllt', (t) => {
+test('if something is missing in the hub, nothing is wrapped', (t) => {
   const a = aufbau(t, 'orange', { presets: { onAnotherBody() {} } });
   const vorher = a.hubFs.writeFileSync;
   assert.throws(() => aktivieren(a.hub), /presets\.dress/);
   assert.equal(a.hubFs.writeFileSync, vorher);
 });
 
-test('erzwungene Farbe für Testmatches', (t) => {
+test('forced color for test matches', (t) => {
   const a = aufbau(t, 'blau', { erzwungen: 'orange' });
   aktivieren(a.hub);
   a.spiel();

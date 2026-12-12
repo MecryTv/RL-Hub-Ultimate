@@ -1,5 +1,5 @@
 'use strict';
-// Fragt GitHub nach neuen Releases und zeigt die Meldung im Hub. Herunterladen und Austauschen übernimmt die EXE.
+// Asks GitHub for new releases and shows the message in the hub. The EXE does the downloading and swapping.
 
 const ADRESSE = 'https://api.github.com/repos/MecryTv/RL-Hub-Ultimate/releases/latest';
 const ANHANG = 'RL-Hub-Ultimate-Setup.exe';
@@ -25,14 +25,14 @@ function punkteAus(text) {
 
 async function neuestes(holen, jetzige) {
   const r = await holen(ADRESSE, { headers: { Accept: 'application/vnd.github+json' } });
-  if (!r.ok) throw new Error(`GitHub antwortet mit ${r.status}`);
+  if (!r.ok) throw new Error(`GitHub answered with ${r.status}`);
   const json = await r.json();
   const version = String(json.tag_name || '').replace(/^v/, '');
   const pruefbar = (json.assets || []).some((a) => a.name === ANHANG && /^sha256:/.test(a.digest || ''));
   return pruefbar && neuer(version, jetzige) ? { version, punkte: punkteAus(json.body) } : null;
 }
 
-// zeigen liefert 'jetzt', 'spaeter' oder null, wenn das Fenster nicht antworten konnte.
+// zeigen returns 'jetzt' (now), 'spaeter' (later) or null if the window could not answer.
 function aktivieren({ version, holen, zeigen, starten, beenden, log, planen = (f) => { setTimeout(f, 10000).unref(); setInterval(f, STUNDE).unref(); } }) {
   let erledigt = false;
   async function pruefen() {
@@ -44,10 +44,10 @@ function aktivieren({ version, holen, zeigen, starten, beenden, log, planen = (f
       if (!wahl) return;
       erledigt = true;
       if (wahl !== 'jetzt') return;
-      log(`Update auf ${neu.version}`);
+      log(`Updating to ${neu.version}`);
       await starten();
       beenden();
-    } catch (e) { log(`Update-Prüfung: ${e.message}`); }
+    } catch (e) { log(`Update check: ${e.message}`); }
   }
   planen(pruefen);
   return pruefen;

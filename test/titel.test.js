@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { aktivieren } = require('../addon/titel.js');
 const { spielstand } = require('./spielstand.js');
 
-// Wie der Hub: wählt nach state.locker.title, sonst den höchsten. Übergeben wird eine Kopie ohne locker.
+// Like the hub: picks by state.locker.title, otherwise the highest. It receives a copy without locker.
 function hub() {
   const engine = {
     teamById: (s, id) => s.teams.find((t) => t.id === id),
@@ -19,21 +19,21 @@ function hub() {
   return { engine, titles, state, zeilen };
 }
 
-test('gewählter 1v1-Titel steht mit echter ID in der eigenen Zeile', () => {
+test('a chosen 1v1 title is in your own line with its real ID', () => {
   const h = hub();
   aktivieren(h);
   h.state.locker = { title: 'rlhu:1v1:worlds_champion:2027' };
   assert.deepEqual(h.zeilen(), ['fuenf\tRLCS_X_Elite\t', '@you\tRLCS_2026_1v1_World_Champion\tRLCS 2027 1v1 World Champion']);
 });
 
-test('gewählter 3v3-Titel geht über die Auswahl des Hubs', () => {
+test('a chosen 3v3 title goes through the picker of the hub', () => {
   const h = hub();
   aktivieren(h);
   h.state.locker = { title: 'k:contender:2027:' };
   assert.equal(h.zeilen()[1], '@you\tRLCS_2026_Contender\tRLCS 2027 Contender');
 });
 
-test('ohne Wahl oder mit unbekanntem Titel entscheidet der Hub', () => {
+test('without a choice or with an unknown title the hub decides', () => {
   const h = hub();
   const vorher = h.zeilen();
   aktivieren(h);
@@ -42,7 +42,7 @@ test('ohne Wahl oder mit unbekanntem Titel entscheidet der Hub', () => {
   assert.deepEqual(h.zeilen(), vorher);
 });
 
-test('fehlt die eigene Zeile, kommt sie dazu', () => {
+test('if your own line is missing, it is added', () => {
   const h = hub();
   h.engine.matchTitleLines = () => ['fuenf\tRLCS_X_Elite\t'];
   aktivieren(h);
@@ -50,7 +50,7 @@ test('fehlt die eigene Zeile, kommt sie dazu', () => {
   assert.deepEqual(h.zeilen(), ['fuenf\tRLCS_X_Elite\t', '@you\tRLCS_2026_Contender\tRLCS 2027 2v2 Contender']);
 });
 
-test('ein anderer Spielstand bekommt nicht den Titel des vorigen', () => {
+test('another save does not get the title of the previous one', () => {
   const h = hub();
   aktivieren(h);
   h.state.locker = { title: 'rlhu:1v1:worlds_champion:2027' };
@@ -59,7 +59,7 @@ test('ein anderer Spielstand bekommt nicht den Titel des vorigen', () => {
   assert.match(h.engine.matchTitleLines(anderer, [1])[1], /2028 Regional Champion/);
 });
 
-test('Auswahl des Hubs bekommt die Duell-Titel nur für den eigenen Spieler', () => {
+test('the picker of the hub gets the duel titles only for your own player', () => {
   const h = hub();
   aktivieren(h);
   h.engine.teamById(h.state, 12);
@@ -70,7 +70,7 @@ test('Auswahl des Hubs bekommt die Duell-Titel nur für den eigenen Spieler', ()
   assert.equal(h.titles.choices({ id: 5, titles: [] }).length, 0);
 });
 
-test('ein Fehler bei den Titeln hält das Match nicht auf', () => {
+test('an error in the titles does not hold up the match', () => {
   const h = hub();
   const vorher = h.zeilen();
   const logs = [];
@@ -82,7 +82,7 @@ test('ein Fehler bei den Titeln hält das Match nicht auf', () => {
   assert.equal(logs.length, 2);
 });
 
-test('fehlt eine Stelle im Hub, bleibt alles wie es war', () => {
+test('if something is missing in the hub, everything stays as it was', () => {
   const h = hub();
   const vorher = h.engine.matchTitleLines;
   assert.throws(() => aktivieren({ ...h, titles: {} }), /titles\.choices/);

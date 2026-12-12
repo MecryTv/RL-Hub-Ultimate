@@ -1,5 +1,5 @@
 'use strict';
-// Einstieg im Hauptprozess des Hubs. RL Hub Ultimate.exe lädt diese Datei über den Inspector.
+// Entry point in the hub's main process. RL Hub Ultimate.exe loads this file through the inspector.
 const fs = require('fs');
 const path = require('path');
 const Module = require('module');
@@ -9,19 +9,19 @@ const jsonLesen = (datei) => { try { return JSON.parse(fs.readFileSync(datei, 'u
 function protokoll(datei) {
   try {
     if (fs.statSync(datei).size > 1024 * 1024) fs.writeFileSync(datei, fs.readFileSync(datei, 'utf8').slice(-200000));
-  } catch { /* beim ersten Start gibt es noch keins */ }
-  return (text) => { try { fs.appendFileSync(datei, `${new Date().toISOString()} ${text}\n`); } catch { /* ohne Schreibrecht eben ohne Protokoll */ } };
+  } catch { /* there is none yet on the first start */ }
+  return (text) => { try { fs.appendFileSync(datei, `${new Date().toISOString()} ${text}\n`); } catch { /* no write access, no log */ } };
 }
 
-// Jede Funktion einzeln: Fehlt eine Stelle im Hub, fällt nur diese aus.
+// Each feature on its own: if something is missing in the hub, only that feature drops out.
 function funktionen(liste, log) {
   for (const [name, an] of liste) {
-    try { an(); log(`${name} ist an`); } catch (e) { log(`${name} ist aus: ${e.message}`); }
+    try { an(); log(`${name} is on`); } catch (e) { log(`${name} is off: ${e.message}`); }
   }
 }
 
-// "teamfarbe" in hub-version.json wird erst wahr, wenn ein echtes Match auf Orange richtig gezählt wurde.
-// Bis dahin läuft sie nur im Testmatch, das die Farbe über RLHU_FARBE vorgibt.
+// "teamfarbe" (team color) in hub-version.json becomes true once a real match on orange has been counted correctly.
+// Until then it only runs in test matches, which set the color through RLHU_FARBE.
 const darfTeamfarbe = (version, { getestet, teamfarbe }, erzwungen) => !!version && version === getestet && !!(teamfarbe || erzwungen);
 const marke = (installation) => (installation?.art === 'erweiterung' ? '+ Ultimate' : 'RL Hub Ultimate');
 
@@ -31,10 +31,10 @@ function hubModul(name) {
   return datei && Module._cache[datei].loaded ? Module._cache[datei].exports : null;
 }
 
-// Der Hub lädt dieselbe Seite auch unsichtbar für seine Match-Karten. Nur das Hauptfenster hat "version".
+// The hub also loads the same page invisibly for its match cards. Only the main window has "version".
 const istHauptfenster = (wc) => !wc.isDestroyed() && /renderer[\\/]index\.html\?.*\bversion=/.test(wc.getURL());
 
-// ui.js und profil.js enthalten je eine Funktion, die im Hub-Fenster aufgerufen wird.
+// ui.js and profil.js each contain one function that is called in the hub window.
 function fensterTeile(ordner, daten) {
   const lies = (name) => fs.readFileSync(path.join(ordner, name), 'utf8');
   return {
@@ -46,7 +46,7 @@ function fensterTeile(ordner, daten) {
   };
 }
 
-// Bei der Vollinstallation heißt das Fenster RL Hub Ultimate, auch in der Taskleiste.
+// With the full installation the window is called RL Hub Ultimate, in the taskbar too.
 function umbenennen(win, ordner, exe) {
   win.on('page-title-updated', (e) => e.preventDefault());
   win.setTitle('RL Hub Ultimate');
@@ -63,7 +63,7 @@ function fensterErweitern(ordner, daten, eigenerName, log) {
       if (!istHauptfenster(wc)) return;
       if (eigenerName) { eigenerName(win); eigenerName = null; }
       wc.insertCSS(css).catch(() => {});
-      for (const js of skripte) wc.executeJavaScript(`${js};0`).catch((e) => log(`Hub-Fenster: ${e.message}`));
+      for (const js of skripte) wc.executeJavaScript(`${js};0`).catch((e) => log(`Hub window: ${e.message}`));
     };
     wc.on('did-finish-load', laden);
     if (!wc.isLoading()) laden();
@@ -97,14 +97,14 @@ function start(ordner, log) {
   const exe = path.join(wurzel, 'RL Hub Ultimate.exe');
   const stand = jsonLesen(path.join(ordner, 'hub-version.json')) || {};
   const erzwungen = process.env.RLHU_FARBE;
-  log(`Hub ${version}, getestet mit ${stand.getestet}`);
+  log(`Hub ${version}, tested with ${stand.getestet}`);
   funktionen([
-    ['Profil und Kennzeichnung', () => fensterErweitern(ordner, { marke: marke(installation) }, installation?.art === 'voll' && ((win) => umbenennen(win, ordner, exe)), log)],
-    // Beim Entwickeln gibt es keine Installation und damit nichts zu aktualisieren.
+    ['Profile and label', () => fensterErweitern(ordner, { marke: marke(installation) }, installation?.art === 'voll' && ((win) => umbenennen(win, ordner, exe)), log)],
+    // During development there is no installation and so nothing to update.
     ...(installation ? [['Updater', () => updaterStarten(installation.version, exe, log)]] : []),
-    ['Titel', () => require('./titel.js').aktivieren({ engine: hubModul('engine/league.js'), titles: hubModul('engine/titles.js'), log })],
-    ['Teamfarbe', () => {
-      if (!darfTeamfarbe(version, stand, erzwungen)) throw new Error(version === stand.getestet ? 'wartet auf das Testmatch' : 'diese Hub-Version ist noch nicht getestet');
+    ['Titles', () => require('./titel.js').aktivieren({ engine: hubModul('engine/league.js'), titles: hubModul('engine/titles.js'), log })],
+    ['Team color', () => {
+      if (!darfTeamfarbe(version, stand, erzwungen)) throw new Error(version === stand.getestet ? 'waiting for the test match' : 'this hub version has not been tested yet');
       const bakkes = hubModul('setup/discover.js').bakkesModDir();
       require('./teamfarbe.js').aktivieren({
         engine: hubModul('engine/league.js'),
@@ -121,15 +121,15 @@ function start(ordner, log) {
 }
 
 function attach({ ordner }) {
-  if (globalThis.__rlHubUltimate) return 'schon da';
+  if (globalThis.__rlHubUltimate) return 'already loaded';
   globalThis.__rlHubUltimate = true;
   const log = protokoll(path.join(ordner, '..', 'log.txt'));
   setTimeout(() => require('inspector').close(), 1000).unref();
-  // Der Hub lädt seine Module erst nach seinem eigenen Startfenster, dann aber alle in einem Zug.
+  // The hub loads its modules only after its own splash screen, but then all in one go.
   const warten = setInterval(() => {
     if (!hubModul('engine/league.js')) return;
     clearInterval(warten);
-    try { start(ordner, log); } catch (e) { log(`Start fehlgeschlagen: ${e.stack}`); }
+    try { start(ordner, log); } catch (e) { log(`Start failed: ${e.stack}`); }
   }, 200);
   warten.unref();
   return 'ok';

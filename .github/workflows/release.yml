@@ -1,7 +1,7 @@
 name: Release
 
-# Prüft bei einem Versions-Tag alles, samt Installation auf einem leeren Windows, und legt ein Release als Entwurf an.
-# Veröffentlicht wird von Hand, erst dann melden sich die installierten Versionen.
+# On a version tag: checks everything, including an installation on a clean Windows, and creates a draft release.
+# Publishing is done by hand, only then do installed versions offer the update.
 on:
   push:
     tags: ['v*']
@@ -10,11 +10,11 @@ permissions:
   contents: read
 
 jobs:
-  pruefen:
-    uses: ./.github/workflows/pruefen.yml
+  check:
+    uses: ./.github/workflows/check.yml
 
-  bauen:
-    needs: pruefen
+  build:
+    needs: check
     runs-on: windows-latest
     timeout-minutes: 45
     permissions:
@@ -24,15 +24,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Tag und Cargo.toml müssen dieselbe Version nennen
+      - name: Tag and Cargo.toml must have the same version
         run: |
           $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
           if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME, Cargo.toml $version" }
 
-      - name: Bauen
+      - name: Build
         run: cargo build --release --locked
 
-      - name: Release als Entwurf
+      - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

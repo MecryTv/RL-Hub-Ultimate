@@ -1,4 +1,4 @@
-//! Findet den installierten RL Career Hub.
+//! Finds the installed RL Career Hub.
 
 use crate::{texte, verknuepfung};
 use serde_json::Value;
@@ -15,11 +15,11 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 #[derive(Clone, Debug)]
 pub struct Fund {
     pub exe: PathBuf,
-    /// Unbekannt, wenn der Hub nicht bei Windows eingetragen ist.
+    /// Unknown if the hub is not registered with Windows.
     pub version: Option<String>,
 }
 
-/// Der Hub trägt nur den Befehl zum Deinstallieren ein, `InstallLocation` bleibt leer.
+/// The hub only registers its uninstall command, `InstallLocation` stays empty.
 pub fn pfad_aus_uninstall(befehl: &str) -> Option<PathBuf> {
     let befehl = befehl.trim();
     let datei = match befehl.strip_prefix('"') {
@@ -52,7 +52,7 @@ fn aus_registry() -> Option<Fund> {
         })
 }
 
-/// `bekannt` ist der Pfad aus der letzten Installation. Die Version kennt nur der Windows-Eintrag.
+/// `bekannt` is the path from the last installation. Only the Windows entry knows the version.
 pub fn finden(bekannt: Option<PathBuf>) -> Option<Fund> {
     let ueblich = [("LOCALAPPDATA", r"Programs\RL Career Hub"), ("ProgramFiles", "RL Career Hub")];
     let eingetragen = aus_registry();
@@ -78,7 +78,7 @@ pub fn laeuft() -> bool {
         .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains(EXE))
 }
 
-/// Hier merkt sich der Hub, was unter Einrichtung als Sprache gewählt ist.
+/// This is where the hub stores the language chosen under Setup.
 pub fn sprachdatei() -> PathBuf {
     PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(r"rl-career-hub\language.json")
 }
@@ -128,10 +128,10 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "braucht einen installierten Hub"]
+    #[ignore = "needs an installed hub"]
     fn findet_den_installierten_hub() {
         let fund = finden(None).expect("Hub");
-        println!("{fund:?} läuft: {}", laeuft());
+        println!("{fund:?} running: {}", laeuft());
         assert!(fund.exe.ends_with(EXE) && fund.version.is_some());
     }
 

@@ -1,4 +1,4 @@
-//! Liest Releases von GitHub: unser eigenes und, wenn die getestete Version verschwunden ist, das neueste des Hubs.
+//! Reads releases from GitHub: our own and, if the tested version is gone, the hub's latest.
 
 use crate::laden::{self, Fehler};
 use semver::Version;
@@ -30,7 +30,7 @@ pub fn neuer(a: &str, als: &str) -> bool {
     }
 }
 
-/// Nur Releases mit dem gesuchten Setup und einer Prüfsumme von GitHub.
+/// Only releases that contain the setup we look for and a checksum from GitHub.
 fn release_aus(json: &Value, repo: &str, passt: fn(&str) -> bool) -> Option<Release> {
     let anhang = json["assets"].as_array()?.iter().find(|a| a["name"].as_str().is_some_and(passt))?;
     let url = anhang["browser_download_url"].as_str()?;
@@ -59,7 +59,7 @@ fn abfragen(repo: &str, passt: fn(&str) -> bool) -> Result<Option<Release>, Fehl
     Ok(release_aus(&json, repo, passt))
 }
 
-/// `None`: Es gibt nichts Neueres.
+/// `None`: there is nothing newer.
 pub fn neuestes() -> Result<Option<Release>, Fehler> {
     Ok(abfragen(WIR, ist_unser_setup)?.filter(|r| neuer(&r.version, env!("CARGO_PKG_VERSION"))))
 }
@@ -93,7 +93,7 @@ mod tests {
             release(anhang(ANHANG, gut, json!("sha256:abc"))),
             Some(Release { version: "0.2.0".into(), url: gut.into(), groesse: 5, sha256: "abc".into() })
         );
-        assert_eq!(release(anhang(ANHANG, gut, Value::Null)), None, "ohne Prüfsumme kein Update");
+        assert_eq!(release(anhang(ANHANG, gut, Value::Null)), None, "no update without a checksum");
         assert_eq!(release(anhang(ANHANG, "https://example.com/RL-Hub-Ultimate-Setup.exe", json!("sha256:abc"))), None);
         assert_eq!(release_aus(&json!({ "tag_name": "v0.2.0", "assets": [] }), WIR, ist_unser_setup), None);
     }
@@ -103,11 +103,11 @@ mod tests {
         let anhang = |name: &str| json!({ "name": name, "browser_download_url": format!("https://github.com/{HUB}/releases/download/v0.3.0/{name}"), "size": 5, "digest": "sha256:abc" });
         let json = json!({ "tag_name": "v0.3.0", "assets": [anhang("beta.yml"), anhang("RLCareerHub-Setup-0.3.0.exe.blockmap"), anhang("RLCareerHub-Setup-0.3.0.exe")] });
         assert!(release_aus(&json, HUB, ist_hub_setup).unwrap().url.ends_with("RLCareerHub-Setup-0.3.0.exe"));
-        assert_eq!(release_aus(&json, WIR, ist_hub_setup), None, "nur aus dem richtigen Repo");
+        assert_eq!(release_aus(&json, WIR, ist_hub_setup), None, "only from the right repo");
     }
 
     #[test]
-    #[ignore = "braucht Internet"]
+    #[ignore = "needs internet"]
     fn neuester_hub_ist_abrufbar() {
         let r = neuester_hub().unwrap();
         println!("{r:?}");

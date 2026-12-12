@@ -1,4 +1,4 @@
-//! Was beim Installieren in welcher Reihenfolge passiert: Hub, BakkesMod, dann wir selbst.
+//! What happens during an installation and in which order: the hub, BakkesMod, then ourselves.
 
 use crate::bestandteile::{BAKKESMOD, Datei, HUB, HUB_VERSION};
 use crate::hub::{self, Fund};
@@ -47,8 +47,8 @@ pub fn zwischenlager() -> PathBuf {
     std::env::temp_dir().join("rl-hub-ultimate")
 }
 
-/// `InstallPath` trägt das Setup ein, `BakkesModPath` erst BakkesMod selbst beim ersten Start.
-/// Hat ein anderes Konto die Administratorrechte gegeben, steht `InstallPath` bei diesem, dann hilft der übliche Ordner.
+/// The setup writes `InstallPath`, BakkesMod itself adds `BakkesModPath` on its first start.
+/// If another account granted the administrator rights, `InstallPath` is stored there, so the usual folder is checked as well.
 fn bakkesmod_da() -> bool {
     let wert = |schluessel: &str, name: &str| RegKey::predef(HKEY_CURRENT_USER).open_subkey(schluessel).and_then(|k| k.get_value::<String, _>(name)).map(PathBuf::from).ok();
     let programme = std::env::var_os("ProgramFiles").map(|p| PathBuf::from(p).join("BakkesMod"));
@@ -75,7 +75,7 @@ pub fn planen() -> Plan {
 }
 
 impl Plan {
-    /// Textschlüssel der Schritte, in der Reihenfolge, in der `installieren` sie meldet.
+    /// Text keys of the steps, in the order `installieren` reports them.
     pub fn schritte(&self, art: Art) -> Vec<&'static str> {
         let mut s = Vec::new();
         if self.hub_laden {
@@ -95,7 +95,7 @@ fn holen(d: &Datei, abbruch: &AtomicBool, melde: &dyn Fn(f32)) -> Result<PathBuf
     Ok(ziel)
 }
 
-/// Startet ein Setup mit Administratorrechten und wartet. `false`: Der Nutzer hat abgelehnt.
+/// Runs a setup with administrator rights and waits for it. `false`: the user declined.
 fn mit_adminrechten(exe: &Path, argumente: &str) -> Result<bool, Grund> {
     let (datei, argumente) = (HSTRING::from(exe), HSTRING::from(argumente));
     let mut info = SHELLEXECUTEINFOW {
@@ -107,7 +107,7 @@ fn mit_adminrechten(exe: &Path, argumente: &str) -> Result<bool, Grund> {
         nShow: SW_SHOWNORMAL.0,
         ..Default::default()
     };
-    // SAFETY: `info` und die Texte leben bis nach dem Aufruf, das Prozess-Handle gehört danach uns.
+    // SAFETY: `info` and the strings outlive the call, and we own the process handle afterwards.
     unsafe {
         if let Err(e) = ShellExecuteExW(&mut info) {
             return if e.code() == ERROR_CANCELLED.to_hresult() { Ok(false) } else { Err(Grund::Sonst(e.message())) };
@@ -118,10 +118,10 @@ fn mit_adminrechten(exe: &Path, argumente: &str) -> Result<bool, Grund> {
     Ok(true)
 }
 
-/// Lädt den offiziellen Hub und richtet ihn still in `ordner` ein.
+/// Downloads the official hub and installs it silently into `ordner`.
 pub fn hub_einrichten(ordner: &Path, abbruch: &AtomicBool, melde: &dyn Fn(usize, f32)) -> Result<PathBuf, Grund> {
     let (setup, sha256) = match holen(&HUB, abbruch, &|a| melde(0, a)) {
-        // Die getestete Version ist nicht mehr online, dann die neueste offizielle.
+        // The tested version is no longer online, so take the latest official one.
         Err(Grund::Laden(Fehler::Fehlt)) => {
             let neu = aktualisierung::neuester_hub()?;
             let ziel = zwischenlager().join("RLCareerHub-Setup.exe");
@@ -135,8 +135,8 @@ pub fn hub_einrichten(ordner: &Path, abbruch: &AtomicBool, melde: &dyn Fn(usize,
     }
     melde(1, 0.0);
     let _halten = laden::gesichert(&setup, &sha256)?;
-    // Das Setup (electron-builder) liest /D selbst noch einmal aus. Ohne Anführungszeichen um das ganze Argument
-    // endet der Pfad für ihn am ersten Leerzeichen, und der Hub landet still im falschen Ordner.
+    // The setup (electron-builder) parses /D a second time. Without quotes around the whole argument
+    // it cuts the path at the first space and silently installs the hub into the wrong folder.
     let ende = Command::new(&setup).raw_arg(format!("/S /currentuser \"/D={}\"", ordner.display())).status()?;
     let exe = ordner.join(hub::EXE);
     if !ende.success() || !exe.is_file() {
@@ -145,18 +145,18 @@ pub fn hub_einrichten(ordner: &Path, abbruch: &AtomicBool, melde: &dyn Fn(usize,
     Ok(exe)
 }
 
-/// `false`: BakkesMod ist danach nicht da, egal warum. Alles andere läuft trotzdem weiter.
+/// `false`: BakkesMod is not there afterwards, for whatever reason. Everything else carries on.
 fn bakkesmod_einrichten(abbruch: &AtomicBool, melde: &dyn Fn(f32)) -> bool {
     let versuch = || -> Result<bool, Grund> {
         let setup = holen(&BAKKESMOD, abbruch, melde)?;
         let _halten = laden::gesichert(&setup, BAKKESMOD.sha256)?;
-        // Ohne installfromdll fragt das Setup auch im stillen Modus nach. So ruft es auch das Update von BakkesMod selbst auf.
+        // Without installfromdll the setup asks questions even in silent mode. BakkesMod's own updater calls it the same way.
         mit_adminrechten(&setup, "/installfromdll=true /VERYSILENT /SUPPRESSMSGBOXES /NORESTART")
     };
     versuch().is_ok_and(|erlaubt| erlaubt) && bakkesmod_da()
 }
 
-/// Gibt Textschlüssel für Hinweise zurück, die am Ende stehen sollen.
+/// Returns the text keys of notes to show at the end.
 pub fn installieren(u: &Umgebung, plan: &Plan, auftrag: &mut Auftrag, abbruch: &AtomicBool, melde: &dyn Fn(usize, f32)) -> Result<Vec<&'static str>, Grund> {
     let mut schritt = 0;
     let mut hinweise = Vec::new();
@@ -181,9 +181,9 @@ pub fn installieren(u: &Umgebung, plan: &Plan, auftrag: &mut Auftrag, abbruch: &
     }
     melde(schritt, 0.0);
     installation::einrichten(u, auftrag, &std::env::current_exe()?)?;
-    // Bei der Erweiterung bleibt die Sprache des Hubs, wie sie ist. Ultimate richtet sich in beiden Fällen nach ihr.
+    // The extension leaves the hub's language alone. Ultimate follows it in both cases.
     if auftrag.art == Art::Voll {
-        // Es soll nur ein Symbol geben, unseres. Erst jetzt, vorher könnte noch etwas scheitern.
+        // There should be one icon only, ours. Not earlier, because something could still fail before this point.
         for lnk in vom_hub_angelegt {
             let _ = fs::remove_file(lnk);
         }

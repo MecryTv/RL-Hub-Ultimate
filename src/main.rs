@@ -1,5 +1,5 @@
 #![windows_subsystem = "windows"]
-//! Setup, Starter, Updater und Deinstallation in einer EXE. Die Aufrufe stehen in Bauplan 3.
+//! Setup, launcher, updater and uninstaller in one EXE. Plan 3 in docs/superpowers/plans lists the command line arguments.
 
 mod ablauf;
 mod aktualisierung;
@@ -21,7 +21,7 @@ use windows::core::HSTRING;
 type Ergebnis = Result<(), String>;
 
 fn melden(text: &str) {
-    // SAFETY: Beide Texte leben bis nach dem Aufruf.
+    // SAFETY: both strings outlive the call.
     unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from("RL Hub Ultimate"), MB_ICONINFORMATION | MB_SETFOREGROUND) };
 }
 
@@ -29,7 +29,7 @@ fn rufen(exe: &Path, argumente: &[&str]) -> Ergebnis {
     Command::new(exe).args(argumente).spawn().map(drop).map_err(|e| e.to_string())
 }
 
-/// Startet den Hub mit dem Addon aus `ordner`.
+/// Starts the hub with the addon from `ordner`.
 fn starten(ordner: &Path, sprache: &str, nach_update: bool) -> Ergebnis {
     let stand = installation::lesen(ordner).ok_or("install.json")?;
     let t = |schluessel: &str| texte::t(sprache, schluessel);
@@ -38,7 +38,7 @@ fn starten(ordner: &Path, sprache: &str, nach_update: bool) -> Ergebnis {
     if hub::laeuft() {
         return Err(t("RL Career Hub is already running. Close it and start again."));
     }
-    // Wurde ein Update nach dem Tausch der EXE unterbrochen, fehlt noch das passende Addon.
+    // If an update was interrupted after swapping the EXE, the matching addon is still missing.
     if stand.version != env!("CARGO_PKG_VERSION")
         && let Some(u) = Umgebung::echt()
     {
@@ -55,7 +55,7 @@ fn starten(ordner: &Path, sprache: &str, nach_update: bool) -> Ergebnis {
 }
 
 fn still(argumente: &[String], sprache: &str) -> Ergebnis {
-    let ordner = argumente.get(1).map(PathBuf::from).filter(|p| p.is_absolute()).ok_or("--silent <Ordner>")?;
+    let ordner = argumente.get(1).map(PathBuf::from).filter(|p| p.is_absolute()).ok_or("--silent <folder>")?;
     let art = if argumente.iter().any(|a| a == "erweiterung") { Art::Erweiterung } else { Art::Voll };
     let plan = ablauf::planen();
     let mut auftrag = Auftrag {
@@ -70,7 +70,7 @@ fn still(argumente: &[String], sprache: &str) -> Ergebnis {
     ablauf::installieren(&u, &plan, &mut auftrag, &false.into(), &|_, _| {}).map(drop).map_err(|g| format!("{g:?}"))
 }
 
-/// Eine laufende EXE kann sich nicht selbst löschen, deshalb übernimmt eine Kopie im Temp-Ordner.
+/// A running EXE cannot delete itself, so a copy in the temp folder takes over.
 fn entfernen_vorbereiten(ich: &Path, ordner: &Path) -> Ergebnis {
     let ziel = std::env::temp_dir().join("rl-hub-ultimate-entfernen");
     std::fs::create_dir_all(&ziel).map_err(|e| e.to_string())?;
@@ -84,7 +84,7 @@ fn lauf(argumente: &[String]) -> Ergebnis {
     let hier = ich.parent().unwrap_or(Path::new("."));
     let stand = installation::lesen(hier);
     let wunsch = argumente.iter().position(|a| a == "--sprache").and_then(|i| argumente.get(i + 1)).and_then(|s| texte::gueltig(s));
-    // Nach der Installation gilt immer, was im Hub unter Einrichtung steht.
+    // After the installation, the language set in the hub always applies.
     let sprache = wunsch.or_else(|| hub::sprache_lesen(&hub::sprachdatei())).unwrap_or("en");
     let fenster = |e: slint::PlatformError| e.to_string();
 
@@ -93,7 +93,7 @@ fn lauf(argumente: &[String]) -> Ergebnis {
         Some("--auffrischen") => installation::auffrischen(&Umgebung::echt().ok_or("Desktop")?, hier).map_err(|e| e.to_string()),
         Some("--uninstall") => entfernen_vorbereiten(&ich, hier),
         Some("--entfernen") => {
-            let ordner = argumente.get(1).map(PathBuf::from).ok_or("--entfernen <Ordner>")?;
+            let ordner = argumente.get(1).map(PathBuf::from).ok_or("--entfernen <folder>")?;
             if argumente.iter().any(|a| a == "--still") {
                 return installation::entfernen(&Umgebung::echt().ok_or("Desktop")?, &ordner).map_err(|e| e.to_string());
             }
