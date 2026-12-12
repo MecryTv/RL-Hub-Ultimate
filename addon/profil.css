@@ -1,0 +1,177 @@
+/* Namensschild: zeigt, dass es sich anklicken lässt */
+.topbar .ident-wrap[role="button"] { cursor: pointer; transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.12s; }
+.topbar .ident-wrap[role="button"]:hover { transform: translateY(-1px); filter: drop-shadow(0 0 12px rgba(56, 226, 255, 0.55)); }
+.topbar .ident-wrap[role="button"]:focus-visible { outline: 2px solid #38e2ff; outline-offset: 3px; }
+
+/* Profilfenster, gezeichnet für 1280 mal 720 und auf die Fenstergröße gezoomt */
+.rlhu-profil {
+  --panel: #191f22; --panel2: #232b2f; --raise: #313b40; --rule: rgba(255, 255, 255, 0.09); --dim: #a8b6ba;
+  --cyan: #38e2ff; --cyan-ink: #04222a; --green: #4ade80;
+  --trail: linear-gradient(90deg, #1f7bff 0%, #38e2ff 34%, #d8f3e2 50%, #ffe0a0 60%, #ffb629 75%, #ff4d00 100%);
+  --cond: "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif;
+  position: fixed; inset: 0; outline: none; width: 100vw; height: 100vh; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: none; overflow: hidden;
+  background: rgba(4, 7, 9, 0.62); color: #fff;
+  font: 15px/1.5 "Bahnschrift", "Segoe UI", Arial, sans-serif; letter-spacing: normal;
+}
+.rlhu-profil[open] { display: grid; place-items: center; }
+.rlhu-profil::backdrop { background: none; }
+.rlhu-profil * { box-sizing: border-box; margin: 0; }
+.rlhu-profil button { font: inherit; color: inherit; border: none; background: none; cursor: pointer; padding: 0; text-transform: none; letter-spacing: inherit; }
+.rlhu-profil :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.rlhu-profil h4 { font: 700 18px/1.2 var(--cond); letter-spacing: normal; text-transform: none; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rlhu-prof { zoom: var(--rlhu-zoom, 1); width: 1172px; height: 684px; background: var(--panel); border-radius: 4px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65); }
+.rlhu-en { unicode-bidi: isolate; }
+.rlhu-leise { color: var(--dim); }
+.rlhu-ohne { display: grid !important; place-items: center; background: var(--raise) !important; color: var(--dim); font-weight: 700; }
+.rlhu-aufhell { background: #e9efef !important; }
+
+/* Kopf */
+.rlhu-ph { position: relative; flex: none; height: 140px; background: #10171a; }
+.rlhu-banner { position: absolute; inset: 0; background-size: cover; background-position: 50% 34%; }
+.rlhu-banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(13, 18, 20, 0.94) 0%, rgba(13, 18, 20, 0.74) 34%, rgba(13, 18, 20, 0) 66%); }
+[dir="rtl"] .rlhu-banner::after { transform: scaleX(-1); }
+.rlhu-phi { position: absolute; inset: 0; display: flex; align-items: center; gap: 20px; padding: 0 28px; }
+.rlhu-av { width: 100px; height: 100px; border-radius: 4px; object-fit: cover; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); font-size: 44px; flex: none; }
+.rlhu-phn { font: 700 38px/1 var(--cond); direction: ltr; text-align: start; unicode-bidi: plaintext; }
+.rlhu-pht { margin-top: 7px; font-weight: 600; font-size: 16px; min-height: 24px; color: var(--c); text-shadow: 0 0 12px var(--g); }
+[dir="rtl"] .rlhu-pht { text-align: right; }
+.rlhu-phc { color: #d5dee0; margin-top: 5px; font-size: 14px; }
+.rlhu-ovr { display: grid; place-items: center; height: 66px; min-width: 104px; margin-inline-start: 8px; padding: 0 26px 0 16px; background: #8b8b90; font-size: 40px; font-weight: 800; clip-path: polygon(0 0, 100% 0, calc(100% - 19px) 100%, 0 100%); }
+.rlhu-profil .rlhu-px { position: absolute; inset-inline-end: 14px; top: 12px; width: 34px; height: 34px; border-radius: 4px; background: rgba(0, 0, 0, 0.5); font-size: 18px; }
+.rlhu-profil .rlhu-px:hover { background: #000; }
+.rlhu-tabs { display: flex; gap: 4px; flex: none; padding: 12px 28px 0; }
+.rlhu-profil .rlhu-tabs button { padding: 10px 26px; min-width: 150px; background: #c3ccd2; color: #3a4148; font-weight: 800; font-size: 14px; border-bottom: 3px solid transparent; }
+.rlhu-profil .rlhu-tabs button[aria-selected="true"] { background: #dfe9ee; color: #0e1114; border-bottom-color: #0aa6c6; }
+.rlhu-inhalt { flex: 1; min-height: 0; }
+
+/* Reiter Ich und Team */
+.rlhu-ich, .rlhu-team { height: 100%; display: grid; gap: 14px; padding: 14px 28px 18px; }
+.rlhu-ich { grid-template-columns: 1.35fr 1fr 0.86fr; }
+.rlhu-team { grid-template-columns: 1.1fr 1fr 1fr; }
+.rlhu-col { display: flex; flex-direction: column; gap: 14px; min-height: 0; min-width: 0; }
+.rlhu-bx { background: var(--panel2); border-radius: 4px; padding: 15px 18px 16px; min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #4a565c transparent; }
+.rlhu-col > .rlhu-bx:first-child { flex: none; }
+.rlhu-pr { display: grid; grid-template-columns: 60px 1fr; gap: 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--rule); }
+h4 + .rlhu-pr { border-top: none; padding-top: 0; }
+.rlhu-pr b { display: block; font-weight: 600; line-height: 1.25; }
+.rlhu-pr small { color: var(--dim); font-size: 13px; display: block; line-height: 1.35; }
+.rlhu-pl { height: 44px; display: grid; place-items: center; font: 800 23px/1 var(--cond); clip-path: polygon(0 0, 100% 0, calc(100% - 11px) 100%, 0 100%); padding-right: 8px; background: #4a565c; }
+.rlhu-gold { background: #ffd257; color: #2c2100; }
+.rlhu-silber { background: #cfd8de; color: #1c252b; }
+.rlhu-bronze { background: #d58b51; color: #2a1403; }
+.rlhu-leer { background: #2d373c; color: #8c9aa0; }
+.rlhu-seg { display: flex; background: #141a1d; border-radius: 4px; padding: 2px; font: 600 12px/1 "Bahnschrift", sans-serif; }
+.rlhu-profil .rlhu-seg button { padding: 6px 8px; border-radius: 3px; color: var(--dim); white-space: nowrap; }
+.rlhu-profil .rlhu-seg button[aria-pressed="true"] { background: var(--raise); color: #fff; }
+.rlhu-st { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 8px; }
+.rlhu-st b { display: block; font: 700 29px/1.05 var(--cond); }
+.rlhu-st span { display: block; color: var(--dim); font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
+.rlhu-kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; }
+.rlhu-kv dt { color: var(--dim); }
+.rlhu-kv dd { text-align: end; }
+.rlhu-way { display: flex; gap: 12px; align-items: center; padding: 5px 0; border-top: 1px solid var(--rule); }
+h4 + .rlhu-way { border-top: none; padding-top: 0; }
+.rlhu-way b { display: block; font-weight: 600; line-height: 1.25; }
+.rlhu-way small { color: var(--dim); font-size: 13px; }
+.rlhu-logo { width: 34px; height: 34px; object-fit: contain; flex: none; border-radius: 4px; padding: 3px; background: #12181b; }
+.rlhu-tmh { display: flex; gap: 16px; align-items: center; margin-bottom: 12px; }
+.rlhu-tmh b { font: 700 25px/1.1 var(--cond); display: block; }
+.rlhu-tmh span { color: var(--dim); }
+.rlhu-gross { width: 74px; height: 58px; object-fit: contain; border-radius: 4px; padding: 8px; background: #12181b; flex: none; }
+.rlhu-team .rlhu-kv { margin-bottom: 10px; gap: 3px 14px; }
+.rlhu-team .rlhu-pr { padding: 5px 0; }
+.rlhu-team h4 { margin-bottom: 8px; }
+.rlhu-pp { display: grid; grid-template-columns: 38px 1fr auto; gap: 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--rule); }
+h4 + .rlhu-pp { border-top: none; }
+.rlhu-pp small { color: var(--dim); font-size: 13px; display: block; line-height: 1.2; }
+.rlhu-pp > b { font: 700 21px/1 var(--cond); }
+.rlhu-ichzeile > b { color: var(--cyan); }
+.rlhu-foto { width: 38px; height: 38px; border-radius: 4px; object-fit: cover; }
+.rlhu-tl { width: 100%; border-collapse: collapse; }
+.rlhu-tl td { padding: 6px 0; border-top: 1px solid var(--rule); text-align: start; }
+.rlhu-tl tr:first-child td { border-top: none; }
+.rlhu-tl td:last-child { text-align: end; font-weight: 700; }
+.rlhu-tl .rlhu-sieg { color: #ffd257; }
+.rlhu-tl small { color: var(--dim); }
+
+/* Reiter Titel */
+.rlhu-k0 { --c: #d4dde0; --d: #7d8b92; --g: rgba(212, 221, 224, 0.3); }
+.rlhu-k1 { --c: #7fd6ff; --d: #2d7fb0; --g: rgba(80, 180, 255, 0.42); }
+.rlhu-k2 { --c: #b79bff; --d: #6a49c4; --g: rgba(150, 110, 255, 0.45); }
+.rlhu-k3 { --c: #ffd257; --d: #b87d12; --g: rgba(255, 190, 60, 0.5); }
+.rlhu-mix { height: 100%; padding-top: 12px; display: grid; grid-template-rows: 1fr 124px; }
+.rlhu-stg { position: relative; overflow: hidden; background: radial-gradient(44% 78% at 50% 46%, var(--g), transparent 76%); }
+.rlhu-stg::after { content: ""; position: absolute; left: 50%; bottom: 40px; width: 520px; height: 34px; margin-left: -260px; background: radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0.65), transparent); }
+.rlhu-deck { position: absolute; inset: 0; perspective: 1200px; }
+.rlhu-profil .rlhu-kt { position: absolute; left: 50%; top: 6px; width: 226px; height: 298px; margin-left: -113px; color: #12181d; z-index: var(--z); }
+.rlhu-in, .rlhu-in::before { position: absolute; clip-path: polygon(50% 0, 93% 4%, 100% 11%, 100% 87%, 50% 100%, 0 87%, 0 11%, 7% 4%); }
+.rlhu-in { inset: 0; background: linear-gradient(155deg, rgba(255, 255, 255, 0.6), transparent 34%), linear-gradient(180deg, var(--c) 35%, var(--d)); }
+.rlhu-in::before { content: ""; inset: 5px; background: linear-gradient(155deg, rgba(255, 255, 255, 0.35), transparent 40%), linear-gradient(180deg, var(--c) 45%, var(--d)); }
+.rlhu-mitte .rlhu-in::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.5) 47%, transparent 56%) 130% 0 / 260% 100%; }
+.rlhu-co { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.rlhu-o { position: absolute; left: 20px; top: 34px; width: 48px; font: 700 38px/0.9 var(--cond); }
+.rlhu-ologo { display: block; width: 44px; height: 44px; object-fit: contain; margin: 8px auto 0; }
+.rlhu-f { width: 118px; height: 118px; border-radius: 50%; object-fit: cover; margin: 26px 0 0 66px; border: 3px solid rgba(18, 24, 29, 0.75); font-size: 48px; }
+.rlhu-n { font: 700 25px/1 var(--cond); margin-top: 8px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rlhu-t { background: rgba(13, 18, 22, 0.9); color: var(--c); font: 700 15px/1.15 var(--cond); padding: 7px 10px; margin-top: 8px; width: 194px; min-height: 49px; display: grid; place-items: center; border-radius: 3px; }
+.rlhu-w { font: 600 13px/1.1 "Bahnschrift", sans-serif; margin-top: 8px; max-width: 176px; }
+.rlhu-sy { color: rgba(18, 24, 29, 0.82); margin-top: 48px; }
+.rlhu-sy svg { display: block; width: 92px; height: 92px; }
+.rlhu-m { font: 700 26px/1 var(--cond); margin-top: 8px; }
+.rlhu-profil .rlhu-kt:hover { filter: brightness(1) !important; }
+.rlhu-profil .rlhu-go { position: absolute; left: 50%; bottom: 8px; translate: -50% 0; z-index: 30; height: 36px; min-width: 210px; padding: 0 20px; border-radius: 4px; background: var(--cyan); color: var(--cyan-ink); font-weight: 700; white-space: nowrap; }
+.rlhu-profil .rlhu-go:hover { filter: brightness(1.12); }
+.rlhu-profil .rlhu-go.rlhu-ist { background: rgba(10, 14, 17, 0.8); color: #cfe9d8; cursor: default; font-weight: 600; }
+.rlhu-go.rlhu-ist::before { content: "✓ "; color: var(--green); }
+.rlhu-fehler { position: absolute; left: 0; right: 0; bottom: 48px; z-index: 31; text-align: center; color: #ff8d95; font-weight: 600; }
+.rlhu-profil .rlhu-ar { position: absolute; top: 118px; width: 48px; height: 64px; border-radius: 4px; background: rgba(8, 12, 15, 0.6); font-size: 30px; z-index: 20; }
+.rlhu-profil .rlhu-ar:hover { background: var(--cyan); color: var(--cyan-ink); }
+.rlhu-profil .rlhu-ar:disabled { opacity: 0.25; cursor: default; background: rgba(8, 12, 15, 0.6); color: #fff; }
+.rlhu-l { left: 28px; }
+.rlhu-r { right: 28px; }
+.rlhu-leer2 { display: grid; place-items: center; text-align: center; padding: 0 180px; color: var(--dim); background: #12181b; border-top: 1px solid var(--rule); }
+
+/* Karriereweg */
+.rlhu-weg { position: relative; background: #12181b; border-top: 1px solid var(--rule); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.rlhu-bahn { position: relative; height: 100%; }
+.rlhu-gleis, .rlhu-schweif { position: absolute; top: 70px; left: 24px; height: 8px; border-radius: 9px; }
+.rlhu-gleis { right: 24px; background: #273238; }
+.rlhu-schweif { background: var(--trail) 0 0 / var(--len) 100%; }
+.rlhu-ball { position: absolute; top: 57px; width: 34px; height: 34px; margin-left: -17px; z-index: 6; pointer-events: none; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.8)); }
+.rlhu-ball svg { display: block; width: 100%; height: 100%; }
+.rlhu-halt { position: absolute; top: 0; bottom: 0; width: 112px; margin-left: -56px; }
+.rlhu-pu { position: absolute; left: 50%; top: 67px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #12181b; border: 3px solid #8fa0a8; }
+.rlhu-na { position: absolute; left: 0; right: 0; top: 92px; text-align: center; font: 600 13px/1.1 "Bahnschrift", sans-serif; color: #b9c6cb; white-space: nowrap; }
+.rlhu-ic { position: absolute; left: 0; right: 0; top: 24px; display: flex; gap: 4px; justify-content: center; }
+.rlhu-profil .rlhu-ic button { position: relative; width: 36px; height: 36px; border-radius: 4px; display: grid; place-items: center; background: #1f292e; }
+.rlhu-profil .rlhu-ic button:hover { translate: 0 -3px; background: var(--raise); }
+.rlhu-ic svg { width: 24px; height: 24px; color: var(--c); }
+.rlhu-profil .rlhu-ic button[aria-current="true"] { background: var(--c); }
+.rlhu-ic button[aria-current="true"] svg { color: #10161b; }
+.rlhu-ic .rlhu-aktiv::after { content: ""; position: absolute; right: -4px; top: -4px; width: 13px; height: 13px; border-radius: 50%; background: var(--green); border: 3px solid #12181b; }
+.rlhu-sz { position: absolute; top: 0; bottom: 0; border-left: 1px solid rgba(255, 255, 255, 0.14); }
+.rlhu-sz span { position: absolute; left: 9px; top: 5px; font: 700 13px/1 var(--cond); white-space: nowrap; }
+
+/* Update-Meldung */
+.rlhu-meldung { position: fixed; inset-inline-end: 26px; bottom: 26px; z-index: 10000; width: 392px; background: #232b2f; color: #fff; border-radius: 4px; overflow: hidden; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); font: 15px/1.5 "Bahnschrift", "Segoe UI", Arial, sans-serif; }
+.rlhu-meldung::before { content: ""; display: block; height: 4px; background: linear-gradient(90deg, #1f7bff 0%, #38e2ff 34%, #d8f3e2 50%, #ffe0a0 60%, #ffb629 75%, #ff4d00 100%); }
+.rlhu-mb { padding: 16px 18px 18px; }
+.rlhu-meldung h4 { font: 700 19px/1.2 "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: normal; text-transform: none; margin: 0 0 4px; }
+.rlhu-meldung p { margin: 0; color: #a8b6ba; font-size: 14px; }
+.rlhu-meldung ul { margin: 8px 0 0; padding-inline-start: 18px; color: #d3dcdf; font-size: 14px; }
+.rlhu-reihe { display: flex; gap: 8px; margin-top: 14px; }
+.rlhu-meldung button { font: inherit; font-weight: 600; color: #fff; background: #313b40; border: none; border-radius: 4px; padding: 10px 18px; cursor: pointer; }
+.rlhu-meldung button:hover { filter: brightness(1.18); }
+.rlhu-meldung button.rlhu-haupt { background: #38e2ff; color: #04222a; }
+.rlhu-meldung button:disabled { background: #24424a; color: #7c9aa1; cursor: default; filter: none; }
+.rlhu-meldung button:focus-visible { outline: 2px solid #38e2ff; outline-offset: 2px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .rlhu-meldung { animation: rlhu-auf 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+  .rlhu-profil[open] .rlhu-prof { animation: rlhu-auf 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+  @keyframes rlhu-auf { from { opacity: 0; translate: 0 14px; } }
+  .rlhu-schweif, .rlhu-ball { transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1), left 0.5s cubic-bezier(0.22, 1, 0.36, 1), rotate 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+  .rlhu-kt .rlhu-in::after { animation: rlhu-glanz 6s ease-in-out infinite; }
+  @keyframes rlhu-glanz { 0%, 50% { background-position: 130% 0; } 100% { background-position: -40% 0; } }
+}

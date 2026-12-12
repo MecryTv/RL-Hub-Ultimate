@@ -1,0 +1,78 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { aktivieren } = require('../addon/titel.js');
+const { spielstand } = require('./spielstand.js');
+
+// Wie der Hub: wählt nach state.locker.title, sonst den höchsten. Übergeben wird eine Kopie ohne locker.
+function hub() {
+  const engine = {
+    teamById: (s, id) => s.teams.find((t) => t.id === id),
+    matchTitleLines: (s) => [
+      'fuenf\tRLCS_X_Elite\t',
+      `@you\t${s.locker && s.locker.title === 'k:contender:2027:' ? 'RLCS_2026_Contender\tRLCS 2027 Contender' : 'RLCS_2026_Regional_Champion\tRLCS 2028 Regional Champion'}`,
+    ],
+  };
+  const titles = { choices: (p) => p.titles.map((t) => ({ key: `k:${t.k}:${t.y}:${t.h || ''}`, display: t.k, year: t.y })) };
+  const state = spielstand();
+  const zeilen = () => { engine.teamById(state, 12); return engine.matchTitleLines({ ...state, locker: null }, [1]); };
+  return { engine, titles, state, zeilen };
+}
+
+test('gewählter 1v1-Titel steht mit echter ID in der eigenen Zeile', () => {
+  const h = hub();
+  aktivieren(h);
+  h.state.locker = { title: 'rlhu:1v1:worlds_champion:2027' };
+  assert.deepEqual(h.zeilen(), ['fuenf\tRLCS_X_Elite\t', '@you\tRLCS_2026_1v1_World_Champion\tRLCS 2027 1v1 World Champion']);
+});
+
+test('gewählter 3v3-Titel geht über die Auswahl des Hubs', () => {
+  const h = hub();
+  aktivieren(h);
+  h.state.locker = { title: 'k:contender:2027:' };
+  assert.equal(h.zeilen()[1], '@you\tRLCS_2026_Contender\tRLCS 2027 Contender');
+});
+
+test('ohne Wahl oder mit unbekanntem Titel entscheidet der Hub', () => {
+  const h = hub();
+  const vorher = h.zeilen();
+  aktivieren(h);
+  assert.deepEqual(h.zeilen(), vorher);
+  h.state.locker = { title: 'rlhu:1v1:worlds_champion:1999' };
+  assert.deepEqual(h.zeilen(), vorher);
+});
+
+test('fehlt die eigene Zeile, kommt sie dazu', () => {
+  const h = hub();
+  h.engine.matchTitleLines = () => ['fuenf\tRLCS_X_Elite\t'];
+  aktivieren(h);
+  h.state.locker = { title: 'rlhu:2v2:contender:2027' };
+  assert.deepEqual(h.zeilen(), ['fuenf\tRLCS_X_Elite\t', '@you\tRLCS_2026_Contender\tRLCS 2027 2v2 Contender']);
+});
+
+test('ein anderer Spielstand bekommt nicht den Titel des vorigen', () => {
+  const h = hub();
+  aktivieren(h);
+  h.state.locker = { title: 'rlhu:1v1:worlds_champion:2027' };
+  h.zeilen();
+  const anderer = { ...spielstand(), locker: null };
+  assert.match(h.engine.matchTitleLines(anderer, [1])[1], /2028 Regional Champion/);
+});
+
+test('Auswahl des Hubs bekommt die Duell-Titel nur für den eigenen Spieler', () => {
+  const h = hub();
+  aktivieren(h);
+  h.engine.teamById(h.state, 12);
+  const ich = h.state.players[0];
+  const auswahl = h.titles.choices(ich);
+  assert.equal(auswahl[0].key, 'k:contender:2027:');
+  assert.deepEqual(auswahl.find((t) => t.key === 'rlhu:1v1:worlds_champion:2027'), { key: 'rlhu:1v1:worlds_champion:2027', id: 'RLCS_2026_1v1_World_Champion', text: 'RLCS 2027 1v1 World Champion', display: 'RLCS 2027 1v1 World Champion', kind: 'worlds_champion', year: 2027 });
+  assert.equal(h.titles.choices({ id: 5, titles: [] }).length, 0);
+});
+
+test('fehlt eine Stelle im Hub, bleibt alles wie es war', () => {
+  const h = hub();
+  const vorher = h.engine.matchTitleLines;
+  assert.throws(() => aktivieren({ ...h, titles: {} }), /titles\.choices/);
+  assert.equal(h.engine.matchTitleLines, vorher);
+});

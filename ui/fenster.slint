@@ -1,0 +1,453 @@
+// Fenster für Installation, Update und Deinstallation. Farben und Maße aus dem abgenommenen Entwurf.
+
+export global T {
+    in property <string> sprache: "en";
+    in property <bool> rtl: root.sprache == "ar";
+    pure callback t(string, string) -> string;
+    public pure function s(schluessel: string) -> string { return root.t(root.sprache, schluessel); }
+}
+
+global Farbe {
+    out property <color> grund: #10161c;
+    out property <color> feld: #0a0e12;
+    out property <color> rand: #33404a;
+    out property <color> knopf: #313b40;
+    out property <color> leise: #a8b6ba;
+    out property <color> cyan: #38e2ff;
+    out property <color> cyan-schrift: #04222a;
+    out property <color> gruen: #4ade80;
+    out property <color> rot: #ff8d95;
+}
+
+export struct Teil { name: string, stand: string, da: bool }
+export struct Schritt { text: string, stand: int }
+
+component Schrift inherits Text {
+    color: white;
+    font-size: 15px;
+    horizontal-alignment: T.rtl ? right : left;
+}
+
+component Knopf inherits Rectangle {
+    in property <string> text;
+    in property <bool> haupt;
+    in property <bool> aktiv: true;
+    callback gedrueckt;
+    height: 40px;
+    min-width: beschriftung.preferred-width + 36px;
+    horizontal-stretch: 0;
+    border-radius: 4px;
+    background: !root.aktiv ? #24424a : root.haupt ? (flaeche.has-hover ? #74ebff : Farbe.cyan) : (flaeche.has-hover ? #3f4b51 : Farbe.knopf);
+    border-width: fokus.has-focus ? 2px : 0px;
+    border-color: root.haupt ? white : Farbe.cyan;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.aktiv;
+    accessible-action-default => { if (root.aktiv) { root.gedrueckt(); } }
+    forward-focus: fokus;
+    fokus := FocusScope {
+        enabled: root.aktiv;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.gedrueckt(); return accept; }
+            return reject;
+        }
+    }
+    flaeche := TouchArea {
+        enabled: root.aktiv;
+        mouse-cursor: root.aktiv ? pointer : default;
+        clicked => { root.gedrueckt(); }
+    }
+    beschriftung := Text {
+        text: root.text;
+        color: !root.aktiv ? #7c9aa1 : root.haupt ? Farbe.cyan-schrift : white;
+        font-size: 15px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component Haken inherits Rectangle {
+    in property <string> text;
+    in-out property <bool> an;
+    height: 32px;
+    accessible-role: checkbox;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.an;
+    accessible-action-default => { root.an = !root.an; }
+    forward-focus: fokus;
+    fokus := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.an = !root.an; return accept; }
+            return reject;
+        }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.an = !root.an; } }
+    Rectangle {
+        x: T.rtl ? parent.width - self.width : 0px;
+        width: 20px;
+        height: 20px;
+        border-radius: 4px;
+        background: root.an ? Farbe.cyan : Farbe.feld;
+        border-width: root.an && !fokus.has-focus ? 0px : 1px;
+        border-color: fokus.has-focus ? white : #4c5c66;
+        if root.an: Path {
+            width: 12px;
+            height: 9px;
+            viewbox-width: 12;
+            viewbox-height: 9;
+            stroke: Farbe.cyan-schrift;
+            stroke-width: 2.5px;
+            commands: "M 1 4 L 4.5 7.5 L 11 1";
+        }
+    }
+    Schrift {
+        x: T.rtl ? 0px : 30px;
+        width: parent.width - 30px;
+        text: root.text;
+        vertical-alignment: center;
+    }
+}
+
+component Wahl inherits Rectangle {
+    in property <string> titel;
+    in property <string> text;
+    in property <bool> an;
+    callback gewaehlt;
+    height: 88px;
+    border-radius: 4px;
+    background: flaeche.has-hover ? #151d24 : Farbe.feld;
+    border-width: 2px;
+    border-color: root.an ? Farbe.cyan : fokus.has-focus ? white : transparent;
+    accessible-role: radio-button;
+    accessible-label: root.titel;
+    accessible-description: root.text;
+    accessible-checked: root.an;
+    accessible-action-default => { root.gewaehlt(); }
+    forward-focus: fokus;
+    fokus := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.gewaehlt(); return accept; }
+            return reject;
+        }
+    }
+    flaeche := TouchArea { mouse-cursor: pointer; clicked => { root.gewaehlt(); } }
+    Rectangle {
+        x: T.rtl ? parent.width - self.width - 16px : 16px;
+        y: root.text == "" ? (root.height - self.height) / 2 : 16px;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        border-width: root.an ? 6px : 2px;
+        border-color: root.an ? Farbe.cyan : #64747c;
+    }
+    Schrift { x: T.rtl ? 16px : 50px; y: root.text == "" ? (root.height - self.height) / 2 : 12px; width: parent.width - 66px; text: root.titel; font-size: 17px; font-weight: 600; }
+    Schrift { x: T.rtl ? 16px : 50px; y: 36px; width: parent.width - 66px; height: 46px; text: root.text; font-size: 14px; color: Farbe.leise; wrap: word-wrap; }
+}
+
+// Ladebalken: der Boost-Schweif aus dem Logo, der Ball rollt mit.
+component Schweif inherits Rectangle {
+    in property <float> anteil;
+    property <length> lang: 17px + (root.width - 34px) * clamp(root.anteil, 0, 1);
+    height: 34px;
+    Rectangle { y: 9px; height: 16px; border-radius: 8px; background: Farbe.feld; }
+    Rectangle {
+        x: 0px;
+        y: 9px;
+        width: root.lang;
+        height: 16px;
+        border-radius: 8px;
+        clip: true;
+        animate width { duration: 200ms; }
+        Rectangle {
+            x: 0px;
+            width: root.width;
+            background: @linear-gradient(90deg, #1f7bff 0%, #38e2ff 34%, #d8f3e2 50%, #ffe0a0 60%, #ffb629 75%, #ff4d00 100%);
+        }
+    }
+    Image {
+        x: root.lang - 17px;
+        animate x { duration: 200ms; }
+        width: 34px;
+        height: 34px;
+        source: @image-url("ball.svg");
+        transform-rotation: root.anteil * 900deg;
+        animate transform-rotation { duration: 200ms; }
+    }
+}
+
+component Liste inherits VerticalLayout {
+    in property <[Schritt]> schritte;
+    spacing: 8px;
+    for s in root.schritte: Rectangle {
+        height: 22px;
+        Rectangle {
+            x: T.rtl ? parent.width - self.width - 4px : 4px;
+            width: 9px;
+            height: 9px;
+            border-radius: 5px;
+            background: s.stand == 2 ? Farbe.gruen : s.stand == 1 ? Farbe.cyan : #3b474f;
+        }
+        Schrift { x: T.rtl ? 0px : 28px; width: parent.width - 28px; text: s.text; color: s.stand == 1 ? white : Farbe.leise; vertical-alignment: center; }
+    }
+}
+
+component Schliessen inherits Rectangle {
+    callback gedrueckt;
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    background: flaeche.has-hover ? Farbe.knopf : transparent;
+    accessible-role: button;
+    accessible-label: T.s("Close");
+    accessible-action-default => { root.gedrueckt(); }
+    flaeche := TouchArea { mouse-cursor: pointer; clicked => { root.gedrueckt(); } }
+    Text { text: "×"; color: flaeche.has-hover ? white : Farbe.leise; font-size: 18px; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+export component Assistent inherits Window {
+    title: "RL Hub Ultimate";
+    icon: @image-url("../assets/logo.png");
+    no-frame: true;
+    background: Farbe.grund;
+    width: 860px;
+    height: 520px;
+    default-font-family: "Bahnschrift";
+
+    // sprache, art, ordner, verknuepfungen, lauf, fehler, fertig
+    in-out property <string> seite: "sprache";
+    in property <bool> hub-da;
+    in-out property <bool> erweiterung;
+    in property <string> ordner;
+    in property <bool> ordner-gut: true;
+    in property <[Teil]> teile;
+    in-out property <bool> desktop: true;
+    in-out property <bool> startmenue: true;
+    in property <float> anteil;
+    in property <[Schritt]> schritte;
+    in property <bool> abbrechbar: true;
+    in property <string> fehler-titel;
+    in property <string> fehler-text;
+    in property <string> hinweise;
+    in-out property <bool> jetzt-starten: true;
+    in property <[string]> sprachen;
+    in-out property <int> sprache-nr;
+
+    callback ordner-waehlen;
+    callback installieren;
+    callback abbrechen;
+    callback fertigstellen;
+    callback sprache-gewaehlt(int);
+
+    property <[string]> namen: root.hub-da
+        ? (root.erweiterung ? [T.s("Language"), T.s("Type"), T.s("Folder"), T.s("Install"), T.s("Done")] : [T.s("Language"), T.s("Type"), T.s("Folder"), T.s("Shortcuts"), T.s("Install"), T.s("Done")])
+        : [T.s("Language"), T.s("Folder"), T.s("Shortcuts"), T.s("Install"), T.s("Done")];
+    property <int> vor: root.hub-da ? 2 : 1;
+    property <int> stelle: root.seite == "sprache" ? 0 : root.seite == "art" ? 1 : root.seite == "ordner" ? root.vor : root.seite == "verknuepfungen" ? root.vor + 1
+        : root.seite == "fertig" ? root.namen.length - 1 : root.namen.length - 2;
+
+    public function weiter() {
+        if (root.seite == "sprache") { root.seite = root.hub-da ? "art" : "ordner"; }
+        else if (root.seite == "art") { root.seite = "ordner"; }
+        else if (root.seite == "ordner" && !(root.hub-da && root.erweiterung)) { root.seite = "verknuepfungen"; }
+        else { root.installieren(); }
+    }
+    public function zurueck() {
+        root.seite = root.seite == "verknuepfungen" ? "ordner" : root.seite == "ordner" && root.hub-da ? "art" : "sprache";
+    }
+
+    Rectangle {
+        WindowMoveArea { height: 60px; y: 0px; }
+
+        // Linke Seite mit Logo und Schritten
+        Rectangle {
+            x: T.rtl ? parent.width - self.width : 0px;
+            width: 292px;
+            clip: true;
+            background: @linear-gradient(180deg, #22324a 0%, #0a1019 100%);
+            WindowMoveArea { }
+            Image { x: -78px; y: T.rtl ? 215px : 168px; width: 380px; height: 380px; source: @image-url("u.svg"); opacity: 0.9; }
+            for name[i] in root.namen: Rectangle {
+                x: 28px;
+                y: 34px + i * 40px;
+                width: 236px;
+                height: 40px;
+                Rectangle {
+                    x: T.rtl ? parent.width - 26px : 0px;
+                    width: 26px;
+                    height: 26px;
+                    border-radius: 13px;
+                    background: i == root.stelle ? Farbe.cyan : i < root.stelle ? Farbe.gruen : #ffffff1f;
+                    Text { text: i < root.stelle ? "✓" : i + 1; color: i <= root.stelle ? Farbe.cyan-schrift : #9db0c0; font-size: 13px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                }
+                Schrift { x: T.rtl ? 0px : 38px; width: 198px; text: name; font-size: 16px; color: i == root.stelle ? white : #9db0c0; vertical-alignment: center; }
+            }
+        }
+
+        // Rechte Seite
+        Rectangle {
+            x: T.rtl ? 38px : 330px;
+            y: 38px;
+            width: 492px;
+            height: 454px;
+
+            if root.seite == "sprache": VerticalLayout {
+                alignment: start;
+                Schrift { text: T.s("Choose your language"); font-size: 26px; font-weight: 700; height: 54px; }
+                Rectangle {
+                    height: 3 * 62px;
+                    for name[i] in root.sprachen: Wahl {
+                        x: mod(i, 2) * 251px;
+                        y: floor(i / 2) * 62px;
+                        width: 241px;
+                        height: 52px;
+                        titel: name;
+                        an: i == root.sprache-nr;
+                        gewaehlt => { root.sprache-nr = i; root.sprache-gewaehlt(i); }
+                    }
+                }
+            }
+
+            if root.seite == "art": VerticalLayout {
+                alignment: start;
+                Schrift { text: T.s("You already have RL Career Hub"); font-size: 26px; font-weight: 700; height: 54px; }
+                Wahl { titel: T.s("Full installation"); text: T.s("RL Hub Ultimate as its own app with its own name and icon. Your RL Career Hub stays next to it, unchanged."); an: !root.erweiterung; gewaehlt => { root.erweiterung = false; } }
+                Rectangle { height: 10px; }
+                Wahl { titel: T.s("Extension"); text: T.s("Your RL Career Hub keeps its name, icon and language and gets the Ultimate features."); an: root.erweiterung; gewaehlt => { root.erweiterung = true; } }
+                Rectangle { height: 14px; }
+                Schrift { text: T.s("Your saves are the same either way. To switch later, just run this setup again."); font-size: 13px; color: Farbe.leise; wrap: word-wrap; }
+            }
+
+            if root.seite == "ordner": VerticalLayout {
+                alignment: start;
+                Schrift { text: T.s("Where should it go?"); font-size: 26px; font-weight: 700; height: 54px; }
+                Schrift { text: T.s("Installation folder"); font-size: 13px; color: Farbe.leise; height: 24px; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Rectangle {
+                        height: 40px;
+                        horizontal-stretch: 1;
+                        background: Farbe.feld;
+                        border-radius: 4px;
+                        border-width: 1px;
+                        border-color: root.ordner-gut ? Farbe.rand : Farbe.rot;
+                        Text { x: 12px; width: parent.width - 24px; text: root.ordner; color: white; font-size: 15px; overflow: elide; vertical-alignment: center; }
+                    }
+                    Knopf { text: T.s("Change"); gedrueckt => { root.ordner-waehlen(); } }
+                }
+                Schrift { text: root.ordner-gut ? "" : T.s("This folder can't be written to. Pick another one."); color: Farbe.rot; font-size: 13px; height: 26px; vertical-alignment: center; }
+                Schrift { text: T.s("Included"); font-size: 13px; color: Farbe.leise; height: 24px; }
+                for teil in root.teile: VerticalLayout {
+                    padding-bottom: 6px;
+                    Rectangle {
+                        height: 42px;
+                        border-radius: 4px;
+                        background: Farbe.feld;
+                        Rectangle {
+                            x: T.rtl ? parent.width - self.width - 14px : 14px;
+                            width: 20px;
+                            height: 20px;
+                            border-radius: 10px;
+                            background: teil.da ? Farbe.gruen : Farbe.cyan;
+                            Text { text: teil.da ? "✓" : "↓"; color: Farbe.cyan-schrift; font-size: 13px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                        Schrift { x: T.rtl ? parent.width - self.width - 46px : 46px; width: 140px; text: teil.name; font-weight: 600; vertical-alignment: center; }
+                        Text { x: T.rtl ? 14px : parent.width - self.width - 14px; width: 270px; text: teil.stand; color: Farbe.leise; font-size: 13px; overflow: elide; horizontal-alignment: T.rtl ? left : right; vertical-alignment: center; }
+                    }
+                }
+            }
+
+            if root.seite == "verknuepfungen": VerticalLayout {
+                alignment: start;
+                Schrift { text: T.s("Shortcuts"); font-size: 26px; font-weight: 700; height: 54px; }
+                Haken { text: T.s("On the desktop"); an <=> root.desktop; }
+                Haken { text: T.s("In the start menu"); an <=> root.startmenue; }
+            }
+
+            if root.seite == "lauf": VerticalLayout {
+                alignment: start;
+                Schrift { text: T.s("Installing"); font-size: 26px; font-weight: 700; height: 50px; }
+                Schweif { anteil: root.anteil; }
+                Rectangle { height: 12px; }
+                Liste { schritte: root.schritte; }
+            }
+
+            if root.seite == "fehler": VerticalLayout {
+                alignment: start;
+                Schrift { text: root.fehler-titel; font-size: 26px; font-weight: 700; height: 54px; }
+                Schrift { text: root.fehler-text; wrap: word-wrap; }
+            }
+
+            if root.seite == "fertig": VerticalLayout {
+                alignment: start;
+                spacing: 14px;
+                Schrift { text: root.erweiterung ? T.s("Your RL Career Hub is extended") : T.s("Everything is installed"); font-size: 26px; font-weight: 700; height: 40px; }
+                Schrift { text: root.erweiterung ? T.s("Start it with its icon as always. Name and icon are unchanged, the Ultimate features are now inside.") : T.s("From now on, just start RL Hub Ultimate. It takes care of the rest."); wrap: word-wrap; }
+                if root.hinweise != "": Schrift { text: root.hinweise; color: #ffd257; wrap: word-wrap; }
+                Haken { text: root.erweiterung ? T.s("Start RL Career Hub now") : T.s("Start RL Hub Ultimate now"); an <=> root.jetzt-starten; }
+            }
+
+            // Knöpfe unten
+            HorizontalLayout {
+                y: parent.height - 40px;
+                height: 40px;
+                spacing: 10px;
+                if root.seite == "art" || root.seite == "ordner" || root.seite == "verknuepfungen": Knopf { text: T.s("Back"); gedrueckt => { root.zurueck(); } }
+                Rectangle { horizontal-stretch: 1; }
+                if root.seite == "lauf" || root.seite == "fehler": Knopf { text: T.s("Cancel"); aktiv: root.seite == "fehler" || root.abbrechbar; gedrueckt => { root.abbrechen(); } }
+                if root.seite == "fehler": Knopf { text: T.s("Try again"); haupt: true; gedrueckt => { root.installieren(); } }
+                if root.seite == "fertig": Knopf { text: T.s("Finish"); haupt: true; gedrueckt => { root.fertigstellen(); } }
+                if root.seite == "sprache" || root.seite == "art" || root.seite == "ordner" || root.seite == "verknuepfungen": Knopf {
+                    text: root.seite == "verknuepfungen" || (root.seite == "ordner" && root.hub-da && root.erweiterung) ? T.s("Install") : T.s("Next");
+                    haupt: true;
+                    aktiv: root.seite != "ordner" || root.ordner-gut;
+                    gedrueckt => { root.weiter(); }
+                }
+            }
+
+        }
+
+        Schliessen { x: T.rtl ? 10px : parent.width - 42px; y: 10px; visible: root.seite != "lauf" || root.abbrechbar; gedrueckt => { root.abbrechen(); } }
+    }
+}
+
+// Kleines Fenster für Update, Deinstallation und Meldungen
+export component Klein inherits Window {
+    title: "RL Hub Ultimate";
+    icon: @image-url("../assets/logo.png");
+    no-frame: true;
+    background: Farbe.grund;
+    width: 560px;
+    height: 124px + (root.laeuft ? 58px + root.schritte.length * 30px : 62px);
+    default-font-family: "Bahnschrift";
+
+    in property <string> titel;
+    in property <string> text;
+    in property <bool> laeuft;
+    in property <float> anteil;
+    in property <[Schritt]> schritte;
+    in property <string> nein;
+    in property <string> ja;
+    callback ja-gedrueckt;
+    callback nein-gedrueckt;
+
+    Rectangle {
+        WindowMoveArea { }
+        Image { x: T.rtl ? parent.width - 86px : 32px; y: 30px; width: 54px; height: 54px; source: @image-url("u.svg"); }
+        Schrift { x: T.rtl ? 32px : 102px; y: 28px; width: 426px; text: root.titel; font-size: 21px; font-weight: 700; overflow: elide; }
+        Schrift { x: T.rtl ? 32px : 102px; y: 58px; width: 426px; height: 44px; text: root.text; font-size: 14px; color: Farbe.leise; wrap: word-wrap; }
+        if root.laeuft: Schweif { x: 32px; y: 108px; width: 496px; anteil: root.anteil; }
+        if root.laeuft: Liste { x: 32px; y: 152px; width: 496px; schritte: root.schritte; }
+        if !root.laeuft: HorizontalLayout {
+            x: 32px;
+            y: root.height - 66px;
+            width: 496px;
+            height: 40px;
+            spacing: 10px;
+            alignment: T.rtl ? start : end;
+            if root.nein != "": Knopf { text: root.nein; gedrueckt => { root.nein-gedrueckt(); } }
+            if root.ja != "": Knopf { text: root.ja; haupt: true; gedrueckt => { root.ja-gedrueckt(); } }
+        }
+    }
+}

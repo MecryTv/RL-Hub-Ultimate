@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="300 76 144 144">
+  <defs>
+    <linearGradient id="tile" x2="0" y2="1"><stop offset="0" stop-color="#22324a"/><stop offset="1" stop-color="#0a1019"/></linearGradient>
+    <linearGradient id="trail" x1="70" y1="130" x2="440" y2="270" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1f7bff"/><stop offset=".34" stop-color="#38e2ff"/><stop offset=".5" stop-color="#d8f3e2"/><stop offset=".6" stop-color="#ffe0a0"/><stop offset=".75" stop-color="#ffb629"/><stop offset="1" stop-color="#ff4d00"/></linearGradient>
+    <linearGradient id="shine" x1="70" y1="90" x2="230" y2="380" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".55" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="ball" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#e3ecf9"/><stop offset="1" stop-color="#a9bcd8"/></radialGradient>
+    <mask id="gap"><rect width="512" height="512" fill="#fff"/><circle cx="372" cy="148" r="90"/></mask>
+  </defs>
+  <circle cx="372" cy="148" r="72" fill="url(#ball)"/>
+  <g fill="none" stroke="#8ea4c4" stroke-width="5.4"><path d="M372.0,114.9L372.0,78.2M400.7,131.4L432.5,113.1M400.7,164.6L432.5,182.9M372.0,181.1L372.0,217.8M343.3,164.6L311.5,182.9M343.3,131.4L311.5,113.1"/><polygon points="372.0,114.9 400.7,131.4 400.7,164.6 372.0,181.1 343.3,164.6 343.3,131.4" fill="#dfe9f8"/></g>
+</svg>

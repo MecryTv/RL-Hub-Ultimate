@@ -1,0 +1,139 @@
+//! Startet den Hub mit offenem Inspector und lädt darüber das Addon in seinen Hauptprozess.
+//! Der Inspector lauscht nur auf 127.0.0.1, das Addon schließt ihn nach einer Sekunde wieder.
+
+use serde_json::{Value, json};
+use std::io::{Read, Write};
+use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+use tungstenite::{Message, WebSocket};
+
+const FRIST: Duration = Duration::from_secs(30);
+const PAUSE: Duration = Duration::from_millis(100);
+
+pub fn ausdruck(addon: &Path) -> String {
+    let main = json!(addon.join("main.js").to_string_lossy());
+    let ordner = json!(addon.to_string_lossy());
+    format!("process.mainModule ? process.mainModule.require({main}).attach({{ ordner: {ordner} }}) : 'warte'")
+}
+
+fn verbinden(port: u16) -> std::io::Result<TcpStream> {
+    let strom = TcpStream::connect((Ipv4Addr::LOCALHOST, port))?;
+    strom.set_read_timeout(Some(Duration::from_secs(5)))?;
+    Ok(strom)
+}
+
+fn debugger_adresse(port: u16) -> Option<String> {
+    let mut strom = verbinden(port).ok()?;
+    write!(strom, "GET /json/list HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").ok()?;
+    let mut antwort = Vec::new();
+    let mut stueck = [0; 4096];
+    while let Ok(n) = strom.read(&mut stueck) {
+        if n == 0 {
+            break;
+        }
+        antwort.extend_from_slice(&stueck[..n]);
+        if let Some(adresse) = adresse_aus(&String::from_utf8_lossy(&antwort)) {
+            return Some(adresse);
+        }
+    }
+    None
+}
+
+fn adresse_aus(antwort: &str) -> Option<String> {
+    let liste: Value = serde_json::from_str(antwort.split_once("\r\n\r\n")?.1.trim()).ok()?;
+    Some(liste[0]["webSocketDebuggerUrl"].as_str()?.to_owned())
+}
+
+fn auswerten(ws: &mut WebSocket<TcpStream>, id: u32, ausdruck: &str) -> Result<String, String> {
+    let auftrag = json!({ "id": id, "method": "Runtime.evaluate",
+        "params": { "expression": ausdruck, "includeCommandLineAPI": true, "returnByValue": true } });
+    ws.send(Message::text(auftrag.to_string())).map_err(|e| e.to_string())?;
+    loop {
+        let Message::Text(text) = ws.read().map_err(|e| e.to_string())? else { continue };
+        let antwort: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+        if antwort["id"] != id {
+            continue;
+        }
+        let fehler = &antwort["result"]["exceptionDetails"];
+        if !fehler.is_null() {
+            return Err(fehler["exception"]["description"].as_str().unwrap_or("Fehler im Addon").to_owned());
+        }
+        return Ok(antwort["result"]["result"]["value"].as_str().unwrap_or_default().to_owned());
+    }
+}
+
+pub fn starten(hub: &Path, addon: &Path) -> Result<(), String> {
+    let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).and_then(|l| l.local_addr()).map_err(|e| e.to_string())?.port();
+    let mut kind = Command::new(hub)
+        .arg(format!("--inspect=127.0.0.1:{port}"))
+        .current_dir(hub.parent().unwrap_or(Path::new(".")))
+        .env_remove("ELECTRON_RUN_AS_NODE")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("Der Hub ließ sich nicht starten: {e}"))?;
+
+    let beginn = Instant::now();
+    let ausdruck = ausdruck(addon);
+    let mut letzter = String::from("Der Hub hat nicht geantwortet");
+    let mut id = 0;
+    while beginn.elapsed() < FRIST {
+        if kind.try_wait().is_ok_and(|s| s.is_some()) {
+            return Err("Der Hub wurde gleich wieder beendet".into());
+        }
+        let Some(adresse) = debugger_adresse(port) else {
+            std::thread::sleep(PAUSE);
+            continue;
+        };
+        let strom = verbinden(port).map_err(|e| e.to_string())?;
+        let (mut ws, _) = tungstenite::client(adresse, strom).map_err(|e| e.to_string())?;
+        while beginn.elapsed() < FRIST {
+            id += 1;
+            match auswerten(&mut ws, id, &ausdruck) {
+                Ok(s) if s == "ok" || s == "schon da" => return Ok(()),
+                Ok(_) => {}
+                Err(e) => {
+                    letzter = e;
+                    break;
+                }
+            }
+            std::thread::sleep(PAUSE);
+        }
+        std::thread::sleep(PAUSE);
+    }
+    Err(letzter)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pfade_landen_als_gueltige_zeichenketten_im_ausdruck() {
+        let a = ausdruck(Path::new(r"D:\Spiele\Für 'mich'\addon"));
+        assert!(a.contains(r#"require("D:\\Spiele\\Für 'mich'\\addon\\main.js")"#), "{a}");
+        assert!(a.contains(r#"ordner: "D:\\Spiele\\Für 'mich'\\addon""#), "{a}");
+    }
+
+    /// Läuft nur auf Zuruf gegen eine Probe-App: RLHU_PROBE=<exe> cargo test -- --ignored
+    #[test]
+    #[ignore = "braucht RLHU_PROBE"]
+    fn laedt_das_addon_in_eine_laufende_app() {
+        let app = std::env::var_os("RLHU_PROBE").expect("RLHU_PROBE");
+        starten(Path::new(&app), &Path::new(env!("CARGO_MANIFEST_DIR")).join("addon")).unwrap();
+    }
+
+    #[test]
+    fn adresse_erst_wenn_die_antwort_vollstaendig_ist() {
+        let kopf = "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n";
+        assert_eq!(adresse_aus(kopf), None);
+        assert_eq!(adresse_aus(&format!("{kopf}[ {{ \"webSocketDebuggerUrl\": \"ws://127.0.0.1:9")), None);
+        assert_eq!(
+            adresse_aus(&format!("{kopf}[ {{ \"webSocketDebuggerUrl\": \"ws://127.0.0.1:9/a\" }} ]\n\n")),
+            Some("ws://127.0.0.1:9/a".into())
+        );
+    }
+}

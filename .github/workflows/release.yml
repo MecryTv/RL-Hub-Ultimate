@@ -1,0 +1,58 @@
+name: Release
+
+# Baut bei einem Versions-Tag das Setup, probiert es auf einem leeren Windows aus und legt ein Release als Entwurf an.
+# Veröffentlicht wird von Hand, erst dann melden sich die installierten Versionen.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    uses: ./.github/workflows/pruefen.yml
+
+  bauen:
+    needs: pruefen
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Tag und Cargo.toml müssen dieselbe Version nennen
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME, Cargo.toml $version" }
+
+      - name: Bauen
+        run: |
+          cargo build --release --locked
+          Copy-Item target/release/rl-hub-ultimate.exe RL-Hub-Ultimate-Setup.exe
+
+      - name: Auf leerem Windows installieren, samt RL Career Hub und BakkesMod
+        run: |
+          function Aufruf($exe, $argumente) {
+            $p = Start-Process $exe -ArgumentList $argumente -Wait -PassThru -RedirectStandardError fehler.txt
+            if ($p.ExitCode -ne 0) { throw "$exe $argumente`n$(Get-Content fehler.txt -Raw)" }
+          }
+          $ziel = 'C:\Probe\RL Hub Ultimate'
+          $desktop = [Environment]::GetFolderPath('Desktop')
+          Aufruf .\RL-Hub-Ultimate-Setup.exe @('--silent', "`"$ziel`"", '--sprache', 'de')
+          foreach ($datei in "$ziel\RL Hub Ultimate.exe", "$ziel\addon\main.js", "$ziel\RL Career Hub\RL Career Hub.exe", "$desktop\RL Hub Ultimate.lnk") {
+            if (-not (Test-Path $datei)) { throw "Fehlt: $datei" }
+          }
+          if (Test-Path "$desktop\RL Career Hub.lnk") { throw 'Es soll nur ein Symbol geben' }
+          if ((Get-Content "$env:APPDATA\rl-career-hub\language.json" -Raw | ConvertFrom-Json).language -ne 'de') { throw 'Sprache nicht übernommen' }
+          Aufruf .\RL-Hub-Ultimate-Setup.exe @('--entfernen', "`"$ziel`"", '--still')
+          if ((Test-Path "$ziel\addon") -or (Test-Path "$ziel\RL Hub Ultimate.exe") -or (Test-Path "$desktop\RL Hub Ultimate.lnk")) { throw 'Nicht vollständig entfernt' }
+          if (-not (Test-Path "$ziel\RL Career Hub\RL Career Hub.exe")) { throw 'Der Hub muss bleiben' }
+
+      - name: Release als Entwurf
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME RL-Hub-Ultimate-Setup.exe --draft --verify-tag --generate-notes --title "RL Hub Ultimate $env:GITHUB_REF_NAME" --repo $env:GITHUB_REPOSITORY

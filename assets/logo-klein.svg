@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>RL Hub Ultimate</title>
+  <defs>
+    <linearGradient id="tile" x2="0" y2="1"><stop offset="0" stop-color="#22324a"/><stop offset="1" stop-color="#0a1019"/></linearGradient>
+    <linearGradient id="trail" x1="70" y1="130" x2="440" y2="270" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1f7bff"/><stop offset=".34" stop-color="#38e2ff"/><stop offset=".5" stop-color="#d8f3e2"/><stop offset=".6" stop-color="#ffe0a0"/><stop offset=".75" stop-color="#ffb629"/><stop offset="1" stop-color="#ff4d00"/></linearGradient>
+    <mask id="gap"><rect width="512" height="512" fill="#fff"/><circle cx="372" cy="148" r="100"/></mask>
+  </defs>
+  <rect x="8" y="8" width="496" height="496" rx="116" fill="url(#tile)"/>
+  <rect x="11" y="11" width="490" height="490" rx="113" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="6"/>
+  <g mask="url(#gap)">
+    <path fill="url(#trail)" d="M66 88C62 310 116 440 250 440C384 440 452 330 452 150H300C304 262 290 312 246 312C164 312 104 226 66 88Z"/>
+  </g>
+  <circle cx="372" cy="148" r="78" fill="#f4f8ff"/>
+</svg>

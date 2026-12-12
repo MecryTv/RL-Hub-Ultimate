@@ -1,0 +1,37 @@
+[package]
+name = "rl-hub-ultimate"
+version = "0.1.0"
+edition = "2024"
+description = "Startet den RL Career Hub mit den Funktionen von RL Hub Ultimate"
+license = "MIT"
+publish = false
+
+[dependencies]
+raw-window-handle = "0.6.2"
+semver = "1.0.28"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+slint = { version = "1.19.1", default-features = false, features = ["std", "backend-winit", "renderer-software", "accessibility", "compat-1-2", "raw-window-handle-06"] }
+tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
+ureq = { version = "3.6.0", default-features = false, features = ["native-tls-no-default"] }
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_Storage_FileSystem", "Win32_Graphics_Dwm", "Win32_System_Registry"] }
+winreg = "0.56.0"
+
+[features]
+# Nur beim Entwickeln: Bilder aller Fenster mit `--bilder <Ordner>`
+bilder = []
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[build-dependencies]
+slint-build = "1.19.1"
+winresource = "0.1.34"
+
+[dev-dependencies]
+tempfile = "3.27.0"

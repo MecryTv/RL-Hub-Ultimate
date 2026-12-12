@@ -1,0 +1,27 @@
+/* Kennzeichnung unter der Versionsnummer */
+.version-label:has(.rlhu-marke) { text-align: right; }
+.rlhu-marke {
+  display: block;
+  position: relative;
+  color: #8ef0ff;
+  font: italic 700 13px/17px "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif;
+  letter-spacing: 0.05em;
+  text-shadow: 0 0 4px rgba(56, 226, 255, 0.95), 0 0 12px rgba(56, 226, 255, 0.7), 0 0 26px rgba(31, 123, 255, 0.75);
+}
+/* Lichtstreifen */
+.rlhu-marke::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  color: #fff;
+  text-shadow: none;
+  opacity: 0;
+  mask: linear-gradient(105deg, transparent 42%, #000 50%, transparent 58%) 100% 0 / 300% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rlhu-marke::after { opacity: 1; animation: rlhu-licht 7s ease-in-out infinite; }
+  @keyframes rlhu-licht {
+    0%, 70% { mask-position: 100% 0; }
+    100% { mask-position: 0 0; }
+  }
+}
