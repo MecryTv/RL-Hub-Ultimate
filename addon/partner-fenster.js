@@ -15,7 +15,7 @@
   const komma = (n) => new Intl.NumberFormat(ort(), { maximumFractionDigits: 1 }).format(n);
   const trainer = () => ((verein() || {}).manager || {}).name || t('The coach');
   // Prepared by this version of ultimate.js, in this version of the hub?
-  const fertig = (s) => !!(s && s.career && s.career.rlhu && s.career.rlhu.hub === s.version && s.career.rlhu.v === R.STAND && s.career.rlhu.partner);
+  const fertig = (s) => !!(s && s.career && s.career.rlhu && s.career.rlhu.hub === s.version && s.career.rlhu.v === R.STAND && s.career.rlhu.partner && s.career.rlhu.clubId === s.career.userTeamId);
   const imMatch = () => C().pendingMatch != null;
 
   // ---- Elements ----
@@ -72,8 +72,8 @@
   // ---- State of the window ----
   // wahl: 'p0' to 'p2' a place, 'o-…' an offer, 'alle' the list of all brands
   // seite: 'auftraege', 'ich' or 'club'. Not chosen yet: the jobs, or the partners as long as the hub has no jobs for this player.
-  const ui = { seite: null, wahl: { ich: null, club: null }, stufe: 1, weg: false };
-  let laeuft = false, fehler = null;
+  const anfang = (spiel) => ({ spiel, seite: null, wahl: { ich: null, club: null }, stufe: 1, weg: false });
+  let ui = anfang(), laeuft = false, fehler = null;
   const gesperrt = () => !((S.player && S.player.sponsors) || {}).open;
   const seite = () => ui.seite || (gesperrt() ? 'ich' : 'auftraege');
   const offen = () => (fertig(S) ? P.offen(rl()) : 0);
@@ -85,7 +85,7 @@
     laeuft = false;
     const start = aktion.art === 'start';
     if (start && a && a.ok && !fertig(a)) a = { ok: false, error: t('This page could not be shown. The rest of the hub is not affected.') };
-    if (a && a.ok) { S = a; fehler = null; ui.weg = false; if (danach) danach(); } else if (start) fehler = (a && a.error) || '?'; else window.showToast((a && a.error) || '?', 'error');
+    if (a && a.ok) { S = a; fehler = null; Object.assign(ui, { stufe: 1, weg: false }); if (danach) danach(); } else if (start) fehler = (a && a.error) || '?'; else window.showToast((a && a.error) || '?', 'error');
     window.render();
   }
   const waehle = (s, was) => { Object.assign(ui, { stufe: 1, weg: false }); ui.wahl[s] = was; zeichne(`w-${was}`); };
@@ -197,7 +197,7 @@
   const rot = (n) => n > 0 && h('span.sp-zahl', { 'aria-label': t('{n} open offers', { n: zahl(n) }) }, zahl(n));
   function reiter() {
     const club = verein(), knopf = (k, text, n) => h('button', { 'data-f': `s-${k}`, 'aria-pressed': seite() === k ? 'true' : 'false', onclick: () => { ui.seite = k; ui.weg = false; window.render(); } }, text, rot(n));
-    return h('div.sp-reiter', { role: 'group', 'aria-label': t('Sponsors') }, knopf('auftraege', t('Jobs'), 0), knopf('ich', t('My partners'), offen()), knopf('club', club ? club.name : t('Club'), 0),
+    return h('div.sp-reiter', { role: 'group', 'aria-label': t('Sponsors') }, knopf('auftraege', t('Jobs'), 0), knopf('ich', t('My partners'), offen()), knopf('club', (club && club.name) || t('Club'), 0),
       seite() !== 'auftraege' && fertig(S) && h('span.sp-summe', null, t('{m} a month', { m: geld(summe(seite())) })));
   }
   const fenster = () => document.querySelector('.two-blocks.media-screen');
@@ -206,7 +206,7 @@
     const el = fenster();
     if (!el || !S || !S.career || !window.isPlayerMode()) return;
     const s = seite(), links = el.querySelector('.mo-cards'), feld = el.querySelector('.tb-scroll'), spalte = el.querySelector('.tb-col');
-    const an = fokus || (el.contains(document.activeElement) && document.activeElement.dataset.f) || merke, alt = el.querySelector('[data-rolle]'), oben = alt ? [alt.dataset.rolle, alt.scrollTop] : [];
+    const vorher = merke || lage(el), an = fokus || vorher.f;
     for (const r of [...spalte.children]) if (r.dataset.rlhu) r.remove();
     const titel = spalte.querySelector('.tb-title');
     if (titel && s !== 'auftraege') titel.textContent = t('Sponsors');
@@ -234,12 +234,19 @@
       }
     }
     const neu = el.querySelector('[data-rolle]');
-    if (neu && neu.dataset.rolle === oben[0]) neu.scrollTop = oben[1];
-    const ziel = an && el.querySelector(`[data-f="${an}"]`);
+    if (vorher.seite === s && s !== 'auftraege') links.scrollTop = vorher.karten;
+    if (neu && vorher.seite === s && neu.dataset.rolle === vorher.rolle) neu.scrollTop = vorher.text;
+    // If the button is gone, the selected card gets the focus.
+    const ziel = an && (el.querySelector(`[data-f="${an}"]`) || (s !== 'auftraege' && el.querySelector(`[data-f="w-${ui.wahl[s]}"]`)));
     if (ziel) ziel.focus({ preventScroll: true });
-    merke = null;
+    gezeigt = s;
   }
-  let merke = null;
+  // Where the window is right now: the button with the focus and how far the cards and the text are scrolled
+  function lage(el) {
+    const text = el.querySelector('[data-rolle]');
+    return { seite: gezeigt, f: el.contains(document.activeElement) ? document.activeElement.dataset.f : null, karten: el.querySelector('.mo-cards').scrollTop, rolle: text && text.dataset.rolle, text: text ? text.scrollTop : 0 };
+  }
+  let gezeigt = null, merke = null; // merke: the position before the hub drew everything again
 
   const huelle = (was, f) => { const alt = window[was]; window[was] = function (...a) { return f(() => alt.apply(this, a)); }; };
   // Our pages use the frame of the hub's window, the cards come after it has been drawn.
@@ -253,11 +260,14 @@
     return window.fifaPanelHtml({ title: t('Sponsors'), cls: 'clickable agency-panel', attrs: ' data-action="see-all" data-key="media" role="button" tabindex="0"', body: '' });
   });
   huelle('render', (alt) => {
+    if (S && S.saveId !== ui.spiel) { ui = anfang(S.saveId); fehler = null; }
     const el = fenster();
-    merke = el && el.contains(document.activeElement) ? document.activeElement.dataset.f || null : null;
+    merke = el && lage(el);
     const r = alt();
     try {
+      if (!fenster()) Object.assign(ui, { stufe: 1, weg: false });
       zeichne();
+      merke = null;
       const titel = document.querySelector('.agency-panel[data-key="media"] .panel-title');
       if (titel && window.isPlayerMode() && !titel.querySelector('.rlhu-sp-zahl')) { const n = rot(offen()); if (n) titel.append(n); }
     } catch (e) { console.error('[RL Hub Ultimate] Partners', e); }

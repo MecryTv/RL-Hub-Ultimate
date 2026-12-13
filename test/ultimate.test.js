@@ -601,12 +601,77 @@ test('the update makes one copy of the career from before, not one per call', ()
   assert.ok(x.s.rlhu.partner);
 });
 
+test('an old save after a long time without the add-on: the first offers start today', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  alt020(x);
+  x.s.currentDate = '2028-04-23'; // 60 days later
+  x.weiter();
+  const { ich, club } = x.s.rlhu.partner;
+  for (const o of [...ich.angebote, ...club.angebote]) assert.ok(o.tag >= '2028-04-23' && o.tag <= '2028-04-24' && o.ende <= '2028-10-31', `${o.k}: ${o.tag} to ${o.ende}`);
+  const y = start();
+  y.tu({ art: 'start' });
+  alt020(y);
+  y.s.currentDate = '2028-04-23';
+  y.tu({ art: 'start' });
+  const o = y.s.rlhu.partner.ich.angebote[0];
+  assert.deepEqual(y.tu({ art: 'p-ja', k: o.k, stufe: 0 }), { ok: true });
+  y.weiter();
+  assert.equal(y.s.rlhu.partner.ich.plaetze.find(Boolean).ende, o.ende, 'what was signed stays');
+});
+
+test('a new season right after a long time without the add-on pays nothing for the missing months', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  ohnePartner(x);
+  const pt = x.s.rlhu.partner, geld = x.s.wallet.balance;
+  const v = pt.ich.plaetze[0] = { k: 'flinqo', v: 'zuschauer', seit: '2028-02-23', ende: '2028-08-31', lohn: 4000, raten: 6, stufe: 1, ziel: { g: 'shows', n: 5 }, sicher: 0, start: 0, r: 0, st: 'laeuft' };
+  x.s.currentDate = '2028-09-18';
+  x.engine.startNextSeason(x.s);
+  assert.deepEqual([x.s.currentDate, v.st, v.raten, x.s.wallet.balance - geld], ['2028-10-01', 'laeuft', 5, 4000], 'only October');
+});
+
+test('a fault during the first setup of the partners heals by itself', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  const rl = alt020(x), { zufall } = R;
+  R.zufall = () => { throw new Error('once'); };
+  try { x.weiter(); } finally { R.zufall = zufall; }
+  assert.deepEqual([rl.v, rl.partner], [2, undefined]);
+  assert.match(x.logs.join(), /once/);
+  x.weiter();
+  assert.deepEqual([rl.v, rl.partner.ich.angebote.length], [3, 3]);
+});
+
+test('after a day with an older version contracts and a paid bootcamp are still there', () => {
+  const x = start((s) => { s.wallet.balance = 100000; s.duels.events = []; });
+  x.tu({ art: 'start' });
+  const rl = x.s.rlhu, o = rl.partner.ich.angebote[0];
+  x.tu({ art: 'p-ja', k: o.k, stufe: 1 });
+  x.tu({ art: 'camp', montag: '2028-03-06', ort: 1 });
+  rl.v = 2; // what 0.2.0 does with data it does not know
+  x.weiter();
+  assert.deepEqual([rl.v, rl.camp && rl.camp.montag, rl.partner.ich.plaetze.some((v) => v && v.k === o.k)], [3, '2028-03-06', true]);
+});
+
+test('joining a club between two days: the next action already knows it', () => {
+  const x = start((s) => { s.wallet.balance = 100000; s.duels.events = []; });
+  x.tu({ art: 'start' });
+  const rl = x.s.rlhu;
+  assert.ok(rl.partner.club.angebote.length);
+  x.s.userTeamId = 14; spieler(x.s, ICH).teamId = 14; x.s.teams.find((c) => c.id === 14).playerIds.push(ICH);
+  assert.deepEqual(x.tu({ art: 'camp', montag: '2028-03-06', ort: 1 }), { ok: true });
+  assert.deepEqual([rl.clubId, rl.partner.club.angebote], [14, []]);
+  x.weiter();
+  assert.equal(rl.camp && rl.camp.montag, '2028-03-06', 'booked with the new club, so it takes place');
+});
+
 test('the matches of the last day of the season count, October is paid once', () => {
   const x = start();
   x.tu({ art: 'start' });
   ohnePartner(x);
   const pt = x.s.rlhu.partner;
-  x.s.currentDate = x.s.rlhu.heute = '2028-09-18';
+  x.s.currentDate = x.s.rlhu.heute = pt.heute = '2028-09-18';
   pt.monat = '2028-09';
   pt.ich.plaetze[0] = { k: 'flinqo', v: 'zuschauer', seit: '2028-07-02', ende: '2028-12-31', lohn: 1000, raten: 3, stufe: 1, ziel: { g: 'tore', n: 5 }, sicher: 2, start: 0, r: 0, st: 'laeuft' };
   pt.ich.plaetze[1] = { k: 'nappalo', v: 'woche', seit: '2028-07-02', ende: '2028-09-30', lohn: 500, raten: 0, stufe: 0, ziel: { g: 'tore', n: 2 }, sicher: 0, start: 0, r: 0, st: 'laeuft' };
@@ -706,6 +771,15 @@ test('a bootcamp that cannot take place is paid back', () => {
     assert.deepEqual([x.rl.camp, x.geld(), x.rl.camps], [null, geld, 0], name);
     assert.ok(x.s.inbox.some((m) => m.title === 'Bootcamp fällt aus'), name);
   }
+});
+
+test('a campaign of the hub on weekends does not touch the Monday', () => {
+  const x = camp();
+  x.tu(BUCHEN);
+  x.bis('2028-03-03');
+  spieler(x.s, ICH).absence = { media: true, weekendsOnly: true, since: '2028-03-03', until: '2028-03-16' };
+  x.bis('2028-03-13');
+  assert.deepEqual([x.rl.camp, x.rl.camps, x.geld()], [null, 1, 70000]);
 });
 
 test('a bootcamp needs trust, money and a free week', () => {

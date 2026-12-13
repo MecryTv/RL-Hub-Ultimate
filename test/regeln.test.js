@@ -8,6 +8,13 @@ const leer = (mehr = {}) => ({ plan: [], abst: 30, bekannt: [], wissen: {}, stra
 const eintrag = (mehr) => ({ id: 1, art: 'scrim', st: 'accepted', tag: '2028-03-01', bo: 5, gegner: 13, meinClub: MEIN, chance: 50, fokus: 'team', ...mehr });
 const spieler = (s, id) => s.players.find((p) => p.id === id);
 
+test('away means the same as in the hub: from the first day on, campaigns only on weekends', () => {
+  const da = (absence, tag) => R.verfuegbar({ teamId: 1, absence }, tag);
+  assert.deepEqual(['2028-03-03', '2028-03-04', '2028-03-05', '2028-03-06', '2028-03-18'].map((tag) => da({ since: '2028-03-01', until: '2028-03-16', weekendsOnly: true }, tag)), [true, false, false, true, true]);
+  assert.deepEqual(['2028-02-29', '2028-03-01', '2028-03-16', '2028-03-17'].map((tag) => da({ since: '2028-03-01', until: '2028-03-16' }, tag)), [true, false, false, true]);
+  assert.equal(da({ until: '2028-03-16' }, '2028-02-01'), false, 'without a first day it has already begun');
+});
+
 test('days, weeks and the fixed random numbers', () => {
   assert.equal(R.plusTage('2028-02-28', 2), '2028-03-01');
   assert.equal(R.montag('2028-02-23'), '2028-02-21');

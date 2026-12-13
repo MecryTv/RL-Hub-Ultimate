@@ -80,7 +80,9 @@ const spieler = (state, id) => (state.players || []).find((p) => p.id === id) ||
 const club = (state, id) => (state.teams || []).find((c) => c.id === id) || null;
 const meinClub = (state) => club(state, state.userTeamId);
 const aktiv = (p) => !!p && !p.retired && p.teamId >= 0;
-const verfuegbar = (p, tag) => aktiv(p) && !(p.absence && p.absence.until && p.absence.until >= tag);
+// Like the hub: from the first day on, and a campaign only takes the weekends.
+const fehlt = (a, tag) => !!a && a.until >= tag && !(a.since > tag) && (!a.weekendsOnly || [0, 6].includes(new Date(zeit(tag)).getUTCDay()));
+const verfuegbar = (p, tag) => aktiv(p) && !fehlt(p.absence, tag);
 const wert = (p) => p.rating + (p.form || 0);
 const nachWert = (a, b) => wert(b) - wert(a) || a.id - b.id;
 const kader = (state, clubId) => ((club(state, clubId) || {}).playerIds || []).map((id) => spieler(state, id)).filter((p) => aktiv(p) && p.teamId === clubId).sort(nachWert);
@@ -425,7 +427,7 @@ function pruefe(state, e) {
 
 module.exports = {
   GASTGEBER, ABST_START, RIVALE_SHOW, RIVALE_WORT, TEXT, LAENGE, FOKUS, STUFEN, HYPE, ABENDE, ABENDE_WOCHE, WOCHEN, OFFEN, GRUENDE,
-  plusTage, tageBis, montag, zufall, spieler, club, meinClub, kader, staerke, partner, aufstellung, verfuegbar,
+  plusTage, tageBis, montag, zufall, spieler, club, meinClub, kader, staerke, partner, aufstellung, fehlt, verfuegbar,
   turniere, sperre, freiAb, saisonEnde, letzterTag, abende, planbar, hat, geldMal, abendeWoche, CAMPS, CAMP_PAUSE, CAMP_VERTRAUEN, campPreis, campWochen, campErtrag, abwesend,
   gruppe, scrimClubs, laune, scrimChance, scrimErtrag, bonusStufe, bonus,
   begegnungen, rivalenPunkte, bilanzen, rivalitaet, rivalenListe, istRivale, postPunkte, pauseBis, showFrei, PAUSE, ZOFF_MAX, ZOFF_WOCHE, STAND, gegnerMoeglich, rangStart, rangPflegen, rangWoche, rangNachShow, rangPlatz, duo,

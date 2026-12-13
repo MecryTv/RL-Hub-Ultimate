@@ -139,11 +139,17 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       posts(state, rl);
       rivalen(state, rl);
     }
+    // Only adds what is missing. The version comes last, so that a fault is tried again the next time.
     if (rl.v < 3) {
-      Object.assign(rl, { v: 3, ...OHNE_CAMP() });
-      ablauf.anlegen(state, rl);
+      for (const [k, wert] of Object.entries(OHNE_CAMP())) rl[k] ??= wert;
+      if (!rl.partner) try { ablauf.anlegen(state, rl); } catch (e) { delete rl.partner; throw e; }
+      rl.v = 3;
     }
   }
+  // Without the add-on time went on. Partners wait for it.
+  function luecke(state, rl) { if (rl.partner) ablauf.luecke(state, rl, R.tageBis(rl.partner.heute || rl.heute, state.currentDate)); }
+  // Before anything else uses our data: a time without the add-on, an older version, a new club.
+  const ABGLEICH = [luecke, anpassen, clubWechsel];
 
   // ---- Partners ----
   const ablauf = erstelle({ R, P, MARKEN, engine, post, t, geld, log });
@@ -162,7 +168,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     if (!rl.camp) return false;
     const { montag, ort: wohin } = rl.camp, weg = (R.spieler(state, state.userPlayerId) || {}).absence;
     if (tag <= montag && Array.from({ length: 7 }, (_, i) => R.plusTage(montag, i)).some((d) => R.sperre(state, d))) { campAbsagen(state, rl, 1, R.TEXT.weg.locked); return true; }
-    if (tag === montag && weg && weg.until >= tag) { campAbsagen(state, rl, weg.media ? 0.5 : 1, R.TEXT.weg.away); return true; }
+    if (tag === montag && R.fehlt(weg, tag)) { campAbsagen(state, rl, weg.media ? 0.5 : 1, R.TEXT.weg.away); return true; }
     if (tag < R.plusTage(montag, 7)) return false;
     const x = R.campErtrag(state, rl, wohin);
     Object.assign(rl, { camp: null, campEnde: R.plusTage(montag, 6), camps: rl.camps + 1, abst: begrenzt(rl.abst + x.abst) });
@@ -183,8 +189,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   function clubWechsel(state, rl) {
     if (rl.clubId === state.userTeamId) return;
     Object.assign(rl, { clubId: state.userTeamId, abst: R.ABST_START, wissen: {}, bekannt: stamm(state), campBonus: { rest: 0, events: [] } });
-    ablauf.clubWechsel(rl);
     if (rl.camp) campAbsagen(state, rl, 1, R.TEXT.weg.club);
+    ablauf.clubWechsel(rl);
   }
   // Checks everything that is still open against today. true: the player should have a look.
   function pruefen(state, rl) {
@@ -205,11 +211,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     const rl = state.rlhu;
     let neu = false;
     const versuch = (f) => { try { if (f()) neu = true; } catch (e) { log(`Ultimate, ${rl.heute}: ${e.stack}`); } };
-    versuch(() => anpassen(state, rl));
-    versuch(() => clubWechsel(state, rl));
-    // Without the add-on time went on. Partners wait for it.
-    const luecke = R.tageBis(rl.heute, state.currentDate);
-    if (luecke > 31) versuch(() => ablauf.verschieben(state, rl, luecke));
+    for (const f of ABGLEICH) versuch(() => f(state, rl));
     while (rl.heute < state.currentDate) {
       rl.heute = R.plusTage(rl.heute, 1);
       const gestern = R.plusTage(rl.heute, -1);
@@ -219,7 +221,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       versuch(() => { for (const e of rl.plan) if (e.st === 'waiting' && e.angefragt < rl.heute) { antworten(state, rl, e); neu = true; } });
       if (R.montag(rl.heute) === rl.heute) versuch(() => woche(state, rl, rl.heute));
       versuch(() => camp(state, rl, rl.heute));
-      if (luecke <= 31 || rl.heute === state.currentDate) versuch(() => ablauf.tag(state, rl, rl.heute));
+      versuch(() => ablauf.tag(state, rl, rl.heute));
     }
     versuch(() => posts(state, rl));
     versuch(() => pruefen(state, rl));
@@ -251,7 +253,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     merke(state);
     const versuch = (f) => { try { f(); } catch (e) { log(`Ultimate, new season: ${e.stack}`); } };
     // The hub clears the matches and jumps to the preseason. Whatever happens here, the season has to start.
-    versuch(() => { if (aktiv(state)) { anpassen(state, state.rlhu); ablauf.ergebnisse(state, state.rlhu, state.currentDate); } });
+    if (aktiv(state)) { for (const f of ABGLEICH) versuch(() => f(state, state.rlhu)); versuch(() => ablauf.ergebnisse(state, state.rlhu, state.currentDate)); }
     const r = alt.startNextSeason.call(this, state, ...rest);
     versuch(() => {
       if (!aktiv(state)) return;
@@ -397,7 +399,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       if (!gesichert(state)) return nein('The career could not be backed up, so nothing was changed.');
       state.rlhu = state.rlhu || anlegen(state);
       Object.assign(state.rlhu, { hub: version, kopie: R.STAND });
-      anpassen(state, state.rlhu);
+      for (const f of ABGLEICH) f(state, state.rlhu);
       return { ok: true };
     },
     scrim(state, rl, { club, tag, bo, fokus }) {
@@ -465,6 +467,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       const { art, ...daten } = JSON.parse(text);
       if (!Object.hasOwn(aktionen, art) || state.mode !== 'player' || state.kickoff) return nein(GEHT_NICHT);
       if (art !== 'start' && !aktiv(state)) return nein(GEHT_NICHT);
+      if (art !== 'start') for (const f of ABGLEICH) f(state, state.rlhu);
       return aktionen[art](state, state.rlhu, daten);
     } catch (e) {
       log(`Ultimate, action: ${e.stack}`);

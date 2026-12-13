@@ -24,7 +24,7 @@
   let ansicht = 'a';
   try { ansicht = localStorage.getItem('rlhu-showmatch') === 'b' ? 'b' : 'a'; } catch { /* no storage, then always the planner */ }
   const z = { seite: 'scrims', tag: null, club: null, fokus: 'team', bo: 5, geg: null, sbo: 7, stag: null, partner: null, woche: null, ort: 1 };
-  let laeuft = false, fehler = null;
+  let laeuft = false, fehler = null, spiel = null;
 
   const C = () => S.career, rl = () => C().rlhu;
   const spieler = (id) => R.spieler(C(), id), club = (id) => R.club(C(), id) || { name: '?' };
@@ -365,6 +365,8 @@
   function zeichne() {
     const el = wurzel();
     if (!el || !S || !S.career) return;
+    // The error of one career says nothing about the next one.
+    if (S.saveId !== spiel) { spiel = S.saveId; fehler = null; }
     const merken = new Map([...el.querySelectorAll('[data-rolle]')].map((x) => [x.dataset.rolle, [x.scrollTop, x.scrollLeft]])), oben = el.scrollTop, fokus = document.activeElement && el.contains(document.activeElement) ? [...el.querySelectorAll('button,select')].indexOf(document.activeElement) : -1;
     el.dir = window.I18N.dir();
     el.lang = sprache();

@@ -79,7 +79,7 @@ function erstelle({ R, P, MARKEN, engine, post, t, geld, log }) {
   function anlegen(state, rl) {
     const tag = state.currentDate;
     rl.partner = {
-      monat: P.monat(tag), ich: seite(), club: { ...seite(), empf: null },
+      heute: tag, monat: P.monat(tag), ich: seite(), club: { ...seite(), empf: null },
       zaehler: { siege: 0, clubsiege: 0, tore: 0, vorlagen: 0, paraden: 0, rivale: 0, shows: rl.shows.length, scrims: rl.plan.filter((e) => e.art === 'scrim' && e.st === 'played').length },
       form: formBisher(state), turniere: [], fertig: (state.events || []).filter(P.fertig).map((e) => e.id), serien: (state.fixtures || []).filter(rlcs).map((f) => f.id),
     };
@@ -124,7 +124,7 @@ function erstelle({ R, P, MARKEN, engine, post, t, geld, log }) {
       if (summe) merke(rl, s, tag, s === 'ich' ? '{m} from your partners arrived on {date}.' : '{m} from partners went to the club on {date}.', { m: summe, date: tag });
     }
     // The raffle does not help with goals that are about followers.
-    if (laufende(rl, 'ich').some((v) => v.v === 'verlosung')) {
+    if (laufende(rl, 'ich').some((v) => v.v === 'verlosung' && v.ende >= tag)) {
       const p = ich(state), neu = 500 + Math.round((p.followers || 0) * 0.003);
       p.followers = (p.followers || 0) + neu;
       for (const v of laufende(rl, 'ich')) if (v.ziel.g === 'follower') v.start += neu;
@@ -179,10 +179,13 @@ function erstelle({ R, P, MARKEN, engine, post, t, geld, log }) {
   function tag(state, rl, heute) {
     const pt = rl.partner, montag = R.montag(heute) === heute;
     let neu = false;
+    // Each day once. After a gap or the first opening the days before do not count.
+    if (heute <= pt.heute) return false;
+    pt.heute = heute;
     const schritt = (was, f) => { if (versuch(was, f)) neu = true; };
     schritt('absence', () => {
       const a = (ich(state) || {}).absence;
-      if (a && a.until >= heute && !a.media) for (const v of laufende(rl, 'ich')) v.ende = R.plusTage(v.ende, 1);
+      if (R.fehlt(a, heute) && !a.media) for (const v of laufende(rl, 'ich')) v.ende = R.plusTage(v.ende, 1);
     });
     if (P.monat(heute) > pt.monat) schritt('pay', () => { monatsgeld(state, rl, heute); });
     for (const s of ['ich', 'club']) {
@@ -238,10 +241,11 @@ function erstelle({ R, P, MARKEN, engine, post, t, geld, log }) {
 
   // ---- Special cases ----
   const clubWechsel = (rl) => { rl.partner.club = { ...seite(), empf: null }; rl.partner.form.club = []; };
-  // The add-on was gone for a while: all dates move by the gap, nothing is paid for that time.
-  function verschieben(state, rl, tage) {
+  // The add-on was gone for more than a month: all dates move by the gap, nothing is paid for that time.
+  function luecke(state, rl, tage) {
+    if (tage <= 31) return;
     const pt = rl.partner, plus = (o, ...felder) => { for (const f of felder) if (o && o[f]) o[f] = R.plusTage(o[f], tage); };
-    pt.monat = P.monat(state.currentDate);
+    Object.assign(pt, { heute: R.plusTage(state.currentDate, -1), monat: P.monat(state.currentDate) });
     for (const s of ['ich', 'club']) {
       for (const v of pt[s].plaetze.filter(Boolean)) { plus(v, 'ende', 'bis'); plus(v.neu, 'tag', 'bis', 'ende'); }
       for (const o of pt[s].angebote) plus(o, 'tag', 'bis', 'ende');
@@ -294,7 +298,7 @@ function erstelle({ R, P, MARKEN, engine, post, t, geld, log }) {
     },
   };
 
-  return { anlegen, ergebnisse, tag, clubWechsel, zaehle, verschieben, aktionen };
+  return { anlegen, ergebnisse, tag, clubWechsel, zaehle, luecke, aktionen };
 }
 
 module.exports = { erstelle };

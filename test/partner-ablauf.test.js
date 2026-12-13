@@ -106,6 +106,13 @@ test('the raffle brings 500 followers and 0.3 percent on the 1st, and they do no
   assert.equal(v.start, 301400);
 });
 
+test('no raffle any more on the 1st after the contract has ended', () => {
+  const x = bereit();
+  x.vertrag('crumbolt', { ende: '2028-02-29', raten: 0 });
+  x.bis('2028-03-02');
+  assert.equal(spieler(x.s, ICH).followers, 300000);
+});
+
 // ---- Counting ----
 test('goals, assists, saves and wins of the own lines are counted on the day after, each series once', () => {
   const x = bereit();
@@ -128,9 +135,9 @@ test('duels, the World Cup, scrims and showmatches are not RLCS results', () => 
 });
 
 test('every tournament gives its place and its form exactly once', () => {
-  const x = bereit();
+  const x = bereit((s) => { Object.assign(s.seasonHistory[0].events[0], { id: 150, mode: undefined, kind: 'open', stage: 'done', startDate: '2027-02-01', endDate: '2027-02-02', standings: [{ teamId: MEIN, placement: 5 }] }); s.seasonHistory[0].fixtures[0].eventId = 150; });
   assert.deepEqual(x.pt.fertig.sort(), [202, 203], 'the ones before do not count');
-  assert.deepEqual(x.pt.form.ich.map((f) => [f.siege, f.tore, f.platz]), [[0, 2, null], [1, 2, 2], [0, 2, 3]].slice(-x.pt.form.ich.length), 'but they say how good the player is');
+  assert.deepEqual(x.pt.form.ich.map((f) => f.platz), [5, 2, 3], 'but they say how good the player is, the season before too');
   const open = x.s.events.find((e) => e.id === 204);
   x.bis('2028-03-27');
   serie(x.s);
@@ -336,6 +343,14 @@ test('after more than 31 missing days everything moves by the gap and nothing is
   assert.deepEqual([v.ende, v.raten, v.st, o.bis], [R.plusTage('2028-05-31', 121), 3, 'laeuft', R.plusTage('2028-03-08', 121)]);
   x.bis('2028-07-01');
   assert.equal(x.geld() - geld, 1000);
+});
+
+test('the first click after more than 31 missing days already sees the new dates, they move only once', () => {
+  const x = bereit(), v = x.vertrag('flinqo'), o = x.angebot('hushmoth');
+  x.s.currentDate = '2028-06-23';
+  assert.deepEqual(x.tu({ art: 'p-ja', k: 'hushmoth', stufe: 0 }), { ok: true });
+  x.weiter(); x.weiter();
+  assert.deepEqual([v.ende, x.pt.ich.plaetze[1].ende, o.ende], Array(3).fill(R.plusTage('2028-05-31', 121)));
 });
 
 test('actions with wrong values change nothing', () => {

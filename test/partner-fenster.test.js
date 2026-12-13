@@ -14,7 +14,8 @@ const mit = (klasse, ...kinder) => { const e = new El('div'); e.className = klas
 async function oeffne({ tu, sponsoren = { open: true, need: 50000 }, modus = true } = {}) {
   const x = start((s) => { Object.assign(s.players.find((p) => p.id === ICH), { contractSeasons: 2, wage: 8800 }); });
   const fehler = [], rufe = [], meldungen = [];
-  const daten = () => ({ ok: true, version: '0.2.0', career: structuredClone(x.s), player: { sponsors: sponsoren } });
+  const daten = () => ({ ok: true, version: '0.2.0', career: structuredClone(x.s), player: { sponsors: sponsoren }, saveId: p.saveId });
+  const p = { saveId: 'a' };
   // The page of the hub: the tile in the agency and the open window, both drawn anew every time
   let kachel, fenster, offen = true;
   const w = {
@@ -38,11 +39,11 @@ async function oeffne({ tu, sponsoren = { open: true, need: 50000 }, modus = tru
   vm.runInContext(fensterTeile(path.join(__dirname, '..', 'addon'), {}).skripte.find((s) => s.includes('__rlhuPartner')), w);
   await pause();
   const knopf = (f) => { const k = fenster.querySelector(`[data-f="${f}"]`); assert.ok(k, `button ${f}`); return k; };
-  return {
+  return Object.assign(p, {
     x, w, fehler, rufe, meldungen, knopf, kachel: () => kachel, fenster: () => fenster, text: () => fenster.textContent,
     klick: async (f) => { const k = knopf(f); k.focus(); k.klick(); await pause(); },
-    neu: async () => { w.S = { ...daten() }; w.render(); await pause(); }, zu: () => { offen = false; w.render(); },
-  };
+    neu: async () => { w.S = { ...daten() }; w.render(); await pause(); }, zu: () => { offen = false; w.render(); }, auf: () => { offen = true; w.render(); },
+  });
 }
 
 test('the jobs of the hub stay the first page, the partners are one click away', async () => {
@@ -139,6 +140,63 @@ test('if the career cannot be prepared, the page says so and asks only once', as
   assert.match(p.text(), /Nein\./);
   await p.klick('start');
   assert.equal(p.rufe.length, 2);
+});
+
+test('the error of one career does not stay for the next one', async () => {
+  let kaputt = true;
+  const p = await oeffne({ tu: (a) => (kaputt ? { ok: false, error: 'Nein.' } : p.x.tu(a)) });
+  await p.klick('s-ich');
+  assert.match(p.text(), /Nein\./);
+  kaputt = false;
+  p.saveId = 'b';
+  await p.neu();
+  await p.klick('s-ich');
+  assert.match(p.text(), /Platz frei/);
+});
+
+test('nothing dangerous stays open: the question before ending is gone after closing, the level after signing or declining', async () => {
+  const p = await oeffne();
+  await p.klick('s-ich');
+  const [a, b] = p.x.s.rlhu.partner.ich.angebote.map((o) => o.k);
+  await p.klick(`w-o-${a}`);
+  await p.klick('stufe2');
+  await p.klick('nein');
+  assert.equal(p.knopf('stufe1').attr['aria-pressed'], 'true', `${b} starts at normal again`);
+  await p.klick('ja');
+  await p.klick('weg');
+  assert.match(p.text(), /Wirklich auflösen/);
+  p.zu(); p.auf();
+  assert.doesNotMatch(p.text(), /Wirklich auflösen/);
+  assert.deepEqual(p.fehler, []);
+});
+
+test('lists stay where they are and the keyboard keeps its place when the hub draws everything again', async () => {
+  const p = await oeffne();
+  await p.klick('s-ich');
+  await p.klick('w-alle');
+  p.fenster().querySelector('.mo-cards').scrollTop = 120;
+  p.fenster().querySelector('[data-rolle="marken"]').scrollTop = 300;
+  p.w.render();
+  assert.deepEqual(['.mo-cards', '[data-rolle="marken"]'].map((w) => p.fenster().querySelector(w).scrollTop), [120, 300]);
+  await p.klick('s-club');
+  assert.equal(p.fenster().querySelector('.mo-cards').scrollTop, 0, 'another page starts at the top');
+  await p.klick('s-ich');
+  const o = p.x.s.rlhu.partner.ich.angebote[0];
+  await p.klick(`w-o-${o.k}`);
+  await p.klick('ja');
+  assert.match(El.fokus.dataset.f, /^w-p\d$/, 'the button is gone, so the contract gets the focus');
+  assert.ok(p.fenster().contains(El.fokus));
+});
+
+test('a new club or one without a name', async () => {
+  const p = await oeffne();
+  await p.klick('s-ich');
+  p.x.s.userTeamId = 14;
+  Object.assign(p.x.s.teams.find((c) => c.id === 14), { name: '' });
+  await p.neu();
+  assert.match(p.knopf('s-club').textContent, /Club/);
+  assert.equal(p.x.s.rlhu.clubId, 14, 'the partners of the old club are not shown under the new one');
+  assert.deepEqual(p.fehler, []);
 });
 
 test('nothing can be signed while a match is waiting', async () => {

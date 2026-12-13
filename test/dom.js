@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 
 class El {
-  constructor(tag) { Object.assign(this, { tag, className: '', kinder: [], attr: {}, dataset: {}, hoert: {}, style: { setProperty: (k, v) => { this.style[k] = v; } }, classList: { toggle() {} } }); }
+  constructor(tag) { Object.assign(this, { tag, className: '', kinder: [], scrollTop: 0, attr: {}, dataset: {}, hoert: {}, style: { setProperty: (k, v) => { this.style[k] = v; } }, classList: { toggle() {} } }); }
   append(...k) { this.kinder.push(...k); for (const x of k) if (x instanceof El) x.eltern = this; }
   replaceChildren(...k) { this.kinder = []; this.append(...k); }
   remove() { if (this.eltern) this.eltern.kinder = this.eltern.kinder.filter((k) => k !== this); }
