@@ -156,3 +156,56 @@ test('the title with the rival changes when the rival was the opponent', () => {
   assert.equal(titel({ art: 'show', gegner: 'A2 & A1' })[0], gegen);
   assert.equal(titel({ art: 'show', gegner: 'A2' })[0], sonst, 'somebody else of the same club');
 });
+
+// ---- Five years: the channel must not run away ----
+// The nine tournaments of a real first season plus showmatches with random points. 60 runs each, the middle one counts.
+const TURNIERE = [75, 100, 84, 69, 89, 82, 75, 90, 85];
+function jahre({ stufe, follower, dazu, shows, jahre: n }) {
+  let s = 7;
+  const w = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const lauf = (nr) => {
+    const state = mit(follower, { startDate: `lauf ${nr}` }), rl = daten(alle(stufe)), jahr = [];
+    let id = 1;
+    for (let j = 0; j < n; j++) {
+      const punkte = [...TURNIERE, ...Array.from({ length: shows }, () => Math.round(35 + w() * 50))], x = { lohn: 0, geld: 0 };
+      for (let m = 0, k = 0; m < 12; m++) {
+        x.lohn += K.gehaelter(state, rl);
+        ich(state).followers += Math.round(dazu + ich(state).followers * K.person(rl, 'social').fol / 100);
+        for (; k < Math.round((m + 1) * punkte.length / 12); k++) {
+          const { ganz } = K.video(state, rl, id++, stoff({ punkte: punkte[k] }), 'rival', HEUTE);
+          rl.kanal.abos += ganz.abo;
+          ich(state).followers += ganz.fol;
+          x.geld += ganz.geld;
+        }
+      }
+      jahr.push({ ...x, abos: rl.kanal.abos });
+    }
+    return jahr;
+  };
+  const alleLaeufe = Array.from({ length: 60 }, (_, i) => lauf(i)), mitte = (liste) => liste.sort((a, b) => a - b)[liste.length >> 1];
+  return Array.from({ length: n }, (_, j) => Object.fromEntries(['lohn', 'geld', 'abos'].map((k) => [k, mitte(alleLaeufe.map((l) => l[j][k]))])));
+}
+const BEKANNT = { follower: 338256, dazu: 13000 };
+
+for (const shows of [8, 12]) {
+  test(`five years with the top team stay within bounds, ${shows} showmatches a year`, () => {
+    const x = jahre({ ...BEKANNT, stufe: 2, shows, jahre: 5 });
+    assert.ok(x[4].geld > 150000 && x[4].geld < 300000, JSON.stringify(x));
+    assert.ok(x[0].geld < x[0].lohn, JSON.stringify(x[0]));
+  });
+
+  test(`the beginners pay for themselves in an established career, ${shows} showmatches a year`, () => {
+    const [x] = jahre({ ...BEKANNT, stufe: 0, shows, jahre: 1 });
+    assert.ok(x.geld >= x.lohn, JSON.stringify(x));
+  });
+
+  test(`the top of the ranking takes more than two years, ${shows} showmatches a year`, () => {
+    const x = jahre({ ...BEKANNT, stufe: 2, shows, jahre: 2 });
+    assert.ok(x[1].abos < 284000, JSON.stringify(x));
+  });
+
+  test(`a young career does not lose more than $6,000 in its first year with four beginners, ${shows} showmatches a year`, () => {
+    const [x] = jahre({ follower: 2000, dazu: 240, stufe: 0, shows, jahre: 1 });
+    assert.ok(x.lohn - x.geld <= 6000, JSON.stringify(x));
+  });
+}
