@@ -7,17 +7,18 @@
 
 /* In the head of the tab, where the other pages have the season bar. The results hang out of it. */
 .rlhu-u-kopf:has(.rlhu-w-leiste), .rlhu-u-sb:has(.rlhu-w-leiste) { overflow: visible; position: relative; z-index: 5; }
-.rlhu-w-leiste { position: relative; flex: 1; display: flex; align-items: center; gap: 14px; padding: 0 22px; border-inline-start: var(--rand); margin-inline-start: 10px; min-width: 0; }
+.rlhu-w-leiste { flex: 1; display: flex; align-items: center; gap: 14px; padding: 0 22px; border-inline-start: var(--rand); margin-inline-start: 10px; min-width: 0; }
 button.rlhu-w-zurueck { flex: none; padding: 10px 16px; border-radius: 4px; background: var(--r4); font-size: 14px; font-weight: 700; }
 button.rlhu-w-zurueck:hover:not(:disabled) { background: var(--ak); color: var(--aki); }
 button.rlhu-w-zurueck:disabled { opacity: 0.5; }
-.rlhu-w-leiste label { flex: 1; min-width: 0; max-width: 620px; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 4px; background: var(--tief); color: var(--t2); }
+.rlhu-w-suche { position: relative; flex: 1; min-width: 0; max-width: 620px; }
+.rlhu-w-leiste label { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 4px; background: var(--tief); color: var(--t2); }
 .rlhu-w-leiste label:focus-within { box-shadow: inset 0 0 0 2px var(--ak); }
 .rlhu-w-leiste input { flex: 1; min-width: 0; background: none; border: 0; outline: none !important; color: var(--t1); font: inherit; font-size: 16px; }
 .rlhu-w-leiste input::placeholder { color: var(--t2); opacity: 1; }
 .rlhu-w-linie { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .rlhu-w-gesamt { margin-inline-start: auto; white-space: nowrap; }
-.rlhu-w-treffer { position: absolute; inset-inline-start: 120px; top: 66px; width: 620px; }
+.rlhu-w-treffer { position: absolute; inset-inline: 0; top: calc(100% + 6px); }
 .rlhu-w-treffer ul { list-style: none; background: var(--r2); border-radius: 5px; padding: 6px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); }
 .rlhu-w-treffer button { display: flex; align-items: center; gap: 12px; width: 100%; height: 44px; padding: 0 10px; border-radius: 4px; }
 .rlhu-w-treffer button:hover, .rlhu-w-treffer button:focus-visible { background: var(--r4); }

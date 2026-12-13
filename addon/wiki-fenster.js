@@ -76,8 +76,8 @@
   }
   const GANZ = { day: 'numeric', month: 'short', year: 'numeric' }, mittag = (tag) => new Date(`${tag}T12:00Z`);
   const dat = (tag) => format(GANZ).format(mittag(tag)), tagMonat = (tag) => format({ day: 'numeric', month: 'short' }).format(mittag(tag)), spanne = (a, b) => format(GANZ).formatRange(mittag(a), mittag(b));
-  const komma = (n) => new Intl.NumberFormat(ort(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n), prozent = (n) => new Intl.NumberFormat(ort(), { style: 'percent' }).format(n);
-  const betrag = (n) => englisch(geld(n));
+  const eineStelle = (n) => new Intl.NumberFormat(ort(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n), prozent = (n) => new Intl.NumberFormat(ort(), { style: 'percent' }).format(n);
+  const komma = () => (sprache() === 'ar' ? '، ' : ', '), betrag = (n) => englisch(geld(n));
   const land = (nation) => window.I18N.nationName(nation), gebiet = (r) => t(ix.regionen.get(r).name), kuerzel = (r) => englisch(ix.regionen.get(r).kurz);
   // A sentence with elements in it
   const satz = (text, teile) => t(text, Object.fromEntries(Object.keys(teile).map((k) => [k, `\u0001${k}\u0001`]))).split('\u0001').map((x, i) => (i % 2 ? teile[x] : x));
@@ -157,10 +157,10 @@
     const ges = Object.fromEntries(WERTE.map((k) => [k, saisons.reduce((n, [, w]) => n + (w[k] || 0), 0)]));
     const zeile = (name, w, klasse = '') => h(`tr${klasse}`, null, h('th', { scope: 'row' }, name), zelle(zahl(w.games)), zelle(zahl(w.wins)), zelle(prozent((w.wins || 0) / w.games)), [...KLEIN, 'mvps'].map((k) => zelle(zahl(w[k]))));
     return tabelle(['', z('Games played'), z('Won'), z('%'), z('Goals'), z('Assists'), z('Saves'), z('Shots'), z('MVPs')], [...saisons.map(([n, w]) => zeile(t('Season {n}', { n }), w)), zeile(t('All games'), ges, '.ges'),
-      h('tr.je', null, h('th', { scope: 'row' }, t('Per game')), h('td'), h('td'), h('td'), KLEIN.map((k) => zelle(komma(ges[k] / ges.games))), h('td'))]);
+      h('tr.je', null, h('th', { scope: 'row' }, t('Per game')), h('td'), h('td'), h('td'), KLEIN.map((k) => zelle(eineStelle(ges[k] / ges.games))), h('td'))]);
   }
   const besteListe = (liste, n, seite) => tabelle(['Player', z('Games played'), z('Goals'), z('Assists'), z('Saves'), z('Per game')], W.summe(liste, seite).slice(0, n)
-    .map((x) => reihe(x.id === ix.ich, h('td', null, mitFlagge(x.id)), ['spiele', 'tore', 'vorlagen', 'paraden'].map((k) => zelle(zahl(x[k]))), zelle(komma(x.tore / x.spiele)))));
+    .map((x) => reihe(x.id === ix.ich, h('td', null, mitFlagge(x.id)), ['spiele', 'tore', 'vorlagen', 'paraden'].map((k) => zelle(zahl(x[k]))), zelle(eineStelle(x.tore / x.spiele)))));
   const landZelle = (p) => h('td', null, p.nation && h('span.mit', null, flagge(p.nation), land(p.nation)));
   const seit = (id) => { const s = W.stationen(ix, id).at(-1), p = ix.spieler.get(id); return s && s.jetzt && p.seit && s.von === p.seit ? dat(p.seit) : null; };
   const kader = (ids) => tabelle(['Player', 'Country', z('Age'), z('Strength'), 'Since'], [...ids].sort(W.nachStaerke(ix)).map((id) => { const p = ix.spieler.get(id); return reihe(id === ix.ich, h('td', null, mitFoto(id)), landZelle(p), zelle(p.alter), zelle(h('b', null, p.staerke)), tag(seit(id))); }));
@@ -204,7 +204,7 @@
   }
   function oeffne(key, el, knopf, p) {
     schliesse();
-    const fenster = h('div.einzeln', null, h('header', null, logo(p.heim), h('b', null, ergebnis(p.hs, p.gs)), logo(p.gast)), h('small', null, dat(p.tag), ', ', englisch(t('Bo{n}', { n: p.bo }))), spiele(p, 'ol'),
+    const fenster = h('div.einzeln', null, h('header', null, logo(p.heim), h('b', null, ergebnis(p.hs, p.gs)), logo(p.gast)), h('small', null, dat(p.tag), komma(), englisch(t('Bo{n}', { n: p.bo }))), spiele(p, 'ol'),
       p.mvp != null && h('p', null, h('span.mvp', null, 'MVP'), mitFlagge(p.mvp)), link('partie', p.id, t('To the match')));
     el.append(fenster);
     el.classList.toggle(`${VOR}auf`, true);
@@ -264,7 +264,7 @@
   function modus(x) {
     const bo = (n) => ({ bo: englisch(t('Bo{n}', { n })) }), alle = (n) => satz('All matches are {bo}', bo(n)), [gruppe, playoff, ende] = x.bo;
     const punkt = (name, ...liste) => h('li', null, h('b', null, t(name)), h('ul', null, liste.map((y) => h('li', null, y))));
-    const playoffs = playoff && [playoff === ende ? alle(playoff) : [alle(playoff), ', ', t('Final'), ' ', bo(ende).bo]];
+    const playoffs = playoff && [playoff === ende ? alle(playoff) : [alle(playoff), komma(), t('Final'), ' ', bo(ende).bo]];
     if (x.gruppen.length) {
       const werte = { g: zahl(x.gruppen.length), n: zahl(x.gruppen[0].seiten.length) };
       return h('ul.modus', null, x.modus < 3 ? punkt('Group stage', t('{g} groups of {n}', werte), t('Two wins and you are through, two defeats and you are out'), alle(gruppe)) : punkt('Group stage', t('{g} groups with {n} clubs each', werte), t('Two wins and a club is through, two defeats and it is out'), alle(gruppe)),
@@ -336,7 +336,7 @@
         h('section.blatt.gruss', null, h('h2', null, t('Welcome to the wiki')), h('p', null, t('The encyclopedia of your career. It has {n} articles and writes itself.', { n: zahl(anzahl()) })),
           h('nav', { 'aria-label': t('Wiki') }, LISTEN.slice(1).map(([typ, text], i) => h('button', { onclick: () => gehe(typ), style: arenen.length ? { 'background-image': `linear-gradient(0deg, rgba(8, 11, 20, 0.92), rgba(8, 11, 20, 0.25)), url("${encodeURI(arenen[i % arenen.length])}")` } : {} }, h('b', null, t(text)))))),
         h('div', null, blatt('Tournaments', h('h4', null, t('Running')), laeuft.length ? kurz(laeuft) : leer('No tournament is running right now.'), kommt.length > 0 && [h('h4', null, t('Coming up')), kurz(kommt)], war.length > 0 && [h('h4', null, t('Finished')), kurz(war, true)])),
-        h('div', null, drei.length > 0 && blatt('Latest matches', partien(drei)), heute.length > 0 && blatt('On this day', h('p.leer', null, dat(heute[0].tag), ', ', zuTurnier(ix.turniere.get(heute[0].turnier))), partien(heute.filter((p) => p.turnier === heute[0].turnier).slice(0, 4))), drei.length > 0 && blatt('Records', rekorde())),
+        h('div', null, drei.length > 0 && blatt('Latest matches', partien(drei)), heute.length > 0 && blatt('On this day', h('p.leer', null, dat(heute[0].tag), komma(), zuTurnier(ix.turniere.get(heute[0].turnier))), partien(heute.filter((p) => p.turnier === heute[0].turnier).slice(0, 4))), drei.length > 0 && blatt('Records', rekorde())),
         h('div', null, neu.length > 0 && blatt('Latest transfers', h('ul.wechsel', null, neu.map((w) => h('li', null, h('small', null, w.tag && tagMonat(w.tag)), mitFlagge(w.spieler), h('span', null, w.von != null ? wappenLink(w.von) : h('span.wk.ohne', { title: w.von === null ? t('Without a club') : null }, '–'), icon(PFEIL, 'pfeil'), wappenLink(w.zu)))))),
           liste.length > 0 && blatt('World ranking', rangTabelle(liste))));
       return { teile: [], inhalt: [haupt] };
@@ -409,7 +409,7 @@
     if (e.key === 'Enter' && gefunden[0]) gehe(gefunden[0].typ, gefunden[0].id);
     if (e.key === 'Escape') { such.value = ''; finde(); }
   } });
-  const leiste = h('div.leiste', null, zurueck, h('label', null, icon(LUPE, 'linie'), such), treffer, gesamt), wurzel = h('div.seite');
+  const leiste = h('div.leiste', null, zurueck, h('div.suche', null, h('label', null, icon(LUPE, 'linie'), such), treffer), gesamt), wurzel = h('div.seite');
   let gefunden = [];
   function finde() {
     gefunden = W.suche(ix, such.value);
