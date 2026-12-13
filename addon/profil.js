@@ -4,7 +4,7 @@
   if (window.__rlhuProfil) return;
   window.__rlhuProfil = true;
 
-  const { VOR, sprache, t, zahl, geld, platz, reihe, h, englisch, bild, svg, gesicht, wappen, kasten, paare } = bausteine;
+  const { VOR, sprache, t, ort, zahl, geld, platz, reihe, h, englisch, bild, svg, gesicht, wappen, kasten, paare } = bausteine;
   const WAPPEN = '<path fill="currentColor" opacity=".35" d="M24 3l17 6v13c0 11-7 19-17 23C14 41 7 33 7 22V9z"/><path fill="currentColor" d="M24 12l3.500 7.400 8 1-5.900 5.600 1.500 8L24 30l-7.100 4 1.500-8-5.900-5.600 8-1z"/>';
   const POKAL = '<path fill="currentColor" d="M13 5h22v13c0 7-4.500 12-11 12s-11-5-11-12z"/><path fill="none" stroke="currentColor" stroke-width="3" d="M13 9H6v4c0 5 3 8 8 9M35 9h7v4c0 5-3 8-8 9"/><path fill="currentColor" d="M21.500 29h5v7h-5zM14 36h20v6H14z"/>';
   const WELTPOKAL = '<path fill="currentColor" d="M11 18h26c0 9-5 14-13 14s-13-5-13-14z"/><circle cx="24" cy="11" r="9" fill="#eef4fb"/><path d="M24 7.200l3.400 2v3.800L24 15l-3.400-2V9.200z" fill="none" stroke="#7e93b0" stroke-width="1.200"/><path fill="none" stroke="currentColor" stroke-width="3" d="M12 20H5c0 5 4 9 10 9M36 20h7c0 5-4 9-10 9"/><path fill="currentColor" d="M21.500 31h5v6h-5zM12 37h24v7H12z"/>';
