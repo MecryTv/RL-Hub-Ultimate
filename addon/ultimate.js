@@ -3,14 +3,19 @@
 // An accepted date becomes a Kick Off match in state.fixtures: the hub shows it in the calendar, launches, counts and simulates it.
 // The tab talks to us through the hub's "set-day-note" call, with the day 'rlhu'. The hub saves afterwards and returns fresh data.
 const R = require('./regeln.js');
+const { MARKEN } = require('./marken.js');
+const P = require('./partner.js')(R, MARKEN);
+const { erstelle } = require('./partner-ablauf.js');
 
 const ENGINE = ['advance', 'nextUserSeries', 'startNextSeason', 'setDayNote', 'applyUserResult', 'simulateFixture', 'simulateNextGame', 'forfeitUserSeries', 'talkBoostFor', 'userSideId', 'grantXp', 'postTweet', 'pushNews', 'handleFor'];
 const BLEIBT = 50; // ended entries
 const VORGESCHICHTE = 12; // weeks the ranking has already been running
 const XP_STREAM = 50;
+const XP_WOCHE = 100; // from a partner
 // What the hub changes in the players of a series. These matches are not supposed to touch any of it.
 const FELDER = ['intl', 'duels', 'season', 'form', 'formLossCarry', 'followers', 'strengthProgress', 'rating', 'ratingExact', 'potential', 'morale', 'benchedRun'];
 const begrenzt = (n) => Math.max(0, Math.min(100, n));
+const OHNE_CAMP = () => ({ camp: null, campBonus: { rest: 0, events: [] }, campEnde: null, camps: 0 });
 
 function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version, sichern, log }) {
   const noetig = [['engine', engine, ENGINE], ['talk', talk, ['boostFor']], ['kickoffCalls', kickoffCalls, ['learn', 'isLearned']], ['scorebug', scorebug, ['specFor']], ['i18n', i18n, ['getLanguage']]];
@@ -22,6 +27,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   const ort = () => (i18n.localeOf ? i18n.localeOf(i18n.getLanguage()) : 'en');
   const datum = (tag) => new Intl.DateTimeFormat(ort(), { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${tag}T12:00Z`));
   const zahl = (n) => new Intl.NumberFormat(ort()).format(n);
+  const geld = (n) => `$${zahl(n)}`;
   const name = (state, e) => (e.art === 'scrim' ? (R.club(state, e.gegner) || {}).name : e.gegner.map((id) => (R.spieler(state, id) || {}).name).join(' & ')) || '?';
 
   function post(state, title, body) {
@@ -32,13 +38,14 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   // ---- The career the hub is working with right now ----
   let echt = null;
   const merke = (state) => { if (state && state.players) echt = state; return state; };
-  // There is a copy of the career from before our first write under each hub version. Without one we leave it alone.
+  // There is a copy of the career from before our first write under each hub version, and before our data changes its form.
+  // Without one we leave the career alone.
   const ohneKopie = new WeakSet();
   function gesichert(state) {
-    if (state.rlhu && state.rlhu.hub === version) return true;
+    if (state.rlhu && state.rlhu.hub === version && state.rlhu.kopie === R.STAND) return true;
     if (ohneKopie.has(state)) return false;
     try { sichern(state); } catch (e) { ohneKopie.add(state); log(`Ultimate, backup: ${e.message}`); return false; }
-    if (state.rlhu) state.rlhu.hub = version;
+    if (state.rlhu) Object.assign(state.rlhu, { hub: version, kopie: R.STAND });
     return true;
   }
   const aktiv = (state) => !!(state && state.rlhu && !state.kickoff && gesichert(state));
@@ -56,6 +63,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     return { homeId: mein, awayId: sein, teamSize: e.gegner.length, lineups: { [mein]: [state.userPlayerId, ...(e.partner == null ? [] : [e.partner])], [sein]: e.gegner.slice() } };
   }
   function zusagen(state, e) {
+    if (e.art === 'show') e.basis = R.hypeStart(state.rlhu);
     e.st = 'accepted';
     state.fixtures.push({
       id: state.nextId++, rlhu: e.id, kickoff: true, date: e.tag, bestOf: e.bo, stage: e.art === 'scrim' ? 'scrim' : 'showmatch', ...aufstellen(state, e),
@@ -93,15 +101,17 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       for (const id of new Set(seite ? (f.games || []).flatMap((g) => (g[seite] || []).map((z) => z.id)) : [])) {
         if (id === state.userPlayerId || rl.bekannt.includes(id)) continue;
         rl.bekannt.push(id);
-        rl.abst = begrenzt(rl.abst - 15);
+        if (!R.hat(rl, 'neu')) rl.abst = begrenzt(rl.abst - 15);
       }
     }
   }
   function woche(state, rl, montag) {
     const tage = [-7, -6, -5, -4, -3, -2, -1].map((n) => R.plusTage(montag, n));
     const scrim = rl.plan.some((e) => e.art === 'scrim' && e.st === 'played' && tage.includes(e.tag));
-    if (!scrim && !(rl.seit > tage[0]) && !tage.some((tag) => R.sperre(state, tag))) rl.abst = begrenzt(rl.abst - 5);
-    for (const w of Object.values(rl.wissen)) if (R.tageBis(w.zuletzt, montag) > 21) Object.assign(w, { wir: begrenzt(w.wir - 10), sie: begrenzt(w.sie - 10) });
+    const camp = rl.camp && rl.camp.montag === tage[0];
+    if (!scrim && !camp && !R.hat(rl, 'halten') && !(rl.seit > tage[0]) && !tage.some((tag) => R.sperre(state, tag))) rl.abst = begrenzt(rl.abst - 5);
+    if (R.hat(rl, 'woche')) alt.grantXp(state, XP_WOCHE);
+    if (!R.hat(rl, 'merken')) for (const w of Object.values(rl.wissen)) if (R.tageBis(w.zuletzt, montag) > 21) Object.assign(w, { wir: begrenzt(w.wir - 10), sie: begrenzt(w.sie - 10) });
     for (const id of Object.keys(rl.zoff)) if ((rl.zoff[id] *= R.ZOFF_WOCHE) < 0.3) delete rl.zoff[id];
     rl.rang = R.rangWoche(state, rl.rang, montag);
     rivalen(state, rl);
@@ -123,16 +133,62 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   }
   // Saves from an earlier version of the add-on.
   function anpassen(state, rl) {
-    if (rl.v === R.STAND) return;
-    Object.assign(rl, { v: R.STAND, zoff: {}, postBis: 0 });
-    delete rl.rivale;
-    posts(state, rl);
-    rivalen(state, rl);
+    if (rl.v < 2) {
+      Object.assign(rl, { v: 2, zoff: {}, postBis: 0 });
+      delete rl.rivale;
+      posts(state, rl);
+      rivalen(state, rl);
+    }
+    if (rl.v < 3) {
+      Object.assign(rl, { v: 3, ...OHNE_CAMP() });
+      ablauf.anlegen(state, rl);
+    }
+  }
+
+  // ---- Partners ----
+  const ablauf = erstelle({ R, P, MARKEN, engine, post, t, geld, log });
+
+  // ---- Bootcamp ----
+  const geldDazu = (state, n) => { if (state.wallet) state.wallet.balance += n; };
+  // anteil: how much of the price comes back
+  function campAbsagen(state, rl, anteil, grund) {
+    const zurueck = Math.round(rl.camp.preis * anteil);
+    rl.camp = null;
+    geldDazu(state, zurueck);
+    if (grund) post(state, t('Bootcamp cancelled'), `${t(grund)} ${t('You get {m} back.', { m: geld(zurueck) })}`);
+  }
+  // true: the player should have a look
+  function camp(state, rl, tag) {
+    if (!rl.camp) return false;
+    const { montag, ort: wohin } = rl.camp, weg = (R.spieler(state, state.userPlayerId) || {}).absence;
+    if (tag <= montag && Array.from({ length: 7 }, (_, i) => R.plusTage(montag, i)).some((d) => R.sperre(state, d))) { campAbsagen(state, rl, 1, R.TEXT.weg.locked); return true; }
+    if (tag === montag && weg && weg.until >= tag) { campAbsagen(state, rl, weg.media ? 0.5 : 1, R.TEXT.weg.away); return true; }
+    if (tag < R.plusTage(montag, 7)) return false;
+    const x = R.campErtrag(state, rl, wohin);
+    Object.assign(rl, { camp: null, campEnde: R.plusTage(montag, 6), camps: rl.camps + 1, abst: begrenzt(rl.abst + x.abst) });
+    rl.campBonus.rest += x.st;
+    if (x.wissen) for (const id of x.clubs) { const w = (rl.wissen[id] ||= { wir: 0, sie: 0 }); Object.assign(w, { wir: begrenzt(w.wir + x.wissen), zuletzt: rl.campEnde }); }
+    alt.grantXp(state, x.xp);
+    post(state, t('The bootcamp is over'), [t('Team chemistry is now {n} of 100.', { n: rl.abst }), x.wissen && t('You know {p} % more about every club in your group.', { p: x.wissen }), x.st && t('You are stronger at your next RLCS tournament.')].filter(Boolean).join(' '));
+    return true;
+  }
+  // The extra strength is used up by tournaments the club really plays.
+  function campVerbrauchen(state, rl, tag) {
+    for (const f of state.fixtures) {
+      if (!f.played || f.date !== tag || f.eventId == null || f.kickoff || f.duelId != null || f.wcId != null || (f.homeId !== state.userTeamId && f.awayId !== state.userTeamId)) continue;
+      if (rl.campBonus.rest > 0 && !rl.campBonus.events.includes(f.eventId)) { rl.campBonus.rest--; rl.campBonus.events.push(f.eventId); }
+    }
+  }
+  // Before anything else happens on the days with the new club.
+  function clubWechsel(state, rl) {
+    if (rl.clubId === state.userTeamId) return;
+    Object.assign(rl, { clubId: state.userTeamId, abst: R.ABST_START, wissen: {}, bekannt: stamm(state), campBonus: { rest: 0, events: [] } });
+    ablauf.clubWechsel(rl);
+    if (rl.camp) campAbsagen(state, rl, 1, R.TEXT.weg.club);
   }
   // Checks everything that is still open against today. true: the player should have a look.
   function pruefen(state, rl) {
     let neu = false;
-    if (rl.clubId !== state.userTeamId) Object.assign(rl, { clubId: state.userTeamId, abst: R.ABST_START, wissen: {}, bekannt: stamm(state) });
     for (const e of rl.plan) {
       if (!R.OFFEN.includes(e.st)) continue;
       const fx = partie(state, e);
@@ -150,11 +206,20 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     let neu = false;
     const versuch = (f) => { try { if (f()) neu = true; } catch (e) { log(`Ultimate, ${rl.heute}: ${e.stack}`); } };
     versuch(() => anpassen(state, rl));
+    versuch(() => clubWechsel(state, rl));
+    // Without the add-on time went on. Partners wait for it.
+    const luecke = R.tageBis(rl.heute, state.currentDate);
+    if (luecke > 31) versuch(() => ablauf.verschieben(state, rl, luecke));
     while (rl.heute < state.currentDate) {
       rl.heute = R.plusTage(rl.heute, 1);
-      versuch(() => neueStarter(state, rl, R.plusTage(rl.heute, -1)));
+      const gestern = R.plusTage(rl.heute, -1);
+      versuch(() => neueStarter(state, rl, gestern));
+      versuch(() => ablauf.ergebnisse(state, rl, gestern));
+      versuch(() => campVerbrauchen(state, rl, gestern));
       versuch(() => { for (const e of rl.plan) if (e.st === 'waiting' && e.angefragt < rl.heute) { antworten(state, rl, e); neu = true; } });
       if (R.montag(rl.heute) === rl.heute) versuch(() => woche(state, rl, rl.heute));
+      versuch(() => camp(state, rl, rl.heute));
+      if (luecke <= 31 || rl.heute === state.currentDate) versuch(() => ablauf.tag(state, rl, rl.heute));
     }
     versuch(() => posts(state, rl));
     versuch(() => pruefen(state, rl));
@@ -183,10 +248,22 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     return r;
   };
   engine.startNextSeason = function (state, ...rest) {
-    const r = alt.startNextSeason.call(this, merke(state), ...rest);
-    if (!aktiv(state)) return r;
-    for (const e of state.rlhu.plan) if (R.OFFEN.includes(e.st)) absagen(state, e, 'season');
-    state.rlhu.heute = state.currentDate;
+    merke(state);
+    const versuch = (f) => { try { f(); } catch (e) { log(`Ultimate, new season: ${e.stack}`); } };
+    // The hub clears the matches and jumps to the preseason. Whatever happens here, the season has to start.
+    versuch(() => { if (aktiv(state)) { anpassen(state, state.rlhu); ablauf.ergebnisse(state, state.rlhu, state.currentDate); } });
+    const r = alt.startNextSeason.call(this, state, ...rest);
+    versuch(() => {
+      if (!aktiv(state)) return;
+      const rl = state.rlhu;
+      for (const e of rl.plan) if (R.OFFEN.includes(e.st)) absagen(state, e, 'season');
+      clubWechsel(state, rl);
+      if (rl.camp) campAbsagen(state, rl, 1, R.TEXT.weg.season);
+      while (rl.heute < state.currentDate) { rl.heute = R.plusTage(rl.heute, 1); ablauf.tag(state, rl, rl.heute); }
+      rl.heute = state.currentDate;
+      rl.partner.serien = [];
+      rl.campBonus.events = [];
+    });
     return r;
   };
   engine.userSideId = function (state, ...rest) { return alt.userSideId.call(this, merke(state), ...rest); };
@@ -224,8 +301,12 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     const rl = state.rlhu, selbst = !!fx.userPlayed, [wir, sie] = fx.homeId === state.userTeamId ? [fx.homeWins, fx.awayWins] : [fx.awayWins, fx.homeWins];
     const gewonnen = wir > sie, werte = { name: name(state, e), a: wir, b: sie };
     Object.assign(e, { st: 'played', ergebnis: { wir, sie, selbst, gewonnen } });
+    try {
+      ablauf.zaehle(rl, e.art === 'scrim' ? 'scrims' : 'shows');
+      if (e.art === 'show' && gewonnen && R.istRivale(rl, e.gegner)) ablauf.zaehle(rl, 'rivale');
+    } catch (fehler) { log(`Ultimate, partners: ${fehler.stack}`); }
     if (e.art === 'scrim') {
-      const x = R.scrimErtrag(e.bo, e.fokus, selbst), w = (rl.wissen[e.gegner] ||= { wir: 0, sie: 0 });
+      const x = R.scrimErtrag(e.bo, e.fokus, selbst, rl), w = (rl.wissen[e.gegner] ||= { wir: 0, sie: 0 });
       rl.abst = begrenzt(rl.abst + x.abst);
       Object.assign(w, { wir: begrenzt(w.wir + x.wir), sie: begrenzt(w.sie + x.sie), zuletzt: e.tag });
       for (const id of fx.lineups[fx.homeId]) if (id !== state.userPlayerId && !rl.bekannt.includes(id)) rl.bekannt.push(id);
@@ -265,9 +346,12 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
 
   // ---- Strength bonus in RLCS matches. The hub asks here for simulated and for played ones. ----
   const mehr = (fx, id) => {
-    if (!aktiv(echt)) return 0;
-    const n = R.bonus(echt, echt.rlhu, fx, id);
-    return n && echt.fixtures.includes(fx) ? n : 0;
+    // An error here would stop every RLCS match.
+    try {
+      if (!aktiv(echt)) return 0;
+      const n = R.bonus(echt, echt.rlhu, fx, id);
+      return n && echt.fixtures.includes(fx) ? n : 0;
+    } catch { return 0; }
   };
   const { boostFor } = talk;
   talk.boostFor = function (fx, id, ...rest) { return boostFor.call(this, fx, id, ...rest) + mehr(fx, id); };
@@ -289,9 +373,10 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     const start = { 1: R.rangStart(state, 1), 2: R.rangStart(state, 2) };
     let rang = start;
     for (let i = VORGESCHICHTE; i > 0; i--) rang = R.rangWoche(state, rang, R.plusTage(R.montag(state.currentDate), -7 * i));
-    const rl = { v: R.STAND, naechste: 1, seit: state.currentDate, heute: state.currentDate, clubId: state.userTeamId, plan: [], abst: R.ABST_START, bekannt: [], wissen: {}, strafe: {}, rang, rivalen: {}, bilanz: {}, shows: [], extra: {}, zoff: {}, postBis: 0 };
+    const rl = { v: 2, naechste: 1, seit: state.currentDate, heute: state.currentDate, clubId: state.userTeamId, plan: [], abst: R.ABST_START, bekannt: [], wissen: {}, strafe: {}, rang, rivalen: {}, bilanz: {}, shows: [], extra: {}, zoff: {}, postBis: 0 };
     posts(state, rl);
     rivalen(state, rl);
+    anpassen(state, rl);
     const daheim = (f) => (f.homeId === state.userTeamId ? 'homeLines' : 'awayLines');
     const gespielt = state.fixtures.filter((f) => f.played && f.eventId != null && (f.homeId === state.userTeamId || f.awayId === state.userTeamId));
     rl.bekannt = [...new Set([...gespielt.flatMap((f) => (f.games || []).flatMap((g) => (g[daheim(f)] || []).map((z) => z.id))), ...stamm(state)])].filter((id) => id !== state.userPlayerId);
@@ -311,7 +396,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       ohneKopie.delete(state);
       if (!gesichert(state)) return nein('The career could not be backed up, so nothing was changed.');
       state.rlhu = state.rlhu || anlegen(state);
-      state.rlhu.hub = version;
+      Object.assign(state.rlhu, { hub: version, kopie: R.STAND });
       anpassen(state, state.rlhu);
       return { ok: true };
     },
@@ -347,14 +432,31 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     hype(state, rl, { id, was }) {
       const e = eintrag(state, id), heute = state.currentDate;
       if (!e || e.art !== 'show' || e.st !== 'accepted' || e.tag <= heute || !R.HYPE[was] || e.aktionen[was]) return nein(GEHT_NICHT);
-      if (Object.values(e.aktionen).includes(heute)) return nein('You can only do one of these per day.');
+      if (Object.values(e.aktionen).filter((tag) => tag === heute).length >= (R.hat(rl, 'aktion') ? 2 : 1)) return nein('You can only do one of these per day.');
       e.aktionen[was] = heute;
+      if (was === 'clip' && R.hat(rl, 'clip')) e.extra = 10;
       const werte = { name: name(state, e), date: datum(e.tag), n: e.bo, host: R.GASTGEBER };
-      if (was === 'stream') alt.grantXp(state, XP_STREAM);
+      if (was === 'stream') alt.grantXp(state, XP_STREAM * (R.hat(rl, 'stream') ? 3 : 1));
       else alt.postTweet(state, t({ ank: 'Showmatch against {name} on {date}. Best of {n}, hosted by {host}. Be there!', wort: 'I heard you, {name}. We settle it on the pitch.', clip: 'Found a clip from our last match, {name}. Ready for the next one?' }[was], werte));
       if (was === 'wort') for (const g of e.gegner) rl.extra[g] = (rl.extra[g] || 0) + R.RIVALE_WORT;
       return { ok: true };
     },
+    camp(state, rl, { montag, ort: wohin }) {
+      const woche = R.campWochen(state, rl).find((w) => w.montag === montag);
+      if (!woche || woche.grund || rl.camp || ![0, 1, 2].includes(wohin) || !R.meinClub(state)) return nein(GEHT_NICHT);
+      const preis = R.campPreis(state, rl, wohin);
+      if ((state.trust || 0) < R.CAMP_VERTRAUEN) return nein('Your coach does not trust you enough for that yet.');
+      if (!state.wallet || state.wallet.balance < preis) return nein('You do not have enough money for that.');
+      rl.camp = { montag, ort: wohin, preis };
+      geldDazu(state, -preis);
+      return { ok: true };
+    },
+    'camp-weg'(state, rl) {
+      if (!rl.camp || rl.camp.montag <= state.currentDate) return nein(GEHT_NICHT);
+      campAbsagen(state, rl, 0.5, null);
+      return { ok: true };
+    },
+    ...Object.fromEntries(Object.entries(ablauf.aktionen).map(([art, f]) => [art, (state, rl, daten) => (f(state, rl, daten) ? { ok: true } : nein(GEHT_NICHT))])),
   };
   engine.setDayNote = function (state, tag, text, ...rest) {
     merke(state);

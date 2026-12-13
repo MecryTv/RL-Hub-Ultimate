@@ -1,4 +1,4 @@
-({ karriere, bausteine }) => {
+({ karriere, bausteine, partner }) => {
   // Profile window and update message. Runs in the hub's main window and uses its data (S), images (logoSrc, photoOf) and dictionary (I18N).
   // Names come from the save, so text only enters the page through textContent.
   if (window.__rlhuProfil) return;
@@ -172,6 +172,8 @@
     }))).filter(Boolean);
   }
 
+  const rote = (n) => (n > 0 ? [h('span.sp-zahl', { 'aria-label': t('{n} open offers', { n: zahl(n) }) }, zahl(n))] : []);
+
   let offen = null;
   async function oeffne() {
     if (offen || !S || !S.career) return;
@@ -182,7 +184,10 @@
       const titelText = h('div.pht', { dir: 'ltr' });
       const zeigeTitel = (x) => { titelText.textContent = x ? x.text : ''; titelText.className = `${VOR}pht ${VOR}k${x ? FARBE[x.stufe] : 0}`; };
       if (p.titel) zeigeTitel(p.titel.find((x) => x.key === p.aktiv));
-      const reiter = [p.ich && [t('Me'), () => reiterIch(p)], p.team && [t('Team'), () => reiterTeam(p)], p.ich && [t('Titles'), () => reiterTitel(p, zeigeTitel)]].filter(Boolean);
+      const reiter = [p.ich && [t('Me'), () => reiterIch(p)], p.team && [t('Team'), () => reiterTeam(p)], p.ich && [t('Titles'), () => reiterTitel(p, zeigeTitel)],
+        partner && p.ich && S.career.mode === 'player' && !S.career.kickoff && [t('Partners'), () => partner.seite(zeigeZahl), true]].filter(Boolean);
+      // Open offers as a red number on the tab
+      const zeigeZahl = () => reiter.forEach(([name, , mitZahl], i) => { if (mitZahl) tabs[i].replaceChildren(name, ...rote(partner.offen())); });
       const inhalt = h('div.inhalt', { role: 'tabpanel' });
       let seite = null;
       const tabs = reiter.map(([name, bau], i) => h('button', { role: 'tab', onclick: () => wechsle(i, bau) }, name));
@@ -192,6 +197,7 @@
         inhalt.replaceChildren(seite);
         if (seite.sichtbar) seite.sichtbar();
       }
+      zeigeZahl();
       const ich = p.ich && p.ich.spieler, club = p.team && p.team.club;
       const kopf = h('header.ph', null, h('div.banner', { style: profil.banner ? { 'background-image': `url("${profil.banner}")` } : {} }),
         h('div.phi', null, ich ? gesicht(ich.id, ich.name, true, 'av') : club && wappen(club.logo, club.name, 'av'),
@@ -254,6 +260,7 @@
     n.setAttribute('tabindex', '0');
     n.setAttribute('aria-haspopup', 'dialog');
     n.title = t('Open profile');
+    if (partner) try { n.append(...rote(partner.offen())); } catch (e) { console.error('[RL Hub Ultimate] Partners', e); }
   };
   new MutationObserver(anklickbar).observe(document.getElementById('app'), { childList: true, subtree: true });
   anklickbar();

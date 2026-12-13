@@ -5,71 +5,7 @@ const R = require('../addon/regeln.js');
 const { aktivieren } = require('../addon/ultimate.js');
 const { laufend, ICH, MEIN } = require('./laufend.js');
 
-const worte = require('../addon/sprachen.json');
-const spieler = (s, id) => s.players.find((p) => p.id === id);
-
-// Small stand-in for the hub's engine. Like the real one it changes form, followers, statistics and posts after a series.
-function umgebung() {
-  const rufe = { geladen: 0, saison: 0 };
-  const offen = (s) => s.fixtures.find((f) => !f.played && f.date <= s.currentDate && (f.homeId === s.userTeamId || f.awayId === s.userTeamId)) || null;
-  const serie = (s, fx, wir, rand) => {
-    rand();
-    const daheim = fx.homeId === s.userTeamId, ids = fx.lineups ? [fx.lineups[fx.homeId], fx.lineups[fx.awayId]] : [[ICH, 5, 6], [20, 21, 22]];
-    fx.games.push({ homeLines: ids[0].map((id) => ({ id, goals: 1 })), awayLines: ids[1].map((id) => ({ id, goals: 0 })) });
-    if (daheim === wir) fx.homeWins++; else fx.awayWins++;
-    for (const id of ids.flat()) { const p = spieler(s, id); p.intl = p.intl || { caps: 0, stats: { games: 0 } }; p.intl.stats.games++; }
-    if (Math.max(fx.homeWins, fx.awayWins) <= fx.bestOf / 2) return;
-    fx.played = true;
-    for (const id of ids.flat()) {
-      const p = spieler(s, id);
-      p.form++; p.followers += 500; p.strengthProgress += 0.1; p.rating += 1; p.potential += 1; p.morale += 5; p.season.games++;
-      p.ratingExact = p.rating + 0.5; p.formLossCarry = 1; p.benchedRun = 2; p.duels = { wins: 1 };
-    }
-    s.news.unshift({ headline: 'hub' });
-    s.social.posts.unshift({ id: s.nextId++, text: 'gg' });
-    s.social.prompt = { fixtureId: fx.id };
-  };
-  const engine = {
-    advance: (s, rand, wie) => {
-      for (let i = 0; i < (wie === 'next' ? 200 : 1); i++) {
-        if (offen(s)) return { stopped: 'matchday', fixtureId: offen(s).id };
-        s.currentDate = R.plusTage(s.currentDate, 1);
-        if (offen(s)) return { stopped: 'matchday', fixtureId: offen(s).id };
-        if (s.currentDate >= '2028-09-18') return { stopped: 'season-end' };
-      }
-      return { stopped: 'day' };
-    },
-    nextUserSeries: (s) => { s.currentDate = R.plusTage(s.currentDate, rufe.springen || 0); return null; },
-    startNextSeason: (s) => { rufe.saison++; s.season++; s.currentDate = '2028-10-01'; s.fixtures = []; return ''; },
-    setDayNote: (s, tag, text) => (s.notes = { ...s.notes, [tag]: text }, { ok: true }),
-    applyUserResult: (s, fx, r, rand) => { serie(s, fx, r.wir, rand); fx.userPlayed = true; return { seriesOver: fx.played }; },
-    simulateFixture: (s, fx, rand) => { while (!fx.played) serie(s, fx, true, rand); },
-    simulateNextGame: (s, fx, rand) => { serie(s, fx, true, rand); return fx.games.at(-1); },
-    forfeitUserSeries: (s, fx) => { fx.played = fx.forfeited = true; fx.awayWins = 3; return true; },
-    handleFor: (name) => name.toLowerCase(), talkBoostFor: () => 2, userLineup: () => [ICH, 5, 6], userSideId: (s) => s.userTeamId,
-    grantXp: (s, n) => { spieler(s, ICH).strengthProgress += n / 1000; },
-    postTweet: (s, text) => { s.social.posts.unshift({ id: s.nextId++, text, mine: true }); return { ok: true }; },
-    pushNews: (s, rand, n) => { s.news.unshift(n); },
-  };
-  const talk = { boostFor: () => 2 };
-  const kickoffCalls = { STRATS: ['delay', 'fake'], isLearned: (s, x) => !!(s.kickoffBook.gelernt || []).includes(x), learn: (s, x) => { (s.kickoffBook.gelernt ||= []).push(x); return { ok: true }; } };
-  const scorebug = { specFor: ({ fx }) => ({ header: ['KICK OFF', `BEST OF ${fx.bestOf}`] }) };
-  const i18n = { getLanguage: () => 'de' };
-  const logs = [], gesichert = [];
-  return { engine, talk, kickoffCalls, scorebug, i18n, worte, version: '0.2.0', sichern: (s) => gesichert.push(structuredClone(s)), log: (m) => logs.push(m), logs, gesichert, rufe };
-}
-function start(aenderung = () => {}) {
-  const u = umgebung(), s = laufend();
-  aenderung(s, u);
-  const ur = { ...u.engine };
-  aktivieren(u);
-  const tu = (aktion) => u.engine.setDayNote(s, 'rlhu', JSON.stringify(aktion));
-  const rand = () => 0.5;
-  const weiter = (wie = 'day') => u.engine.advance(s, rand, wie);
-  return { ...u, u, ur, s, tu, rand, weiter, plan: () => s.rlhu.plan };
-}
-// A request that is accepted in any case.
-const sicher = (x, aktion) => { assert.deepEqual(x.tu(aktion), { ok: true }); const e = x.plan().at(-1); e.chance = 100; return e; };
+const { start, sicher, ohnePartner, spieler, umgebung } = require('./umgebung.js');
 
 test('nothing is written before the tab is opened', () => {
   const x = start();
@@ -170,6 +106,7 @@ test('invalid requests are refused and change nothing', () => {
 function gespielteSerie(aktion, siege, selbst = true) {
   const x = start((s) => { s.kickoffBook.gelernt = ['delay']; });
   x.tu({ art: 'start' });
+  ohnePartner(x);
   const e = sicher(x, aktion);
   x.weiter('next');
   x.weiter('next');
@@ -204,6 +141,7 @@ test('a simulated scrim counts half and does not use the numbers of the hub', ()
   let gezogen = 0;
   const x = start();
   x.tu({ art: 'start' });
+  ohnePartner(x);
   const e = sicher(x, { art: 'scrim', club: 13, tag: '2028-03-01', bo: 5, fokus: 'team' });
   x.weiter('next'); x.weiter('next');
   const fx = x.s.fixtures.find((f) => f.rlhu === e.id);
@@ -235,6 +173,7 @@ test('after a won showmatch: followers, money, ranking, rivalry, posts and news'
 test('rewards are booked once, even if the match is left and simulated to the end', () => {
   const x = start();
   x.tu({ art: 'start' });
+  ohnePartner(x);
   const e = sicher(x, { art: 'scrim', club: 13, tag: '2028-03-01', bo: 5, fokus: 'team' });
   x.weiter('next'); x.weiter('next');
   const fx = x.s.fixtures.find((f) => f.rlhu === e.id);
@@ -372,6 +311,7 @@ test('posts make rivals, and cool down again', () => {
   const post = (mehr) => x.s.social.posts.unshift({ id: x.s.nextId++, date: x.s.currentDate, kind: 'player', ...mehr });
   post({ authorId: 33, targetId: ICH, tone: 'callout' });
   x.tu({ art: 'start' });
+  ohnePartner(x);
   assert.equal(x.s.rlhu.zoff[33], 1.5, 'older posts count from the start');
   for (let i = 0; i < 4; i++) post({ authorId: ICH, mine: true, text: '@b1 check the scoreboard', tone: 'callout' });
   x.weiter();
@@ -416,10 +356,10 @@ test('a save from the first dev version gets the new fields', () => {
   Object.assign(rl, { v: 1, rivale: 30, abst: 77 });
   delete rl.zoff; delete rl.postBis; delete rl.rivalenListe;
   x.weiter();
-  assert.deepEqual([rl.v, rl.rivale, rl.abst, rl.rivalenListe, rl.zoff], [2, undefined, 77, [30, 31], {}]);
+  assert.deepEqual([rl.v, rl.rivale, rl.abst, rl.rivalenListe, rl.zoff], [3, undefined, 77, [30, 31], {}]);
   rl.v = 1;
   assert.deepEqual(x.tu({ art: 'start' }), { ok: true });
-  assert.equal(rl.v, 2, 'opening the tab is enough as well');
+  assert.equal(rl.v, 3, 'opening the tab is enough as well');
 });
 
 test('a new hub version: a copy before the first write, even if the tab stays closed', () => {
@@ -513,6 +453,7 @@ test('no requests on a tournament day', () => {
 test('weekly work: chemistry, knowledge, ranking', () => {
   const x = start();
   x.tu({ art: 'start' });
+  ohnePartner(x);
   Object.assign(x.s.rlhu, { abst: 50, wissen: { 13: { wir: 60, sie: 30, zuletzt: '2028-02-10' }, 14: { wir: 60, sie: 30, zuletzt: '2028-02-20' } } });
   const bis = (tag) => { while (x.s.currentDate < tag) x.weiter(); };
   const spiele = () => x.s.rlhu.rang[1].reduce((n, z) => n + z.s + z.n, 0);
@@ -535,6 +476,7 @@ test('the week the tab was opened in is not a full week and costs nothing', () =
   x.s.duels.events = [];
   x.s.currentDate = '2028-03-05';
   x.tu({ art: 'start' });
+  ohnePartner(x);
   x.weiter();
   assert.equal(x.s.rlhu.abst, 30);
   while (x.s.currentDate < '2028-03-13') x.weiter();
@@ -580,6 +522,7 @@ test('another career: bonus and daily work use the new one', () => {
 test('new season: open dates are dropped with a message', () => {
   const x = start();
   x.tu({ art: 'start' });
+  ohnePartner(x);
   const e = sicher(x, { art: 'scrim', club: 13, tag: '2028-03-01', bo: 5, fokus: 'team' });
   x.weiter();
   const post = x.s.inbox.length;
@@ -628,4 +571,178 @@ test('every missing function turns the feature off without touching the others',
       assert.deepEqual(u.engine, vorher);
     }
   }
+});
+
+// ---- Data of earlier versions, the new season ----
+// What 0.2.0 has written: everything without partners and bootcamps.
+const alt020 = (x) => { const rl = x.s.rlhu; Object.assign(rl, { v: 2 }); for (const k of ['partner', 'camp', 'campBonus', 'campEnde', 'camps', 'kopie']) delete rl[k]; return rl; };
+
+test('a save from 0.2.0 keeps its dates, rivals and points and gets partners', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  sicher(x, { art: 'scrim', club: 13, tag: '2028-03-01', bo: 5, fokus: 'team' });
+  const rl = alt020(x);
+  Object.assign(rl, { zoff: { 33: 4 }, abst: 71 });
+  const { v: _v, heute: _h, ...vorher } = structuredClone(rl);
+  assert.deepEqual(x.tu({ art: 'start' }), { ok: true });
+  const { v, heute, partner, camp, campBonus, campEnde, camps, kopie, ...nachher } = rl;
+  assert.deepEqual(nachher, vorher);
+  assert.deepEqual([v, kopie, camp, campBonus, campEnde, camps], [3, 3, null, { rest: 0, events: [] }, null, 0]);
+  assert.deepEqual([partner.ich.angebote.length, partner.club.angebote.length], [3, 3]);
+});
+
+test('the update makes one copy of the career from before, not one per call', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  alt020(x);
+  x.weiter(); x.weiter(); x.tu({ art: 'start' });
+  assert.equal(x.gesichert.length, 2);
+  assert.equal(x.gesichert[1].rlhu.partner, undefined);
+  assert.ok(x.s.rlhu.partner);
+});
+
+test('the matches of the last day of the season count, October is paid once', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  ohnePartner(x);
+  const pt = x.s.rlhu.partner;
+  x.s.currentDate = x.s.rlhu.heute = '2028-09-18';
+  pt.monat = '2028-09';
+  pt.ich.plaetze[0] = { k: 'flinqo', v: 'zuschauer', seit: '2028-07-02', ende: '2028-12-31', lohn: 1000, raten: 3, stufe: 1, ziel: { g: 'tore', n: 5 }, sicher: 2, start: 0, r: 0, st: 'laeuft' };
+  pt.ich.plaetze[1] = { k: 'nappalo', v: 'woche', seit: '2028-07-02', ende: '2028-09-30', lohn: 500, raten: 0, stufe: 0, ziel: { g: 'tore', n: 2 }, sicher: 0, start: 0, r: 0, st: 'laeuft' };
+  x.s.fixtures.push({ id: 777, eventId: 206, date: '2028-09-18', homeId: MEIN, awayId: 10, bestOf: 1, played: true, homeWins: 1, awayWins: 0, games: [{ homeLines: [{ id: ICH, goals: 4 }], awayLines: [] }] });
+  const geld = x.s.wallet.balance;
+  x.engine.startNextSeason(x.s);
+  assert.equal(x.s.currentDate, '2028-10-01');
+  assert.equal(pt.zaehler.tore, 4);
+  assert.equal(pt.ich.plaetze[1].st, 'geschafft', 'a contract that ended in between');
+  assert.equal(x.s.wallet.balance - geld, 1000 + 500, 'October and the bonus');
+  assert.deepEqual(pt.serien, []);
+  x.weiter();
+  assert.equal(x.s.wallet.balance - geld, 1500);
+});
+
+test('a fault in our part does not keep the season from starting', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  x.s.rlhu.partner = { ich: null };
+  x.engine.startNextSeason(x.s);
+  assert.equal(x.s.season, 3);
+  assert.match(x.logs.join(), /new season/);
+  const y = start();
+  y.tu({ art: 'start' });
+  alt020(y);
+  y.engine.startNextSeason(y.s);
+  assert.deepEqual([y.s.season, y.s.rlhu.v, y.logs], [3, 3, []], 'an old save on the last day of the season');
+});
+
+test('a manager career and a career without our data stay untouched', () => {
+  const x = start((s) => { s.mode = 'manager'; });
+  assert.equal(x.tu({ art: 'start' }).ok, false);
+  const vorher = JSON.stringify({ ...x.s, currentDate: null });
+  x.weiter(); x.weiter();
+  assert.equal(JSON.stringify({ ...x.s, currentDate: null }), vorher);
+});
+
+// ---- Bootcamp ----
+function camp(aenderung) {
+  const x = start((s) => { s.wallet.balance = 100000; s.duels.events = []; if (aenderung) aenderung(s); });
+  x.tu({ art: 'start' });
+  ohnePartner(x);
+  const bis = (tag) => { for (let i = 0; i < 60 && x.s.currentDate < tag; i++) x.weiter(); assert.equal(x.s.currentDate, tag); };
+  return { ...x, bis, rl: x.s.rlhu, geld: () => x.s.wallet.balance };
+}
+const BUCHEN = { art: 'camp', montag: '2028-03-06', ort: 1 };
+
+test('a bootcamp: paid at booking, the week is taken, the result comes once on the Monday after', () => {
+  const x = camp();
+  assert.deepEqual(x.tu(BUCHEN), { ok: true });
+  assert.equal(x.geld(), 70000);
+  assert.equal(x.tu({ art: 'scrim', club: 13, tag: '2028-03-08', bo: 5, fokus: 'team' }).ok, false);
+  assert.equal(x.tu({ ...BUCHEN, montag: '2028-03-13' }).ok, false, 'only one at a time');
+  const xp = spieler(x.s, ICH).strengthProgress;
+  x.rl.abst = 30;
+  x.rl.wissen = { 13: { wir: 90, sie: 5, zuletzt: '2028-03-01' } };
+  x.bis('2028-03-06');
+  assert.equal(x.rl.abst, 25, 'the week before without a scrim');
+  x.bis('2028-03-12');
+  assert.ok(x.rl.camp);
+  x.bis('2028-03-13');
+  assert.deepEqual([x.rl.camp, x.rl.camps, x.rl.campEnde, x.rl.abst, x.rl.campBonus.rest], [null, 1, '2028-03-12', 65, 1], 'the week itself costs no chemistry');
+  assert.deepEqual([x.rl.wissen[13].wir, x.rl.wissen[13].sie, x.rl.wissen[15].wir], [100, 5, 20]);
+  assert.equal((spieler(x.s, ICH).strengthProgress - xp).toFixed(3), '0.500');
+  assert.equal(x.s.inbox.filter((m) => /Bootcamp/.test(m.title)).length, 1);
+  x.bis('2028-03-14');
+  assert.equal(x.rl.abst, 65);
+  assert.equal(x.geld(), 70000);
+});
+
+test('cancelling a bootcamp returns half, until the day before', () => {
+  const x = camp();
+  x.tu(BUCHEN);
+  x.bis('2028-03-05');
+  assert.deepEqual(x.tu({ art: 'camp-weg' }), { ok: true });
+  assert.deepEqual([x.geld(), x.rl.camp, x.rl.campEnde], [85000, null, null]);
+  assert.equal(x.tu({ art: 'camp-weg' }).ok, false);
+  const y = camp();
+  y.tu(BUCHEN);
+  y.bis('2028-03-06');
+  assert.equal(y.tu({ art: 'camp-weg' }).ok, false);
+});
+
+test('a bootcamp that cannot take place is paid back', () => {
+  const faelle = {
+    'injured on Monday': [(x) => { spieler(x.s, ICH).absence = { cat: 'injury', until: '2028-03-07' }; }, 100000],
+    'brand deal of the hub': [(x) => { spieler(x.s, ICH).absence = { media: true, until: '2028-03-07' }; }, 85000],
+    'the week gets locked': [(x) => { x.s.events.push({ id: 300, kind: 'open', name: 'Extra', startDate: '2028-03-08', endDate: '2028-03-08', stage: 'pending' }); }, 100000],
+    'new club': [(x) => { x.s.userTeamId = 14; spieler(x.s, ICH).teamId = 14; x.s.teams.find((c) => c.id === 14).playerIds.push(ICH); }, 100000],
+  };
+  for (const [name, [tue, geld]] of Object.entries(faelle)) {
+    const x = camp();
+    x.tu(BUCHEN);
+    x.bis('2028-03-03');
+    tue(x);
+    x.bis('2028-03-06');
+    assert.deepEqual([x.rl.camp, x.geld(), x.rl.camps], [null, geld, 0], name);
+    assert.ok(x.s.inbox.some((m) => m.title === 'Bootcamp fällt aus'), name);
+  }
+});
+
+test('a bootcamp needs trust, money and a free week', () => {
+  const nein = (x, a = BUCHEN) => { const vorher = JSON.stringify(x.s), r = x.tu(a); assert.equal(r.ok, false); assert.equal(JSON.stringify(x.s), vorher); return r.error; };
+  assert.match(nein(camp((s) => { s.trust = 49; })), /vertraut/);
+  assert.match(nein(camp((s) => { s.wallet.balance = 29999; })), /Geld/);
+  const x = camp();
+  for (const a of [{ ...BUCHEN, ort: 3 }, { ...BUCHEN, montag: '2028-03-07' }, { ...BUCHEN, montag: '2028-02-21' }, { ...BUCHEN, montag: '2028-03-20' }]) nein(x, a);
+});
+
+test('the extra strength is used up by tournaments the club plays, and ends with a change of club', () => {
+  const x = camp();
+  x.tu({ ...BUCHEN, ort: 2 });
+  x.bis('2028-03-13');
+  assert.deepEqual(x.rl.campBonus, { rest: 2, events: [] });
+  const serie = (eventId, homeId = MEIN) => { x.s.fixtures.push({ id: 5000 + x.s.fixtures.length, eventId, date: x.s.currentDate, homeId, awayId: 13, bestOf: 1, played: true, homeWins: 1, awayWins: 0, games: [] }); x.weiter(); };
+  serie(204, 14);
+  assert.equal(x.rl.campBonus.rest, 2, 'a match of others');
+  serie(204); serie(204);
+  assert.deepEqual(x.rl.campBonus, { rest: 1, events: [204] });
+  const fx = { eventId: 204, homeId: MEIN, awayId: 13 };
+  assert.equal(R.bonus(x.s, { ...x.rl, abst: 90 }, fx, ICH), 4);
+  serie(205);
+  assert.deepEqual(x.rl.campBonus, { rest: 0, events: [204, 205] });
+  x.s.userTeamId = 14;
+  spieler(x.s, ICH).teamId = 14;
+  x.weiter();
+  assert.deepEqual(x.rl.campBonus, { rest: 0, events: [] });
+});
+
+test('benefits of partners in the daily work', () => {
+  const mit = (v, f) => { const x = camp(); x.rl.partner.ich.plaetze[1] = { k: 'nappalo', v, seit: '2028-02-01', ende: '2028-12-31', lohn: 0, raten: 0, stufe: 0, ziel: { g: 'shows', n: 99 }, sicher: 0, start: 0, r: 0, st: 'laeuft' }; return f(x); };
+  const woche = (v) => mit(v, (x) => { Object.assign(x.rl, { abst: 50, wissen: { 13: { wir: 60, sie: 30, zuletzt: '2028-01-10' } } }); const xp = spieler(x.s, ICH).strengthProgress; x.bis('2028-03-06'); return [x.rl.abst, x.rl.wissen[13].wir, Number((spieler(x.s, ICH).strengthProgress - xp).toFixed(3))]; });
+  assert.deepEqual([woche('x'), woche('halten'), woche('merken'), woche('woche')], [[45, 40, 0], [50, 40, 0], [45, 60, 0], [45, 40, 0.2]]);
+  const hype = (v, ...was) => mit(v, (x) => { const e = sicher(x, { art: 'show', ids: [31], partner: null, tag: '2028-03-11', bo: 5 }); x.weiter(); const r = was.map((w) => x.tu({ art: 'hype', id: e.id, was: w }).ok); return [...r, R.hype(e)]; });
+  assert.deepEqual(hype('x', 'clip', 'ank'), [true, false, 30]);
+  assert.deepEqual(hype('aktion', 'clip', 'ank', 'wort'), [true, true, false, 50]);
+  assert.deepEqual(hype('clip', 'clip'), [true, 40]);
+  assert.deepEqual(hype('hype', 'ank'), [true, 50]);
 });

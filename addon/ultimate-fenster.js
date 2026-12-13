@@ -15,6 +15,7 @@
     kick: '<circle cx="12" cy="12" r="9"/><path d="m12 7 4.500 3.300-1.700 5.400H9.200l-1.700-5.400Z"/>', ich: '<path d="m4 16 6-6 4 4 6-7"/><path d="M15 7h5v5"/>',
     zu: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', ok: '<path d="m5 13 4 4L19 7"/>',
     ank: '<path d="M3 11v2a1 1 0 0 0 1 1h3l7 4V6L7 10H4a1 1 0 0 0-1 1Z"/><path d="M18 9a4 4 0 0 1 0 6"/>', stream: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    haus: '<path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/>', halle: '<path d="M3 20V9l9-5 9 5v11M3 20h18M8 20v-7h8v7M8 16h8"/>', welt: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
     wort: '<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z"/>', clip: '<path d="M7 4v16l13-8Z"/>',
   };
   const icon = (name) => { const el = svg(ICON[name], '0 0 24 24'); el.setAttribute('class', `${VOR}ic`); return el; };
@@ -22,7 +23,7 @@
   // ---- What is selected in the tab ----
   let ansicht = 'a';
   try { ansicht = localStorage.getItem('rlhu-showmatch') === 'b' ? 'b' : 'a'; } catch { /* no storage, then always the planner */ }
-  const z = { seite: 'scrims', tag: null, club: null, fokus: 'team', bo: 5, geg: null, sbo: 7, stag: null, partner: null };
+  const z = { seite: 'scrims', tag: null, club: null, fokus: 'team', bo: 5, geg: null, sbo: 7, stag: null, partner: null, woche: null, ort: 1 };
   let laeuft = false, fehler = null;
 
   const C = () => S.career, rl = () => C().rlhu;
@@ -70,7 +71,7 @@
   const stand = (e) => h(`span.ch.${STAND[e.st][1]}`, null, e.st === 'played' && e.ergebnis ? `${e.ergebnis.wir}:${e.ergebnis.sie}` : t(STAND[e.st][0]));
   const gesperrt = () => R.sperre(C(), heute());
   const schloss = (was) => h('div.schloss', null, icon('zu'), h('b', null, t('{event} is on', { event: gesperrt().name })), h('p', null, t(was, { date: datum(R.freiAb(C(), heute())) })));
-  const GRUND = { soon: 'Too soon, the answer takes a day.', late: 'Too far ahead.', locked: 'There is an RLCS tournament on that day.', taken: 'There is already something in the calendar on that day.', away: 'You are away that day.', evenings: 'There are not enough free evenings left in that week.' };
+  const GRUND = { soon: 'Too soon, the answer takes a day.', late: 'Too far ahead.', locked: 'There is an RLCS tournament on that day.', taken: 'There is already something in the calendar on that day.', away: 'You are away that day.', evenings: 'There are not enough free evenings left in that week.', camp: 'You are at a bootcamp that week.' };
 
   // ---- Season bar ----
   function leiste() {
@@ -87,7 +88,7 @@
     const monate = [];
     for (let m = start; m < bis; m = R.plusTage(`${m.slice(0, 8)}28`, 4).slice(0, 8) + '01') monate.push(h('span.mo', { style: { 'inset-inline-start': `${x(m)}%` } }, datum(m, { month: 'short' })));
     const zu = gesperrt(), naechstes = alle.find((e) => e.von > heute());
-    const tabs = [['scrims', t('Scrims')], ['show', t('Showmatches')]].map(([k, text]) => h('button', { ...dran(z.seite === k), onclick: () => { z.seite = k; zeichne(); } }, text));
+    const tabs = [['scrims', t('Scrims')], ['show', t('Showmatches')], ['camp', 'Bootcamp']].map(([k, text]) => h('button', { ...dran(z.seite === k), onclick: () => { z.seite = k; zeichne(); } }, text));
     return h('section.k.sb', null, h('div.st', null, tabs),
       h(`div.lage${zu ? '.zu' : ''}`, null, h('b', null, zu ? t('Locked: {event}', { event: zu.name }) : naechstes ? t('Free until {date}', { date: datum(R.plusTage(naechstes.von, -1)) }) : t('Free')),
         h('span', null, zu ? t('Free again from {date}', { date: datum(R.freiAb(C(), heute())) }) : naechstes ? t('Then: {event}', { event: naechstes.name }) : '')),
@@ -103,19 +104,20 @@
     for (let i = 0; i < 7; i++) zellen.push(h('div.th', null, datum(R.plusTage(montag, i), { weekday: 'short' })));
     zellen.push(h('div.th', null, t('Evenings')));
     for (let w = 0; w < R.WOCHEN; w++) {
-      const anfang = R.plusTage(montag, w * 7);
+      const anfang = R.plusTage(montag, w * 7), imCamp = rl().camp && rl().camp.montag === anfang;
       for (let i = 0; i < 7; i++) {
         const tag = R.plusTage(anfang, i), zu = R.sperre(s, tag), vorbei = tag < heute();
         const nummer = h('span.d', null, tag.endsWith('-01') || (w === 0 && i === 0) ? datum(tag, { day: 'numeric', month: 'short' }) : zahl(+tag.slice(8)));
         const inhalt = rl().plan.filter((e) => e.tag === tag && e.st !== 'cancelled').map((e) => h(`span.ei${e.st === 'declined' ? '.blass' : ''}`, null, gegnerBild(e),
           h('span', null, gegnerName(e), h(`i.${(KAL[e.st] || ['', 'gut'])[1]}`, null, e.st === 'played' ? `${e.ergebnis.wir}:${e.ergebnis.sie}` : e.st === 'accepted' ? `${t(e.art === 'show' ? 'Showmatch' : 'Scrim')}, ${t('Bo{n}', { n: e.bo })}` : t(KAL[e.st][0])))));
+        if (imCamp) inhalt.push(h('span.bc-hier', null, 'Bootcamp'));
         const klasse = `${tag === heute() ? '.heut' : ''}${vorbei ? '.weg' : ''}`;
         if (zu) zellen.push(h(`div.tag.rl${klasse}`, null, nummer, h('b', null, zu.name)));
         else if (tag < R.plusTage(heute(), 2)) zellen.push(h(`div.tag${klasse}`, null, nummer, inhalt));
         else zellen.push(h(`button.tag${tag === z.tag ? '.wahl' : ''}`, { 'aria-label': datum(tag), ...dran(tag === z.tag), onclick: () => { z.tag = tag; zeichne(); } }, nummer, inhalt));
       }
-      const teile = rl().plan.filter((e) => [...R.OFFEN, 'played'].includes(e.st) && R.montag(e.tag) === anfang).flatMap((e) => Array(R.ABENDE[e.art]).fill(e.art)), uebrig = R.ABENDE_WOCHE - teile.length;
-      zellen.push(h('div.ab', null, h('span.pi', null, [0, 1, 2].map((i) => h(`i${teile[i] ? '.' + teile[i] : ''}`))), uebrig > 0 ? t('{n} free', { n: zahl(uebrig) }) : t('full')));
+      const teile = rl().plan.filter((e) => [...R.OFFEN, 'played'].includes(e.st) && R.montag(e.tag) === anfang).flatMap((e) => Array(R.ABENDE[e.art]).fill(e.art)), uebrig = imCamp ? 0 : R.abendeWoche(rl()) - teile.length;
+      zellen.push(h('div.ab', null, h('span.pi', null, Array.from({ length: R.abendeWoche(rl()) }, (_, i) => h(`i${teile[i] ? '.' + teile[i] : ''}`))), uebrig > 0 ? t('{n} free', { n: zahl(uebrig) }) : t('full')));
     }
     return h('div.kal', null, zellen);
   }
@@ -135,7 +137,7 @@
     if (!clubs.includes(z.club)) z.club = clubs[0];
     const strat = naechsteStrat();
     if (z.fokus === 'kick' && !strat) z.fokus = 'team';
-    const grund = R.planbar(s, rl(), z.tag, R.ABENDE.scrim) || (R.aufstellung(s, z.tag) ? null : 'lineup'), c = club(z.club), e = R.scrimErtrag(z.bo, z.fokus, true);
+    const grund = R.planbar(s, rl(), z.tag, R.ABENDE.scrim) || (R.aufstellung(s, z.tag) ? null : 'lineup'), c = club(z.club), e = R.scrimErtrag(z.bo, z.fokus, true, rl());
     const fokus = [['team', 'Teamwork', t('Twice the chemistry')], ['lesen', 'Read opponent', t('Twice the knowledge')],
       ['kick', 'Kickoffs', !strat ? t('Your club knows every strat') : strat.unbekannt ? t('Learn the next strat') : t('{name}: {a} of {b} weeks', { name: strat.name, a: strat.done + 1, b: strat.weeks })], ['ich', 'Own game', t('Three times the XP')]];
     return karte('plan', t('Plan a scrim'), datum(z.tag),
@@ -162,7 +164,7 @@
   }
 
   function scrims() {
-    const g = R.gruppe(C()), a = rl().abst, plus = R.scrimErtrag(z.bo, z.fokus, true).abst, stufe = R.bonusStufe(a);
+    const g = R.gruppe(C()), a = rl().abst, plus = R.scrimErtrag(z.bo, z.fokus, true, rl()).abst, stufe = R.bonusStufe(a);
     const zuletzt = [...rl().plan].reverse().find((e) => e.art === 'scrim' && e.st === 'played');
     return h('div.sc', null,
       karte('kalk', t('Training plan'), t('Click a free day.'), kalender()),
@@ -220,12 +222,12 @@
       !nein && h('p.hi', null, t('{host} asks them. The answer comes the next day.', { host: R.GASTGEBER }))];
   }
   function hypeKarte(x, klasse) {
-    const an = x.e && x.e.st === 'accepted' && x.e.tag > heute(), getan = an && Object.values(x.e.aktionen).includes(heute());
-    const liste = [['ank', 'Announce it', 'A post in Socials'], ['stream', 'Stream 1v1 practice', '50 XP for you'], ['wort', 'Reply to the opponent', 'Heats up the rivalry'], ['clip', 'Post your best clip', 'From one of your matches']];
-    const n = R.hype(x.entwurf);
+    const an = x.e && x.e.st === 'accepted' && x.e.tag > heute(), getan = an && Object.values(x.e.aktionen).filter((tag) => tag === heute()).length >= (R.hat(rl(), 'aktion') ? 2 : 1);
+    const liste = [['ank', 'Announce it', 'A post in Socials'], ['stream', 'Stream 1v1 practice', R.hat(rl(), 'stream') ? '150 XP for you' : '50 XP for you'], ['wort', 'Reply to the opponent', 'Heats up the rivalry'], ['clip', 'Post your best clip', 'From one of your matches']];
+    const n = R.hype(x.entwurf, rl()), mehrClip = R.hat(rl(), 'clip') ? 10 : 0, amTag = R.hat(rl(), 'aktion') ? 2 : 1;
     return karte(`hy${klasse}`, t('Hype'), t('{n} viewers', { n: kurz(x.ertrag.zuschauer) }), h('div.gr', null, h('b', null, zahl(n)), balken(n, '.warm')),
-      h('div.ak', null, liste.map(([k, name, text]) => { const fertig = !!x.entwurf.aktionen[k]; return h(`button${fertig ? '.fertig' : ''}`, { disabled: !an || fertig || getan || imMatch(), onclick: () => tu({ art: 'hype', id: x.e.id, was: k }) }, icon(fertig ? 'ok' : k), h('span', null, h('b', null, t(name)), h('small', null, t(text))), h('span.r', null, fertig ? t('done') : `+${R.HYPE[k]}`)); })),
-      h('p.hi.li2', null, !an ? t('Starts as soon as the opponent has accepted.') : getan ? t('That was it for today. Tomorrow you can do more.') : t('One action per day until the match.')));
+      h('div.ak', null, liste.map(([k, name, text]) => { const fertig = !!x.entwurf.aktionen[k]; return h(`button${fertig ? '.fertig' : ''}`, { disabled: !an || fertig || getan || imMatch(), onclick: () => tu({ art: 'hype', id: x.e.id, was: k }) }, icon(fertig ? 'ok' : k), h('span', null, h('b', null, t(name)), h('small', null, t(text))), h('span.r', null, fertig ? t('done') : `+${R.HYPE[k] + (k === 'clip' ? mehrClip : 0)}`)); })),
+      h('p.hi.li2', null, !an ? t('Starts as soon as the opponent has accepted.') : getan ? t('That was it for today. Tomorrow you can do more.') : amTag === 2 ? t('Two actions per day until the match.') : t('One action per day until the match.')));
   }
   function ertragKarte(x) {
     const platz = R.rangPlatz(rl().rang[modus()]);
@@ -309,6 +311,48 @@
   }
   const umschalter = () => h('div.um', { role: 'group', 'aria-label': t('View') }, [['a', t('Planner')], ['b', t('Poster')]].map(([k, text]) => h('button', { ...dran(ansicht === k), onclick: () => { ansicht = k; try { localStorage.setItem('rlhu-showmatch', k); } catch { /* then only until the next start */ } zeichne(); } }, text)));
 
+  // ---- Bootcamp ----
+  const ORTE = [['Basement of {name}', 'Cramped, but everybody likes to come', 'haus'], ['Training center', 'Own rooms and an analyst', 'halle'], ['Camp in Europe', 'Test matches against the best clubs', 'welt']];
+  const ABLAUF = ['Arrival', 'Teamwork', 'Teamwork', 'Read opponent', 'Own game', 'Test matches', 'Departure'];
+  const WARUM = { soon: 'too soon', late: 'after the season', taken: 'something is planned', away: 'you are away', rest: 'too soon after the last one' };
+  const trainer = () => ((R.meinClub(C()) || {}).manager || {}).name || t('The coach');
+  const spanne = (montag) => t('{a} to {b}', { a: datum(montag, { day: 'numeric', month: 'short' }), b: datum(R.plusTage(montag, 6), { day: 'numeric', month: 'short' }) });
+  function campWoche(w) {
+    const fest = w.grund === 'camp', an = !rl().camp && z.woche === w.montag, s = C();
+    const tage = ABLAUF.map((was, i) => {
+      const tag = R.plusTage(w.montag, i), zu = R.sperre(s, tag), geplant = rl().plan.find((e) => e.tag === tag && R.OFFEN.includes(e.st));
+      return h(`span.tag${zu ? '.rl' : ''}${w.grund && !fest && !zu ? '.weg' : ''}`, null, h('span.d', null, i === 0 || tag.endsWith('-01') ? datum(tag, { day: 'numeric', month: 'short' }) : zahl(+tag.slice(8))),
+        zu ? h('b', null, zu.name) : geplant ? h('span.ei', null, h('span', null, gegnerName(geplant), h('i', null, t(geplant.art === 'show' ? 'Showmatch' : 'Scrim')))) : (an || fest) && h('span.ei', null, h('span.bc-ab', null, t(was))));
+    });
+    const warum = fest ? t('Booked') : w.grund === 'locked' ? w.turnier.name : w.grund ? t(WARUM[w.grund]) : t('Free');
+    return h(`button.bc-wo${an ? '.bc-an' : ''}${fest ? '.bc-fest' : ''}`, { ...dran(an), disabled: !!w.grund || !!rl().camp, 'aria-label': `${spanne(w.montag)}, ${warum}`, onclick: () => { z.woche = w.montag; zeichne(); } }, tage,
+      h('span.bc-st', null, fest ? h('b.gut', null, warum) : w.grund ? h('small', null, warum) : [h('b', null, warum), h('small', null, t('{n} free', { n: zahl(R.abendeWoche(rl())) }))]));
+  }
+  function bootcamp() {
+    const s = C(), fest = rl().camp, wochen = R.campWochen(s, rl()), g = R.gruppe(s);
+    if (!R.meinClub(s)) return karte('', 'Bootcamp', null, h('p.leer', null, t('You have no club at the moment.')));
+    if (!wochen.some((w) => w.montag === z.woche && !w.grund)) z.woche = (wochen.find((w) => !w.grund) || { montag: null }).montag;
+    const ort = fest ? fest.ort : z.ort, c = R.campErtrag(s, rl(), ort), montag = fest ? fest.montag : z.woche, konto = (s.wallet || {}).balance || 0, preis = R.campPreis(s, rl(), ort), traut = (s.trust || 0) >= R.CAMP_VERTRAUEN;
+    const a = rl().abst, danach = Math.min(100, a + c.abst), jetzt = R.bonusStufe(a), dann = R.bonusStufe(danach), name = (i) => t(ORTE[i][0], { name: trainer() }), turnier = g ? g.event.name : null, schonDa = rl().campBonus.rest > 0;
+    const extra = c.st === 2 ? t('+1 at the next two tournaments') : c.st ? (turnier ? t('+1 at {event}', { event: turnier }) : t('+1 at the next tournament')) : t('none');
+    const warumNicht = !montag ? t('None of the next five weeks is completely free.') : !traut ? t('Your coach does not trust you enough for that yet.') : konto < preis ? t('You do not have enough money for that.') : null;
+    return h('div.bc', null,
+      h('section.k.bc-kal', null, h('h3', null, h('span', null, t('Which week?')), h('small', null, t('The team needs a whole free week.'))), h('div.bc-th', null, Array.from({ length: 7 }, (_, i) => h('span.th', null, datum(R.plusTage(R.montag(heute()), i), { weekday: 'short' }))), h('span.th')), wochen.map(campWoche)),
+      karte('bc-plan', fest ? t('Your bootcamp') : t('Plan a bootcamp'), montag ? spanne(montag) : null,
+        fest ? h('div.bc-da2', null, icon('ok'), h('span', null, h('b', null, name(ort)), h('small', null, t('All your team mates and {name} are there.', { name: trainer() }))))
+          : beschriftet(t('Where to?'), ORTE.map(([, text, bild], i) => h('button.ze.bc-ort', { ...dran(z.ort === i), onclick: () => { z.ort = i; zeichne(); } }, icon(bild), h('span', null, h('b', null, name(i)), h('small', null, t(text))), h('span.r', null, h('b', null, geld(R.campPreis(s, rl(), i))))))),
+        h('div.lb', null, t('What you take home')),
+        h('div.er', null, paar(t('Team chemistry'), `+${zahl(c.abst)}`, '.gut'), paar(t('Knowledge about every club in your group'), c.wissen ? `+${prozent(c.wissen)}` : t('none'), c.wissen ? '.gut' : ''), paar(t('XP for you'), `+${zahl(c.xp)}`, '.gut'), [h('span', null, t('Extra strength in the RLCS')), h(`b${c.st ? '.gut' : ''}`, null, extra)]),
+        h('div.bc-geld', null, h('span', null, t('Your money')), h('b', null, geld(konto)), h('span', null, fest ? t('Already paid') : t('Afterwards')), h('b', null, geld(fest ? fest.preis : konto - preis))),
+        fest ? [h('button.bt', { disabled: imMatch() || fest.montag <= heute(), onclick: () => tu({ art: 'camp-weg' }) }, t('Call off')), h('p.hi', null, t('You get half of it back. Possible until the day before.'))]
+          : [h('button.bt.haupt', { disabled: !!warumNicht || imMatch(), onclick: () => tu({ art: 'camp', montag: z.woche, ort: z.ort }) }, t('Book for {m}', { m: geld(preis) })), h('p.hi', null, warumNicht || t('No scrims and showmatches in that week. Your coach joins in from 50 trust, you have {n}.', { n: zahl(s.trust || 0) }))]),
+      karte('', turnier ? t('Strength at {event}', { event: turnier }) : t('Strength at the next tournament'), g ? t('{a} to {b}', { a: datum(g.event.startDate, { day: 'numeric', month: 'short' }), b: datum(g.event.endDate || g.event.startDate, { day: 'numeric', month: 'short' }) }) : null,
+        h('div.bc-sk', { role: 'img', 'aria-label': t('Strength +{n}', { n: zahl(dann + (c.st || schonDa ? 1 : 0)) }) }, [1, 2, 3].map((i) => h(`i${i <= jetzt ? '.bc-da' : i <= dann ? '.bc-neu' : ''}`, { dir: 'ltr' }, `+${i}`)), h(`i.${c.st || schonDa ? 'bc-camp' : 'bc-zu'}`, { dir: 'ltr' }, '+4')),
+        h('div.bc-le', null, h('span.bc-da', null, t('Already there from scrims')), h('span.bc-neu', null, t('Added by the chemistry')), h('span.bc-camp', null, t('Only from a bootcamp'))), h('p.hi.li2', null, t('Scrims alone end at +3.'))),
+      karte('', t('Chemistry'), t('your three starters'), h('div.gr', null, h('b', null, zahl(a)), h('span', null, t('of 100')), h('span.ch.gut', null, t('then {n}', { n: zahl(danach) }))), balken(a, '', danach - a),
+        h('div.sk', null, R.STUFEN.map((n, i) => h('span', { dir: 'ltr', style: { 'inset-inline-start': `${n}%` } }, `+${i + 1}`))), h('p.hi.li2', null, t('The next bootcamp is possible four weeks later at the earliest.'))));
+  }
+
   // ---- Drawing ----
   const wurzel = () => document.querySelector(`.${VOR}ult`);
   function zoomen(el) {
@@ -332,7 +376,7 @@
         return;
       }
       if (!z.tag || z.tag < R.plusTage(heute(), 2) || z.tag > R.plusTage(R.montag(heute()), R.WOCHEN * 7 - 1)) z.tag = Array.from({ length: R.WOCHEN * 7 }, (_, i) => R.plusTage(heute(), i + 2)).find((tag) => R.planbar(C(), rl(), tag, 1) === null) || R.plusTage(heute(), 2);
-      el.replaceChildren(h('div.innen', null, h('div.kopf', null, leiste(), z.seite === 'show' && umschalter()), z.seite === 'show' ? showmatches() : scrims()));
+      el.replaceChildren(h('div.innen', null, h('div.kopf', null, leiste(), z.seite === 'show' && umschalter()), z.seite === 'show' ? showmatches() : z.seite === 'camp' ? bootcamp() : scrims()));
     } catch (e) {
       console.error('[RL Hub Ultimate] Ultimate tab', e);
       el.replaceChildren(h('div.innen', null, karte('start', 'Ultimate', null, h('p', null, t('This page could not be shown. The rest of the hub is not affected.')))));

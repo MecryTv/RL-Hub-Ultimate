@@ -49,12 +49,14 @@ function fensterTeile(ordner, daten, ultimate = true) {
   const modul = (name) => `(() => { const module = { exports: {} }; ${lies(name)}; return module.exports; })()`;
   // Every part has its own prefix for class names, otherwise their styles get in each other's way.
   const bausteine = (vorsilbe) => `(${lies('bausteine.js')})(${lies('sprachen.json')}, '${vorsilbe}')`;
+  // If this part fails, the profile window opens without it.
+  const partnerTeil = `const regeln = ${modul('regeln.js')}, { MARKEN, VORTEIL } = ${modul('marken.js')}; partner = (${lies('partner-fenster.js')})({ regeln, partner: ${modul('partner.js')}(regeln, MARKEN), marken: MARKEN, vorteil: VORTEIL, bausteine });`;
   return {
-    css: lies('ui.css') + lies('profil.css') + lies('ultimate.css'),
+    css: ['ui', 'profil', 'ultimate', 'partner'].map((name) => lies(`${name}.css`)).join(''),
     skripte: [
       `(${lies('ui.js')})(${JSON.stringify(daten)})`,
-      `(${lies('profil.js')})({ karriere: ${modul('karriere.js')}, bausteine: ${bausteine('rlhu-')} })`,
-      // Only together with its part in the main process.
+      // Partners, bootcamp, scrims and showmatches only together with their part in the main process.
+      `(() => { const bausteine = ${bausteine('rlhu-')}; let partner = null; ${ultimate ? `try { ${partnerTeil} } catch (e) { console.error('[RL Hub Ultimate] Partners', e); }` : ''} (${lies('profil.js')})({ karriere: ${modul('karriere.js')}, bausteine, partner }); })()`,
       ...(ultimate ? [`(${lies('ultimate-fenster.js')})({ regeln: ${modul('regeln.js')}, bausteine: ${bausteine('rlhu-u-')} })`] : []),
     ],
   };
@@ -170,6 +172,7 @@ function start(ordner, log) {
     // During development there is no installation and so nothing to update.
     ...(installation ? [['Updater', () => updaterStarten(installation.version, exe, log)]] : []),
     ['Saving memory', () => sparsamStarten(dev || exe, hubModul('engine/league.js'), { getestet: version === stand.getestet, messen: !!dev }, log)],
+    ['Coach prices', () => require('./trainer.js').aktivieren({ engine: hubModul('engine/league.js') })],
     ['Titles', () => require('./titel.js').aktivieren({ engine: hubModul('engine/league.js'), titles: hubModul('engine/titles.js'), log })],
     ['Team color', () => {
       if (!darfTeamfarbe(version, stand, erzwungen)) throw new Error(version === stand.getestet ? 'waiting for the test match' : 'this hub version has not been tested yet');

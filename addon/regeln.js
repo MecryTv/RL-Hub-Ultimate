@@ -33,7 +33,11 @@ const TON = { callout: 2, cocky: 1, respect: -1 };
 const TON_ANDERE = 0.75;
 const ZOFF_MAX = 10;
 const ZOFF_WOCHE = 0.9;
-const STAND = 2; // version of state.rlhu
+const STAND = 3; // version of state.rlhu
+// Bootcamps: price, chemistry, knowledge about every club of the group, XP, tournaments with extra strength
+const CAMPS = [{ preis: 5000, abst: 20, wissen: 0, xp: 200, st: 0 }, { preis: 30000, abst: 40, wissen: 20, xp: 500, st: 1 }, { preis: 60000, abst: 60, wissen: 40, xp: 1000, st: 2 }];
+const CAMP_PAUSE = 28; // days between two of them
+const CAMP_VERTRAUEN = 50;
 // English texts, translated where they are shown.
 const TEXT = {
   grund: {
@@ -64,6 +68,12 @@ function zufall(text) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 const wurf = (state, ...teile) => zufall([state.startDate, ...teile].join('|'));
+
+// Does a running partner of the player or the club bring this benefit? (partner.js, marken.js)
+const hat = (rl, vorteil) => !!(rl && rl.partner) && [rl.partner.ich, rl.partner.club].some((x) => x.plaetze.some((v) => v && v.st === 'laeuft' && v.v === vorteil));
+// In careers without the real economy the hub multiplies its own prizes by 30.
+const geldMal = (state) => (state.economy === 'real' ? 1 : 30);
+const abendeWoche = (rl) => ABENDE_WOCHE + (hat(rl, 'abende') ? 1 : 0);
 
 // ---- Players and clubs ----
 const spieler = (state, id) => (state.players || []).find((p) => p.id === id) || null;
@@ -110,9 +120,10 @@ function planbar(state, rl, tag, kosten, ohneId, vorlauf = 2) {
   if (tag < plusTage(state.currentDate, vorlauf)) return 'soon';
   if (tag > letzterTag(state)) return 'late';
   if (sperre(state, tag)) return 'locked';
+  if (rl.camp && rl.camp.montag === montag(tag)) return 'camp';
   if (rl.plan.some((e) => e.id !== ohneId && e.tag === tag && belegt(e))) return 'taken';
   if (abwesend(state, tag)) return 'away';
-  return abende(rl, tag, ohneId) + kosten > ABENDE_WOCHE ? 'evenings' : null;
+  return abende(rl, tag, ohneId) + kosten > abendeWoche(rl) ? 'evenings' : null;
 }
 
 // ---- Scrims ----
@@ -138,13 +149,16 @@ function scrimChance(state, rl, clubId, tag) {
   const g = gruppe(state);
   const chance = 90 - 3 * Math.max(0, staerke(state, clubId) - staerke(state, state.userTeamId))
     - 10 * gespielt(rl, 'scrim', tag, 14, (e) => e.gegner === clubId)
-    - (g && g.clubs.includes(clubId) ? 15 : 0) - ((rl.strafe[clubId] || '') >= tag ? 10 : 0) + laune(state, clubId, tag);
+    - (g && g.clubs.includes(clubId) ? 15 : 0) - ((rl.strafe[clubId] || '') >= tag ? 10 : 0) + (hat(rl, 'zusagen') ? 10 : 0) + laune(state, clubId, tag);
   return begrenzt(Math.round(chance), 15, 95);
 }
 
-function scrimErtrag(bo, fokus, selbst) {
-  const f = LAENGE[bo] * (selbst ? 1 : 0.5), x = (n) => Math.round(n * f);
-  return { abst: x(fokus === 'team' ? 12 : 6), wir: x(fokus === 'lesen' ? 40 : 20), sie: x(20), xp: x(fokus === 'ich' ? 300 : 100), kickoff: fokus === 'kick' };
+function scrimErtrag(bo, fokus, selbst, rl) {
+  const f = LAENGE[bo] * (selbst ? 1 : hat(rl, 'sim') ? 0.75 : 0.5), x = (n) => Math.round(n * f);
+  return {
+    abst: x((fokus === 'team' ? 12 : 6) * (hat(rl, 'abst') ? 1.25 : 1)), wir: x((fokus === 'lesen' ? 40 : 20) + (hat(rl, 'wissen') ? 10 : 0)), sie: x(hat(rl, 'geheim') ? 10 : 20),
+    xp: x((fokus === 'ich' ? 300 : 100) * (hat(rl, 'scrimxp') ? 1.5 : 1)), kickoff: fokus === 'kick',
+  };
 }
 
 const bonusStufe = (abst) => STUFEN.filter((s) => abst >= s).length;
@@ -155,7 +169,9 @@ function bonus(state, rl, fx, playerId) {
   if (!fx || fx.eventId == null || fx.duelId != null || fx.wcId != null || fx.kickoff || (fx.homeId !== ich && fx.awayId !== ich)) return 0;
   const gegner = fx.homeId === ich ? fx.awayId : fx.homeId, w = rl.wissen[gegner] || { wir: 0, sie: 0 };
   const in_ = (id) => ((club(state, id) || {}).playerIds || []).includes(playerId);
-  if (in_(ich)) return Math.min(3, bonusStufe(rl.abst) + (w.wir >= 80 ? 1 : 0));
+  // Scrims bring +3 at most, a bootcamp one more.
+  const camp = rl.campBonus && (rl.campBonus.rest > 0 || rl.campBonus.events.includes(fx.eventId)) ? 1 : 0;
+  if (in_(ich)) return Math.min(3, bonusStufe(rl.abst) + (w.wir >= 80 ? 1 : 0)) + camp;
   return in_(gegner) && w.sie >= 80 ? 1 : 0;
 }
 
@@ -335,17 +351,41 @@ const unsere = (state, mitspieler) => [state.userPlayerId, ...(mitspieler == nul
 
 function showChance(state, rl, ids, mitspieler) {
   const mehr = Math.max(0, Math.log2(Math.max(1, follower(state, ids)) / Math.max(1, follower(state, unsere(state, mitspieler)))));
-  return begrenzt(Math.round(70 - 25 * mehr + (istRivale(rl, ids) ? 12 : 0)), 10, 95);
+  return begrenzt(Math.round(70 - 25 * mehr + (istRivale(rl, ids) ? 12 + (hat(rl, 'rivale') ? 15 : 0) : hat(rl, 'zusage') ? 10 : 0)), 10, 95);
 }
-const hype = (e) => Math.min(100, HYPE_START + summe(Object.keys(e.aktionen || {}).map((k) => HYPE[k] || 0)));
+// Partners: the start is written down when a date is accepted (basis), a better clip when it is posted (extra).
+// So hype stays if a partner leaves before the match. Until then rl decides what the window shows.
+const hypeStart = (rl) => (hat(rl, 'hype') ? 30 : HYPE_START);
+const hype = (e, rl) => Math.min(100, (e.basis ?? (OFFEN[1] === e.st || e.st === 'played' ? HYPE_START : hypeStart(rl))) + (e.extra || 0) + summe(Object.keys(e.aktionen || {}).map((k) => HYPE[k] || 0)));
 
 function showErtrag(state, rl, e, selbst = true) {
   const ich = (spieler(state, state.userPlayerId) || {}).followers || 0;
-  const zuschauer = Math.round((follower(state, unsere(state, e.partner)) + follower(state, e.gegner)) * 0.035 * (0.5 + hype(e) / 100) * (1 + rivalitaet(rl, e.gegner) / 200) * (e.gegner.length === 2 ? 1.25 : 1));
+  const zuschauer = Math.round((follower(state, unsere(state, e.partner)) + follower(state, e.gegner)) * 0.035 * (hat(rl, 'zuschauer') ? 1.2 : 1) * (0.5 + hype(e, rl) / 100) * (1 + rivalitaet(rl, e.gegner) / 200) * (e.gegner.length === 2 ? 1.25 : 1));
   const neu = (anteil) => Math.round(Math.min(ich * 0.05 + 1000, zuschauer * anteil) * (selbst ? 1 : 0.5));
-  // Without the real economy the hub multiplies its duel prizes by 30 as well.
-  const mal = state.economy === 'real' ? 1 : 30, gage = Math.round(zuschauer * ERTRAG.gage / 100) * 100;
-  return { zuschauer, sieg: { follower: neu(ERTRAG.sieg), geld: gage * (1 + ERTRAG.praemie) * mal }, niederlage: { follower: neu(ERTRAG.niederlage), geld: gage * mal } };
+  const mal = geldMal(state), grund = zuschauer * ERTRAG.gage, rund = (n) => Math.round(n / 100) * 100, mehr = hat(rl, 'follower') ? 1.15 : 1;
+  const gage = rund(grund * (hat(rl, 'gage') ? 1.5 : 1)), praemie = rund(grund) * ERTRAG.praemie * (hat(rl, 'praemie') ? 2 : 1);
+  return {
+    zuschauer, sieg: { follower: neu(ERTRAG.sieg * mehr), geld: (gage + praemie) * mal },
+    niederlage: { follower: neu(ERTRAG.niederlage * mehr * (hat(rl, 'trost') ? 2.5 : 1)), geld: gage * mal },
+  };
+}
+
+// ---- Bootcamp: a whole week with the team ----
+const campPreis = (state, rl, ort) => Math.round(CAMPS[ort].preis * (hat(rl, 'rabatt') ? 0.8 : 1)) * geldMal(state);
+// The weeks of the calendar. grund: null means the week can be booked, otherwise the reason.
+function campWochen(state, rl) {
+  const erste = montag(state.currentDate), letzter = letzterTag(state);
+  return Array.from({ length: WOCHEN }, (_, i) => {
+    const anfang = plusTage(erste, 7 * i), tage = Array.from({ length: 7 }, (_x, n) => plusTage(anfang, n)), turnier = tage.map((tag) => sperre(state, tag)).find(Boolean) || null;
+    const grund = rl.camp && rl.camp.montag === anfang ? 'camp' : anfang < plusTage(state.currentDate, 2) ? 'soon' : turnier ? 'locked' : tage[6] > letzter ? 'late'
+      : rl.plan.some((e) => OFFEN.includes(e.st) && montag(e.tag) === anfang) ? 'taken' : tage.some((tag) => abwesend(state, tag)) ? 'away'
+        : rl.campEnde && anfang < plusTage(rl.campEnde, CAMP_PAUSE) ? 'rest' : null;
+    return { montag: anfang, grund, turnier };
+  });
+}
+function campErtrag(state, rl, ort) {
+  const c = CAMPS[ort], g = gruppe(state);
+  return { abst: c.abst + (hat(rl, 'camp') ? 20 : 0), wissen: g ? c.wissen : 0, clubs: g ? g.clubs : [], xp: c.xp, st: c.st };
 }
 
 // ---- Answers ----
@@ -386,8 +426,8 @@ function pruefe(state, e) {
 module.exports = {
   GASTGEBER, ABST_START, RIVALE_SHOW, RIVALE_WORT, TEXT, LAENGE, FOKUS, STUFEN, HYPE, ABENDE, ABENDE_WOCHE, WOCHEN, OFFEN, GRUENDE,
   plusTage, tageBis, montag, zufall, spieler, club, meinClub, kader, staerke, partner, aufstellung, verfuegbar,
-  turniere, sperre, freiAb, saisonEnde, letzterTag, abende, planbar,
+  turniere, sperre, freiAb, saisonEnde, letzterTag, abende, planbar, hat, geldMal, abendeWoche, CAMPS, CAMP_PAUSE, CAMP_VERTRAUEN, campPreis, campWochen, campErtrag, abwesend,
   gruppe, scrimClubs, laune, scrimChance, scrimErtrag, bonusStufe, bonus,
   begegnungen, rivalenPunkte, bilanzen, rivalitaet, rivalenListe, istRivale, postPunkte, pauseBis, showFrei, PAUSE, ZOFF_MAX, ZOFF_WOCHE, STAND, gegnerMoeglich, rangStart, rangPflegen, rangWoche, rangNachShow, rangPlatz, duo,
-  angebote, showChance, hype, showErtrag, antwort, pruefe,
+  angebote, showChance, hype, hypeStart, showErtrag, antwort, pruefe,
 };

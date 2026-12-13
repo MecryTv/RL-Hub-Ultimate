@@ -30,7 +30,7 @@ test('the scripts for the hub window are valid, even with special characters in 
 
 test('every text of the Ultimate tab is translated, by us or by the hub', () => {
   // These are in the hub's own dictionary. The main process has no access to it.
-  const vomHub = new Set(['Today', 'Opponent', 'Best of {n}', '{n} followers', 'Wins', 'Goals', 'Matches', 'Rating', 'Followers', 'Waiting', 'Kickoffs']);
+  const vomHub = new Set(['Today', 'Opponent', 'Best of {n}', '{n} followers', 'Wins', 'Goals', 'Matches', 'Rating', 'Followers', 'Waiting', 'Kickoffs', 'Europe', 'North America', 'South America']);
   const { TEXT } = require('../addon/regeln.js');
   const lies = (datei) => fs.readFileSync(path.join(addon, datei), 'utf8');
   const texte = (code) => [...code.matchAll(/(?<![\w.])(?:t|nein)\((?:[^()]*?\? )?'((?:[^'\\]|\\.)+)'(?: : '((?:[^'\\]|\\.)+)')?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean);
@@ -38,4 +38,10 @@ test('every text of the Ultimate tab is translated, by us or by the hub', () => 
   assert.ok(main.length > 15 && fenster.length > 80, `${main.length} ${fenster.length}`);
   for (const text of [...main, ...Object.values(TEXT.grund), ...Object.values(TEXT.weg)]) assert.ok(worte[text], text);
   for (const text of fenster) assert.ok(worte[text] || vomHub.has(text), text);
+  // Partners: texts are also stored as keys and translated when they are shown.
+  const { MARKEN, VORTEIL } = require('../addon/marken.js');
+  const gemerkt = [...lies('partner-ablauf.js').matchAll(/'((?:[A-Z]|\{[a-z]+\} )[^'\n]*\.)'/g)].map((m) => m[1]);
+  const partner = [...texte(lies('partner-ablauf.js')), ...texte(lies('partner-fenster.js')), ...gemerkt, ...Object.values(MARKEN).flatMap((m) => [m.br, m.brief]), ...Object.values(VORTEIL).flat()].filter(Boolean);
+  assert.ok(gemerkt.length > 15 && partner.length > 200, `${gemerkt.length} ${partner.length}`);
+  for (const text of partner) assert.ok(worte[text] || vomHub.has(text), text);
 });

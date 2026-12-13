@@ -302,3 +302,95 @@ test('daily check', () => {
   ok(eintrag({ tag: '2028-10-05' }), 'season');
   ok(eintrag(), 'club', (t) => { t.userTeamId = -1; });
 });
+
+// ---- Partners and bootcamps ----
+const mitVorteil = (v, mehr = {}, st = 'laeuft') => leer({ ...mehr, partner: { ich: { plaetze: [null, { v, st }, null] }, club: { plaetze: [null, null, null] } } });
+
+test('benefits of partners in scrims', () => {
+  const S = (v, ...a) => R.scrimErtrag(...a, v && mitVorteil(v)), was = (v, feld, ...a) => [S(null, ...a)[feld], S(v, ...a)[feld]];
+  assert.deepEqual(was('abst', 'abst', 5, 'team', true), [12, 15]);
+  assert.deepEqual(was('wissen', 'wir', 5, 'lesen', true), [40, 50]);
+  assert.deepEqual(was('geheim', 'sie', 5, 'team', true), [20, 10]);
+  assert.deepEqual(was('scrimxp', 'xp', 5, 'ich', true), [300, 450]);
+  assert.deepEqual(was('sim', 'abst', 5, 'team', false), [6, 9]);
+  assert.deepEqual(was('sim', 'abst', 5, 'team', true), [12, 12], 'only simulated ones');
+  assert.deepEqual(R.scrimErtrag(5, 'team', true, mitVorteil('abst', {}, 'geschafft')), R.scrimErtrag(5, 'team', true), 'a finished contract brings nothing any more');
+  const s = laufend(), c = (rl) => R.scrimChance(s, rl, 13, '2028-03-01');
+  assert.equal(c(mitVorteil('zusagen')) - c(leer()), 10);
+  s.teams.find((t) => t.id === 13).lineup = [];
+  for (const p of s.players) if (p.teamId === 13) p.rating = 10;
+  assert.ok(c(mitVorteil('zusagen')) <= 95, 'the limit stays');
+});
+
+test('the fourth evening can be planned', () => {
+  const s = laufend(), plan = [['2028-02-28', 'scrim'], ['2028-03-01', 'show']].map(([tag, art], id) => eintrag({ id: 90 + id, tag, art, st: 'accepted' }));
+  assert.equal(R.planbar(s, leer({ plan }), '2028-03-02', 1), 'evenings');
+  assert.equal(R.planbar(s, mitVorteil('abende', { plan }), '2028-03-02', 1), null);
+  assert.equal(R.planbar(s, mitVorteil('abende', { plan }), '2028-03-02', 2), 'evenings');
+});
+
+test('benefits of partners at showmatches', () => {
+  const s = laufend(), e = { art: 'show', gegner: [33], partner: null, aktionen: {}, bo: 7 }, ohne = R.showErtrag(s, leer(), e), E = (v) => R.showErtrag(s, mitVorteil(v), e);
+  assert.equal(E('zuschauer').zuschauer, Math.round(450000 * 0.035 * 0.65 * 1.2));
+  assert.deepEqual([E('praemie').sieg.geld, E('praemie').niederlage.geld], [1500, 500], 'only the bonus doubles');
+  assert.deepEqual([E('gage').sieg.geld, E('gage').niederlage.geld], [1300, 800], 'only the fee grows');
+  assert.equal(E('follower').sieg.follower, Math.round(ohne.zuschauer * 0.25 * 1.15));
+  assert.deepEqual([E('trost').sieg.follower, E('trost').niederlage.follower], [ohne.sieg.follower, Math.round(ohne.zuschauer * 0.05 * 2.5)]);
+  spieler(s, ICH).followers = 1000;
+  assert.equal(R.showErtrag(s, mitVorteil('follower'), { ...e, gegner: [30] }).sieg.follower, 1050, 'the cap stays');
+  const t = laufend(), C = (v, id) => R.showChance(t, mitVorteil(v, { rivalenListe: [33] }), [id], null);
+  spieler(t, 33).followers = 420000;
+  const basis = R.showChance(t, leer({ rivalenListe: [33] }), [33], null);
+  assert.deepEqual([C('rivale', 33) - basis, C('zusage', 33) - basis], [15, 0]);
+  assert.deepEqual([C('rivale', 34), C('zusage', 34)], [70, 80]);
+});
+
+test('hype keeps its start and its clip when the partner leaves before the match', () => {
+  const offen = { aktionen: {} }, rl = mitVorteil('hype');
+  assert.deepEqual([R.hype(offen), R.hype(offen, rl), R.hype({ ...offen, st: 'accepted' }, rl), R.hype({ ...offen, st: 'accepted', basis: 30 }, leer())], [15, 30, 15, 30]);
+  assert.equal(R.hype({ st: 'accepted', aktionen: { clip: 'x' }, extra: 10 }), 40);
+  assert.equal(R.hype({ st: 'accepted', basis: 30, extra: 10, aktionen: { ank: 'x', stream: 'x', wort: 'x', clip: 'x' } }), 100, 'never more than 100');
+});
+
+test('a bootcamp needs a free week, two days of notice and four weeks since the last one', () => {
+  const s = laufend(), W = (rl = leer(), x = s) => Object.fromEntries(R.campWochen(x, rl).map((w) => [w.montag, w.grund]));
+  s.duels.events = [];
+  assert.deepEqual(W(), { '2028-02-21': 'soon', '2028-02-28': null, '2028-03-06': null, '2028-03-13': null, '2028-03-20': 'locked' });
+  assert.equal(R.campWochen(s, leer())[4].turnier.name, 'Open 4');
+  assert.equal(W(leer({ plan: [eintrag({ tag: '2028-03-08', st: 'waiting' })] }))['2028-03-06'], 'taken');
+  assert.equal(W(leer({ plan: [eintrag({ tag: '2028-03-08', st: 'declined' })] }))['2028-03-06'], null);
+  assert.deepEqual(Object.values(W(leer({ campEnde: '2028-02-13' }))), ['soon', 'rest', 'rest', null, 'locked']);
+  assert.equal(W(leer({ camp: { montag: '2028-03-06' } }))['2028-03-06'], 'camp');
+  const weg = laufend();
+  weg.duels.events = [];
+  spieler(weg, ICH).absence = { until: '2028-02-28' };
+  assert.deepEqual([W(leer(), weg)['2028-02-28'], W(leer(), weg)['2028-03-06']], ['away', null]);
+  const knapp = laufend();
+  knapp.duels.events = [];
+  knapp.currentDate = '2028-02-27';
+  assert.equal(W(leer(), knapp)['2028-02-28'], 'soon');
+  assert.equal(R.planbar(s, leer({ camp: { montag: '2028-03-06' } }), '2028-03-08', 1), 'camp', 'nothing else fits into a booked week');
+});
+
+test('price and result of a bootcamp', () => {
+  const s = laufend();
+  assert.deepEqual([0, 1, 2].map((o) => R.campPreis(s, leer(), o)), [5000, 30000, 60000]);
+  assert.equal(R.campPreis(s, mitVorteil('rabatt'), 1), 24000);
+  assert.deepEqual(R.campErtrag(s, leer(), 2), { abst: 60, wissen: 40, clubs: [13, 15], xp: 1000, st: 2 });
+  assert.equal(R.campErtrag(s, mitVorteil('camp'), 1).abst, 60);
+  s.events = s.events.filter((e) => e.id !== 204);
+  assert.deepEqual([R.campErtrag(s, leer(), 2).wissen, R.campErtrag(s, leer(), 2).clubs], [0, []], 'no group, no knowledge');
+  s.economy = 'classic';
+  assert.equal(R.campPreis(s, leer(), 0), 150000);
+});
+
+test('the extra strength of a bootcamp goes up to +4, in the next tournaments only', () => {
+  const s = laufend(), fx = { eventId: 204, homeId: MEIN, awayId: 13 }, b = (campBonus, mehr = { abst: 90, wissen: { 13: { wir: 90, sie: 0 } } }, f = fx) => R.bonus(s, leer({ ...mehr, campBonus }), f, ICH);
+  assert.equal(b(undefined), 3);
+  assert.equal(b({ rest: 1, events: [] }), 4);
+  assert.equal(b({ rest: 0, events: [204] }), 4);
+  assert.equal(b({ rest: 0, events: [203] }), 3);
+  assert.equal(b({ rest: 1, events: [] }, { abst: 0 }), 1);
+  assert.equal(b({ rest: 1, events: [] }, {}, { ...fx, kickoff: true }), 0);
+  assert.equal(R.bonus(s, leer({ campBonus: { rest: 1, events: [] } }), fx, 20), 0, 'not for the other side');
+});

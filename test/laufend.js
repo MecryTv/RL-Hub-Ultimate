@@ -28,9 +28,9 @@ const laufend = () => structuredClone({
     spieler(40, 'Alt', -2, 99, 900000, { retired: true }), spieler(41, 'Frei', -1, 98),
   ],
   events: [
-    turnier(202, 'open', 'Open 3', '2028-01-29', '2028-01-31', 'done'),
-    turnier(203, 'major', 'Lyon Major', '2028-02-18', '2028-02-22', 'done'),
-    turnier(204, 'open', 'Open 4', '2028-03-25', '2028-03-27', 'groups', { groups: [{ prefix: 'A', seeds: [MEIN, 13, 15] }, { prefix: 'B', seeds: [14, 16] }] }),
+    turnier(202, 'open', 'Open 3', '2028-01-29', '2028-01-31', 'done', { field: [MEIN, 13, 14, 15, 16], standings: [{ teamId: 13, placement: 1 }, { teamId: MEIN, placement: 2 }] }),
+    turnier(203, 'major', 'Lyon Major', '2028-02-18', '2028-02-22', 'done', { field: [MEIN, 13, 10, 11], standings: [{ teamId: 10, placement: 1 }, { teamId: MEIN, placement: 3 }] }),
+    turnier(204, 'open', 'Open 4', '2028-03-25', '2028-03-27', 'groups', { field: [MEIN, 13, 15, 14, 16], groups: [{ prefix: 'A', seeds: [MEIN, 13, 15] }, { prefix: 'B', seeds: [14, 16] }] }),
     turnier(205, 'open', 'Open 5', '2028-04-08', '2028-04-10', 'pending'),
     turnier(206, 'worlds', 'World Championship', '2028-09-13', '2028-09-18', 'pending'),
   ],
