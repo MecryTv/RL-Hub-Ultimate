@@ -78,7 +78,7 @@ function halbesJahr(saat, staerke) {
   const jede = (n, f) => { for (let i = 0; i < n; i++) f(i); }, monat = () => { jede(24, () => M.tag(tab, leute, z)); };
   jede(4, () => { monat(); M.neuerMonat(tab); });
   tab[1] = M.neu(true);
-  const ich = { id: 1, s: staerke };
+  const ich = { id: 1, s: staerke }, plaetze = [];
   jede(6, (m) => {
     jede(24, (t) => {
       M.tag(tab, leute, z);
@@ -89,12 +89,13 @@ function halbesJahr(saat, staerke) {
         M.runde(tab, 3, teams.map((t2) => t2.map((x) => x.id)), z() < M.siegchance(s[0], s[1]) ? 0 : 1);
       });
     });
+    if (m) plaetze.push(M.liste(tab, 3).indexOf(1) + 1);
     if (m < 5) M.neuerMonat(tab);
   });
-  return { tab, leute, platz: M.liste(tab, 3).indexOf(1) + 1 };
+  return { tab, leute, platz: plaetze.reduce((a, b) => a + b, 0) / plaetze.length }; // without the first month
 }
 test('the ranking stays sensible over months', () => {
-  const laeufe = (s) => [1, 2].map((i) => halbesJahr(i, s)), gut = laeufe(90), mittelgut = laeufe(78), neuling = laeufe(66), im = (l) => l.reduce((n, x) => n + x.platz, 0) / l.length;
+  const laeufe = (s) => [1, 2, 3].map((i) => halbesJahr(i, s)), gut = laeufe(90), mittelgut = laeufe(78), neuling = laeufe(66), im = (l) => l.reduce((n, x) => n + x.platz, 0) / l.length;
   assert.ok(im(gut) < im(mittelgut) && im(mittelgut) < im(neuling), [gut, mittelgut, neuling].map(im).join());
   const { tab, leute } = gut[0], l = M.liste(tab, 3), s = Object.fromEntries([...leute, { id: 1, s: 90 }].map((x) => [x.id, x.s])), schnitt = (ids) => ids.reduce((n, id) => n + s[id], 0) / ids.length;
   assert.ok(schnitt(l.slice(0, 10)) > schnitt(l) + 8, `${schnitt(l.slice(0, 10))} ${schnitt(l)}`);

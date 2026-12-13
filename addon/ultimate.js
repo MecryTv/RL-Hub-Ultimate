@@ -5,6 +5,7 @@
 const R = require('./regeln.js');
 const { MARKEN } = require('./marken.js');
 const P = require('./partner.js')(R, MARKEN);
+const M = require('./mans.js')(R);
 const { erstelle } = require('./partner-ablauf.js');
 
 const ENGINE = ['advance', 'nextUserSeries', 'startNextSeason', 'setDayNote', 'applyUserResult', 'simulateFixture', 'simulateNextGame', 'forfeitUserSeries', 'talkBoostFor', 'userSideId', 'grantXp', 'postTweet', 'pushNews', 'handleFor'];
@@ -33,7 +34,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   // ---- Messages ----
   // A message keeps its sentences as text keys with raw values (m money, date, numbers), in m.rlhu next to the finished text.
   const satz = (text, werte) => ({ text, werte });
-  const roh = (k, wert) => (k === 'm' ? geld(wert) : k === 'date' ? datum(wert) : typeof wert === 'number' ? zahl(wert) : wert);
+  const monatsname = (monat) => new Intl.DateTimeFormat(ort(), { month: 'long', timeZone: 'UTC' }).format(new Date(`${monat}-01T12:00Z`));
+  const roh = (k, wert) => (k === 'm' ? geld(wert) : k === 'date' ? datum(wert) : k === 'month' ? monatsname(wert) : typeof wert === 'number' ? zahl(wert) : wert);
   const sprich = (saetze) => saetze.map(({ text, werte }) => t(text, Object.fromEntries(Object.entries(werte || {}).map(([k, wert]) => [k, roh(k, wert)])))).join(' ');
   const gemerkt = new WeakMap(); // career => finished text => its sentences
   function unsereTexte(state) {
@@ -75,7 +77,19 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   const stamm = (state) => (R.aufstellung(state, state.currentDate) || []).filter((id) => id !== state.userPlayerId);
   const eintrag = (state, id) => state.rlhu.plan.find((e) => e.id === id) || null;
   const partie = (state, e) => state.fixtures.find((f) => f.rlhu === e.id) || null;
-  const unsere = (state, fx) => !!fx && fx.rlhu != null && aktiv(state) && !!eintrag(state, fx.rlhu);
+  // Which part of ours a match belongs to, null if it is one of the hub's. geheim: nobody writes about it, titel: above the score in the game,
+  // fertig: books the result (with what "vorher" has worked out), aus: the match has been given up.
+  function zustaendig(state, fx) {
+    if (!fx || fx.rlhu == null || !aktiv(state)) return null;
+    const e = eintrag(state, fx.rlhu);
+    if (!e) return mans.zustaendig(state, state.rlhu, fx);
+    return {
+      geheim: e.art === 'scrim', titel: e.art === 'scrim' ? 'SCRIM' : `${R.GASTGEBER} SHOWMATCH`.toUpperCase(),
+      // The tab has promised these numbers. The match changes the followers they are based on.
+      vorher: () => e.art === 'show' && { selbst: R.showErtrag(state, state.rlhu, e, true), simuliert: R.showErtrag(state, state.rlhu, e, false) },
+      fertig: (ertrag) => werten(state, e, fx, ertrag), aus: () => { e.st = 'cancelled'; },
+    };
+  }
 
   // ---- Entries and their matches ----
   function aufstellen(state, e) {
@@ -87,10 +101,12 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   function zusagen(state, e) {
     if (e.art === 'show') e.basis = R.hypeStart(state.rlhu);
     e.st = 'accepted';
-    state.fixtures.push({
-      id: state.nextId++, rlhu: e.id, kickoff: true, date: e.tag, bestOf: e.bo, stage: e.art === 'scrim' ? 'scrim' : 'showmatch', ...aufstellen(state, e),
-      played: false, overtime: false, userPlayed: false, homeWins: 0, awayWins: 0, homeGoals: 0, awayGoals: 0, games: [], scorerIds: [], assistIds: [], mvpId: -1,
-    });
+    neuePartie(state, { rlhu: e.id, date: e.tag, bestOf: e.bo, stage: e.art === 'scrim' ? 'scrim' : 'showmatch', ...aufstellen(state, e) });
+  }
+  function neuePartie(state, felder) {
+    const fx = { id: state.nextId++, kickoff: true, ...felder, played: false, overtime: false, userPlayed: false, homeWins: 0, awayWins: 0, homeGoals: 0, awayGoals: 0, games: [], scorerIds: [], assistIds: [], mvpId: -1 };
+    state.fixtures.push(fx);
+    return fx;
   }
   function streichen(state, e, grund) {
     const fx = partie(state, e);
@@ -176,8 +192,11 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   // ---- Partners ----
   const ablauf = erstelle({ R, P, MARKEN, engine, post, satz, t, log });
 
-  // ---- Bootcamp ----
   const geldDazu = (state, n) => { if (state.wallet) state.wallet.balance += n; };
+  // ---- Mans ----
+  const mans = require('./mans-ablauf.js').erstelle({ R, M, post, satz, neuePartie, grantXp: (state, n) => alt.grantXp(state, n), geldDazu });
+
+  // ---- Bootcamp ----
   // anteil: how much of the price comes back
   function campAbsagen(state, rl, anteil, grund) {
     const zurueck = Math.round(rl.camp.preis * anteil);
@@ -213,6 +232,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     Object.assign(rl, { clubId: state.userTeamId, abst: R.ABST_START, wissen: {}, bekannt: stamm(state), campBonus: { rest: 0, events: [] } });
     if (rl.camp) campAbsagen(state, rl, 1, R.TEXT.weg.club);
     ablauf.clubWechsel(rl);
+    mans.clubWechsel(state, rl);
   }
   // Checks everything that is still open against today. true: the player should have a look.
   function pruefen(state, rl) {
@@ -244,6 +264,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       if (R.montag(rl.heute) === rl.heute) versuch(() => woche(state, rl, rl.heute));
       versuch(() => camp(state, rl, rl.heute));
       versuch(() => ablauf.tag(state, rl, rl.heute));
+      if (rl.mans) versuch(() => mans.tag(state, rl, rl.heute));
     }
     versuch(() => posts(state, rl));
     versuch(() => pruefen(state, rl));
@@ -287,7 +308,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       for (const e of rl.plan) if (R.OFFEN.includes(e.st)) absagen(state, e, 'season');
       clubWechsel(state, rl);
       if (rl.camp) campAbsagen(state, rl, 1, R.TEXT.weg.season);
-      while (rl.heute < state.currentDate) { rl.heute = R.plusTage(rl.heute, 1); ablauf.tag(state, rl, rl.heute); }
+      while (rl.heute < state.currentDate) { rl.heute = R.plusTage(rl.heute, 1); ablauf.tag(state, rl, rl.heute); if (rl.mans) versuch(() => mans.tag(state, rl, rl.heute)); }
       rl.heute = state.currentDate;
       rl.partner.serien = [];
       rl.campBonus.events = [];
@@ -300,12 +321,11 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   const kopie = (x) => (x === undefined ? undefined : structuredClone(x));
   // Runs one of the hub's functions and takes back everything it changes besides the match itself.
   function ohneSpuren(state, fx, f) {
-    const e = eintrag(state, fx.rlhu), geheim = e.art === 'scrim', vorher = fx.played;
+    const { geheim, vorher = () => null, fertig, aus } = zustaendig(state, fx), gespielt = fx.played;
     const spieler = Object.values(fx.lineups).flat().map((id) => R.spieler(state, id)).filter(Boolean).map((p) => [p, Object.fromEntries(FELDER.map((k) => [k, kopie(p[k])]))]);
     const { social, news, headlines } = state;
     const still = geheim && { posts: social && social.posts.slice(), prompt: social && social.prompt, news: news && news.slice(), headlines: headlines && headlines.slice() };
-    // The tab has promised these numbers. The match changes the followers they are based on.
-    const ertrag = e.art === 'show' && { selbst: R.showErtrag(state, state.rlhu, e, true), simuliert: R.showErtrag(state, state.rlhu, e, false) };
+    const ertrag = vorher();
     const ergebnis = f();
     for (const [p, werte] of spieler) {
       for (const k of FELDER) {
@@ -319,10 +339,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       if (news) state.news = still.news;
       if (headlines) state.headlines = still.headlines;
     }
-    if (fx.played && !vorher) {
-      if (fx.forfeited) e.st = 'cancelled';
-      else try { werten(state, e, fx, ertrag); } catch (fehler) { log(`Ultimate, result: ${fehler.stack}`); }
-    }
+    if (fx.played && !gespielt) try { if (fx.forfeited) aus(); else fertig(ertrag); } catch (fehler) { log(`Ultimate, result: ${fehler.stack}`); }
     return ergebnis;
   }
   function werten(state, e, fx, ertrag) {
@@ -365,7 +382,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   for (const [fn, stelle] of [['simulateFixture', 0], ['simulateNextGame', 0], ['applyUserResult', 1], ['forfeitUserSeries', 0]]) {
     engine[fn] = function (state, fx, ...rest) {
       merke(state);
-      if (dabei === fx || !unsere(state, fx) || fx.played) return alt[fn].call(this, state, fx, ...rest);
+      if (dabei === fx || !fx || fx.played || !zustaendig(state, fx)) return alt[fn].call(this, state, fx, ...rest);
       rest[stelle] = eigene(state, fx, fn);
       dabei = fx;
       try { return ohneSpuren(state, fx, () => alt[fn].call(this, state, fx, ...rest)); } finally { dabei = null; }
@@ -388,9 +405,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   const { specFor } = scorebug;
   scorebug.specFor = function (a, ...rest) {
     const spec = specFor.call(this, a, ...rest);
-    if (!spec || !Array.isArray(spec.header) || !a || !unsere(a.state, a.fx)) return spec;
-    const titel = eintrag(a.state, a.fx.rlhu).art === 'scrim' ? 'SCRIM' : `${R.GASTGEBER} SHOWMATCH`.toUpperCase();
-    return { ...spec, header: spec.header.map((z) => (z === 'KICK OFF' ? titel : z)) };
+    const unser = spec && Array.isArray(spec.header) && a && zustaendig(a.state, a.fx);
+    return unser ? { ...spec, header: spec.header.map((z) => (z === 'KICK OFF' ? unser.titel : z)) } : spec;
   };
 
   // ---- What the player does in the tab ----
@@ -484,7 +500,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       campAbsagen(state, rl, 0.5, null);
       return { ok: true };
     },
-    ...Object.fromEntries(Object.entries(ablauf.aktionen).map(([art, f]) => [art, (state, rl, daten) => (f(state, rl, daten) ? { ok: true } : nein(GEHT_NICHT))])),
+    ...Object.fromEntries(Object.entries({ ...ablauf.aktionen, ...mans.aktionen }).map(([art, f]) => [art, (state, rl, daten) => (f(state, rl, daten) ? { ok: true } : nein(GEHT_NICHT))])),
   };
   engine.setDayNote = function (state, tag, text, ...rest) {
     merke(state);
