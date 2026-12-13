@@ -89,6 +89,38 @@ function fensterErweitern(ordner, daten, name, log) {
   app.on('browser-window-created', (_e, win) => einhaengen(win));
 }
 
+// Finds the main window, now or as soon as it exists.
+function mitHauptfenster(f) {
+  const { app, BrowserWindow } = require('electron');
+  let fertig = false;
+  const pruefe = (win) => { if (!fertig && istHauptfenster(win.webContents)) { fertig = true; f(win); } };
+  const einhaengen = (win) => { pruefe(win); win.webContents.on('did-finish-load', () => pruefe(win)); };
+  BrowserWindow.getAllWindows().forEach(einhaengen);
+  app.on('browser-window-created', (_e, win) => einhaengen(win));
+}
+
+function sparsamStarten(exe, engine, log) {
+  const { app } = require('electron');
+  const { merken, waechter } = require('./sparsam.js');
+  merken(engine);
+  require('v8').setFlagsFromString('--expose-gc');
+  const gc = require('vm').runInNewContext('gc');
+  mitHauptfenster((win) => {
+    const w = waechter({
+      fenster: win, log,
+      // Only the hub's own processes, not the game, the bots or BakkesMod.
+      pids: () => [process.pid, ...app.getAppMetrics().map((m) => m.pid).filter((pid) => pid !== process.pid)],
+      // In the project folder there is no EXE, then the hub only tidies up by itself.
+      zurueck: (an, pids) => { if (fs.existsSync(exe)) require('child_process').spawn(exe, ['--sparen', an ? 'an' : 'aus', ...pids.map(String)], { stdio: 'ignore', windowsHide: true }).on('error', (e) => log(`Saving memory: ${e.message}`)); },
+      // The window only has a gc function if the EXE has started the hub (src/anhaengen.rs).
+      aufraeumen: () => { gc(); if (!win.isDestroyed()) win.webContents.executeJavaScript('typeof gc === "function" && gc();0').catch(() => {}); },
+    });
+    // The hub answers every click with a complete set of fresh data. That is when memory piles up.
+    const { duelsView } = engine;
+    engine.duelsView = function (...a) { w.aktiv(); return duelsView.apply(this, a); };
+  });
+}
+
 function updaterStarten(version, exe, log) {
   const { app, BrowserWindow, net } = require('electron');
   require('./updater.js').aktivieren({
@@ -120,6 +152,7 @@ function start(ordner, log) {
     ['Profile and label', () => fensterErweitern(ordner, { marke: marke(installation, dev) }, eigenerName(ordner, installation, exe, dev), log)],
     // During development there is no installation and so nothing to update.
     ...(installation ? [['Updater', () => updaterStarten(installation.version, exe, log)]] : []),
+    ['Saving memory', () => sparsamStarten(dev || exe, hubModul('engine/league.js'), log)],
     ['Titles', () => require('./titel.js').aktivieren({ engine: hubModul('engine/league.js'), titles: hubModul('engine/titles.js'), log })],
     ['Ultimate tab', () => require('./ultimate.js').aktivieren({
       engine: hubModul('engine/league.js'), talk: hubModul('engine/team-talk.js'), kickoffCalls: hubModul('engine/kickoff-calls.js'), scorebug: hubModul('setup/scorebug.js'), i18n: hubModul('renderer/i18n.js'),

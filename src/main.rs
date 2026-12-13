@@ -9,6 +9,7 @@ mod fenster;
 mod hub;
 mod installation;
 mod laden;
+mod sparen;
 mod texte;
 mod verknuepfung;
 
@@ -91,6 +92,7 @@ fn lauf(argumente: &[String]) -> Ergebnis {
     match argumente.first().map(String::as_str) {
         Some("--silent") => still(argumente, wunsch.unwrap_or("en")),
         Some("--auffrischen") => installation::auffrischen(&Umgebung::echt().ok_or("Desktop")?, hier).map_err(|e| e.to_string()),
+        Some("--sparen") => sparen::aus_argumenten(argumente),
         Some("--uninstall") => entfernen_vorbereiten(&ich, hier),
         Some("--entfernen") => {
             let ordner = argumente.get(1).map(PathBuf::from).ok_or("--entfernen <folder>")?;
@@ -115,7 +117,7 @@ fn lauf(argumente: &[String]) -> Ergebnis {
 fn main() -> ExitCode {
     let argumente: Vec<String> = std::env::args().skip(1).collect();
     let Err(text) = lauf(&argumente) else { return ExitCode::SUCCESS };
-    if argumente.iter().any(|a| ["--silent", "--auffrischen", "--still", "--bilder"].contains(&a.as_str())) {
+    if argumente.iter().any(|a| ["--silent", "--auffrischen", "--still", "--bilder", "--sparen"].contains(&a.as_str())) {
         eprintln!("{text}");
     } else {
         melden(&text);

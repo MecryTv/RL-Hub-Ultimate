@@ -9,6 +9,8 @@ mod anhaengen;
 #[allow(dead_code)]
 #[path = "hub.rs"]
 mod hub;
+#[path = "sparen.rs"]
+mod sparen;
 #[allow(dead_code)]
 #[path = "texte.rs"]
 mod texte;
@@ -150,6 +152,10 @@ fn lauf() -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
+    let argumente: Vec<String> = env::args().skip(1).collect();
+    if argumente.first().is_some_and(|a| a == "--sparen") {
+        return if sparen::aus_argumenten(&argumente).is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
     let Err(text) = lauf() else { return ExitCode::SUCCESS };
     kasten(&text, MB_ICONINFORMATION);
     ExitCode::FAILURE
