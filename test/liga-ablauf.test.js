@@ -1,0 +1,273 @@
+'use strict';
+// The league day by day, through the real ultimate.js and a small stand-in for the hub. Today is 2028-02-23, a Wednesday.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const R = require('../addon/regeln.js');
+const L = require('../addon/liga.js')(R);
+const { start, ohnePartner, sicher, spieler } = require('./umgebung.js');
+const { ICH, MEIN, spieler: person } = require('./laufend.js');
+
+// The test career has six clubs. This adds more until there are two divisions of 32.
+function welt(s, n = 58) {
+  for (let i = 0; i < n; i++) {
+    const id = 100 + i, ids = [1, 2, 3].map((k) => 1000 + i * 10 + k);
+    s.teams.push({ id, name: `Club ${id}`, abbrev: 'C', region: ['eu', 'na', 'sam'][i % 3], logo: null, colors: [], playerIds: ids });
+    for (const p of ids) s.players.push(person(p, `P${p}`, id, 92 - Math.floor(i / 2)));
+  }
+}
+const naechsteSaison = (s) => {
+  Object.assign(s, { season: s.season + 1, currentDate: '2028-10-01', fixtures: [], duels: { season: 3, events: [] }, intl: { cups: [] } });
+  s.events = [['open', 'Open 1', '2028-11-11'], ['worlds', 'World Championship', '2029-09-12']].map(([kind, name, startDate], i) => ({ id: 400 + i, kind, name, startDate, endDate: R.plusTage(startDate, 2), stage: 'pending', groups: [] }));
+  return '';
+};
+function bereit({ offen = true, aenderung } = {}) {
+  const x = start((s, u) => { welt(s); u.engine.startNextSeason = naechsteSaison; if (aenderung) aenderung(s, u); });
+  assert.deepEqual(x.tu({ art: 'start' }), { ok: true });
+  ohnePartner(x);
+  if (offen) assert.deepEqual(x.tu({ art: 'liga' }), { ok: true });
+  const l = () => x.s.rlhu.liga, partie = () => x.s.fixtures.find((f) => f.rlhu && f.rlhu === (l().offen || {}).id);
+  // Goes on day by day. "spielen" decides what happens with my matches.
+  const bis = (tag, spielen = (fx) => x.engine.simulateFixture(x.s, fx, x.rand)) => {
+    for (let i = 0; i < 800 && x.s.currentDate < tag; i++) {
+      const r = x.weiter();
+      if (r.stopped !== 'matchday') continue;
+      const fx = x.s.fixtures.find((f) => f.id === r.fixtureId);
+      if (fx.rlhu) spielen(fx); else x.s.fixtures = x.s.fixtures.filter((f) => f !== fx);
+    }
+    assert.ok(x.s.currentDate >= tag, x.s.currentDate);
+  };
+  const div = () => l().div[L.divisionVon(l(), x.s.userTeamId)], zeile = (id = MEIN) => div().tab[id];
+  return { ...x, l, partie, bis, div, zeile, post: () => x.s.inbox.map((m) => m.title) };
+}
+const einmal = (l) => { const alle = l.div.flatMap((d) => d.c); assert.equal(new Set(alle).size, alle.length); return alle.length; };
+const summen = (d) => d.g.map((g) => [new Set(g.map((id) => d.tab[id][0])).size, g.reduce((n, id) => n + d.tab[id][4], 0), g.reduce((n, id) => n + d.tab[id][1] - d.tab[id][2], 0)]);
+
+// ---- The first visit ----
+test('nothing is written before the page is opened. Then the season so far is calculated', () => {
+  const x = bereit({ offen: false });
+  x.weiter();
+  assert.equal(x.s.rlhu.liga, undefined);
+  x.tu({ art: 'liga' });
+  const l = x.l();
+  assert.equal(einmal(l), 64);
+  assert.deepEqual(l.div.map((d) => d.c.length), [32, 32]);
+  assert.equal(l.termine.los1, '2028-01-26');
+  assert.equal(l.tag, l.termine.tage.filter((d) => d < '2028-02-24').length);
+  assert.ok(l.tag > 0 && l.neu);
+  for (const d of l.div) assert.deepEqual(summen(d), Array(4).fill([1, 0, 0]));
+  assert.equal(x.zeile()[0], l.tag);
+  assert.equal(l.letzte.length, l.tag);
+  assert.equal(l.letzte[0].length, 4);
+  assert.ok(JSON.stringify(l).length < 16000, String(JSON.stringify(l).length));
+  const vorher = JSON.stringify(l);
+  x.tu({ art: 'liga' });
+  assert.equal(JSON.stringify(x.l()), vorher);
+  assert.deepEqual(x.tu({ art: 'liga-gesehen', was: 'neu' }), { ok: true });
+  assert.equal(x.l().neu, false);
+  assert.equal(x.tu({ art: 'liga-gesehen', was: 'alles' }).ok, false);
+});
+
+test('the same career always has the same draw, at any time', () => {
+  const a = bereit(), b = bereit({ offen: false });
+  b.weiter(); b.weiter();
+  b.tu({ art: 'liga' });
+  assert.deepEqual(b.l().div.map((d) => d.g), a.l().div.map((d) => d.g));
+});
+
+test('no league without the Worlds or with too few clubs, the page can say so', () => {
+  const x = bereit({ aenderung: (s) => { s.events = s.events.filter((e) => e.kind !== 'worlds'); } });
+  assert.equal(x.l().termine, null);
+  assert.equal(x.weiter().stopped, 'day');
+  const y = start();
+  y.tu({ art: 'start' });
+  y.tu({ art: 'liga' });
+  assert.equal(y.s.rlhu.liga.termine, null);
+  assert.deepEqual([...x.logs, ...y.logs], []);
+});
+
+test('a matchday moves out of the way of a date that is already planned', () => {
+  const x = bereit({ offen: false }), frei = () => { const y = bereit(); return y.l().termine.tage.find((d) => d > '2028-02-24'); }, tag = frei();
+  sicher(x, { art: 'scrim', club: 13, tag, bo: 5, fokus: 'team' });
+  x.tu({ art: 'liga' });
+  assert.ok(!x.l().termine.tage.includes(tag), tag);
+  assert.equal(new Set(x.l().termine.tage).size, 14);
+  assert.deepEqual(x.l().termine.tage, x.l().termine.tage.slice().sort());
+});
+
+// ---- My match ----
+test('on a matchday there is a match, and nothing else fits on that day', () => {
+  const x = bereit(), tag = x.l().termine.tage[x.l().tag];
+  assert.equal(R.planbar(x.s, x.s.rlhu, tag, 1), 'league');
+  assert.equal(R.abende(x.s.rlhu, tag), 0, 'it takes no evening');
+  x.bis(tag);
+  const fx = x.partie(), gegner = L.gegnerAm(x.div(), MEIN, x.l().tag);
+  assert.deepEqual([fx.date, fx.stage, fx.bestOf, fx.homeId, fx.awayId, fx.teamSize, fx.kickoff], [tag, 'league', 5, MEIN, gegner, 3, true]);
+  assert.deepEqual(fx.lineups[MEIN], [ICH, 6, 5]);
+  assert.equal(fx.lineups[gegner].length, 3);
+  assert.deepEqual(x.weiter(), { stopped: 'matchday', fixtureId: fx.id });
+  x.tu({ art: 'mans' });
+  assert.equal(x.tu({ art: 'mans-start', n: 1, runde: 1, meine: [] }).ok, false);
+  const vorher = [...x.zeile()], n = x.l().tag;
+  x.engine.simulateFixture(x.s, fx, x.rand);
+  assert.equal(x.l().tag, n + 1);
+  assert.deepEqual([x.zeile()[0], x.zeile()[1], x.zeile()[3]], [vorher[0] + 1, vorher[1] + 1, vorher[3] + 3]);
+  for (const d of x.l().div) assert.deepEqual(summen(d), Array(4).fill([1, 0, 0]), 'all the others have played too');
+  assert.equal(x.tu({ art: 'mans-start', n: 1, runde: 1, meine: [] }).ok, false, 'not on the same evening');
+  assert.equal(x.scorebug.specFor({ state: x.s, fx }).header[0], 'KICK OFF', 'it is over');
+});
+
+test('what a match brings, once, and what it leaves alone', () => {
+  const x = bereit(), felder = ['form', 'followers', 'morale', 'rating', 'season', 'potential', 'intl'];
+  x.bis(x.l().termine.tage[x.l().tag]);
+  const fx = x.partie(), alle = Object.values(fx.lineups).flat(), bild = () => JSON.stringify(alle.map((id) => felder.map((k) => spieler(x.s, id)[k]))), vorher = bild(), xp = spieler(x.s, ICH).strengthProgress, { abst, zaehler } = { abst: x.s.rlhu.abst, zaehler: JSON.stringify(x.s.rlhu.partner.zaehler) };
+  assert.equal(x.scorebug.specFor({ state: x.s, fx }).header[0], 'ULTIMATE LEAGUE');
+  for (const wir of [true, false, true, true]) x.engine.applyUserResult(x.s, fx, { wir }, x.rand);
+  assert.equal(bild(), vorher);
+  assert.ok(Math.abs(spieler(x.s, ICH).strengthProgress - xp - 0.1) < 1e-9, '100 XP');
+  assert.equal(x.s.rlhu.abst, abst + 4);
+  assert.equal(JSON.stringify(x.s.rlhu.partner.zaehler), zaehler);
+  assert.deepEqual([x.s.news.length, x.s.social.posts.length], [0, 0]);
+  assert.deepEqual([x.l().ergebnis.wir, x.l().ergebnis.sie, x.l().ergebnis.punkte, x.l().ergebnis.ich], [3, 1, 3, [4, 4, 0, 0]]);
+  const stand = JSON.stringify(x.l());
+  x.engine.simulateFixture(x.s, fx, x.rand);
+  assert.equal(JSON.stringify(x.l()), stand);
+  x.weiter();
+  assert.equal(x.l().ergebnis, null);
+});
+
+test('chemistry and knowledge count in the league, the bootcamp does not', () => {
+  const x = bereit();
+  x.bis(x.l().termine.tage[x.l().tag]);
+  const fx = x.partie(), rl = x.s.rlhu;
+  Object.assign(rl, { abst: 90, campBonus: { rest: 2, events: [] }, wissen: { [fx.awayId]: { wir: 90, sie: 90 } } });
+  assert.equal(R.bonus(x.s, rl, fx, ICH), 3);
+  rl.abst = 50;
+  assert.equal(R.bonus(x.s, rl, fx, ICH), 2);
+  assert.equal(R.bonus(x.s, rl, fx, fx.lineups[fx.awayId][0]), 1);
+  assert.equal(x.talk.boostFor(fx, ICH), 4);
+  assert.equal(R.bonus(x.s, rl, { ...fx, stage: 'scrim' }, ICH), 0);
+});
+
+test('giving up is a clear defeat without XP', () => {
+  const x = bereit();
+  x.bis(x.l().termine.tage[x.l().tag]);
+  const xp = spieler(x.s, ICH).strengthProgress, punkte = x.zeile()[3], verloren = x.zeile()[2];
+  x.engine.forfeitUserSeries(x.s, x.partie(), x.rand);
+  assert.deepEqual([x.zeile()[3], x.zeile()[2], x.l().ergebnis.sie, spieler(x.s, ICH).strengthProgress], [punkte, verloren + 1, 3, xp]);
+});
+
+test('without me the match is calculated, and the day goes on', () => {
+  const x = bereit(), tag = x.l().termine.tage[x.l().tag], n = x.l().tag;
+  spieler(x.s, ICH).absence = { until: tag };
+  x.bis(tag);
+  assert.equal(x.partie(), undefined);
+  assert.equal(x.l().tag, n + 1);
+});
+
+// ---- A whole season ----
+test('300 days at once are the same as day by day, apart from my own matches', () => {
+  const a = bereit(), b = bereit();
+  for (const x of [a, b]) x.s.fixtures = x.s.fixtures.filter((f) => f.played);
+  a.bis('2028-09-10', (fx) => { a.s.fixtures = a.s.fixtures.filter((f) => f !== fx); });
+  b.s.currentDate = '2028-09-10';
+  b.engine.nextUserSeries(b.s, b.rand);
+  const ohne = ({ offen, naechste, ergebnis, belegt, ...l }) => l;
+  assert.deepEqual(ohne(b.l()), ohne(a.l()));
+  assert.equal(b.l().ko, 4);
+});
+
+test('won through: champion, unbeaten, money, and one message for each', () => {
+  const x = bereit({ aenderung: (s) => { s.currentDate = '2028-01-25'; s.fixtures = []; } });
+  assert.deepEqual([x.l().tag, x.l().neu, x.l().div[0].g], [0, false, null]);
+  assert.deepEqual(x.weiter(), { stopped: 'rlhu' }, 'the first draw');
+  assert.match(x.post().at(-1), /^Ultimate League: /);
+  const geld = x.s.wallet.balance, div = L.divisionVon(x.l(), MEIN);
+  x.bis(x.l().termine.los2);
+  assert.equal(x.zeile()[2], 0);
+  assert.ok(x.l().titel.some((t) => t.k === 'ungeschlagen' && t.jahr === 2028 && t.div === div));
+  x.bis('2028-09-10');
+  assert.equal(x.l().titel.at(-1).k, 'meister');
+  assert.equal(x.l().titel.filter((t) => t.k === 'meister').length, 1);
+  assert.equal(x.s.wallet.balance - geld, x.l().titel.reduce((n, t) => n + L.praemie(t.k, t.div), 0));
+  assert.ok(x.s.inbox.some((m) => m.body.includes(L.titelText('meister', div, 2028))));
+  assert.deepEqual(x.l().div.map((d) => d.baum[3][0].slice(2).some((n) => n === 4)), [true, true], 'the final is a best of seven');
+  assert.deepEqual(x.logs, []);
+});
+
+test('who loses everything is out after the groups, the league goes on', () => {
+  const x = bereit({ aenderung: (s) => { s.currentDate = '2028-01-25'; s.fixtures = []; } });
+  const verliere = (fx) => { while (!fx.played) x.engine.applyUserResult(x.s, fx, { wir: false }, x.rand); };
+  x.bis('2028-09-10', verliere);
+  assert.deepEqual([x.zeile()[1], x.zeile()[3]], [0, 0]);
+  assert.equal(L.koPartie(x.div(), MEIN, 0), null);
+  assert.equal(x.l().ko, 4);
+  assert.ok(x.l().titel.every((t) => !['meister', 'finalist', 'ungeschlagen'].includes(t.k)));
+});
+
+test('a fault on a matchday does not stop partners and scrims', () => {
+  const x = bereit(), tag = x.l().termine.tage[x.l().tag];
+  x.l().div[0].tab = null;
+  spieler(x.s, ICH).absence = { until: tag };
+  x.bis(tag);
+  assert.equal(x.s.rlhu.partner.heute, tag);
+  assert.ok(x.logs.some((z) => z.startsWith(`Ultimate, ${tag}`)));
+});
+
+test('loading again on the day of the draw gives the same groups', () => {
+  const x = bereit({ aenderung: (s) => { s.currentDate = '2028-01-25'; s.fixtures = []; } }), kopie = JSON.parse(JSON.stringify(x.s));
+  x.weiter();
+  const y = start((s) => { for (const k of Object.keys(s)) delete s[k]; Object.assign(s, kopie); });
+  y.weiter();
+  assert.deepEqual(y.s.rlhu.liga, x.l());
+});
+
+// ---- Clubs and seasons ----
+test('another club takes over its own results, the open match is played without me', () => {
+  const x = bereit(), tag = x.l().termine.tage[x.l().tag];
+  x.bis(tag);
+  const n = x.l().tag, neu = x.l().div[1 - L.divisionVon(x.l(), MEIN)].c[0];
+  x.s.userTeamId = neu;
+  spieler(x.s, ICH).teamId = neu;
+  x.weiter();
+  assert.equal(x.l().offen, null);
+  assert.equal(x.l().tag, n + 1);
+  assert.equal(x.s.fixtures.some((f) => f.stage === 'league'), false);
+  assert.deepEqual(x.l().st, {}, 'another division, the statistics start at zero');
+  assert.ok(x.l().belegt.length > 0);
+  assert.equal(x.zeile(neu)[0], n + 1);
+});
+
+test('four go up, the last of every group goes down, nobody is lost over ten seasons', () => {
+  const x = bereit();
+  x.bis('2028-09-10');
+  const [a, b] = structuredClone(x.l().div), auf = b.baum[2].flatMap((m) => m.slice(0, 2)), ab = a.g.map((g) => L.ordnen(g, a.tab).at(-1));
+  const div = L.divisionVon(x.l(), MEIN);
+  x.engine.startNextSeason(x.s, x.rand);
+  const l = x.l();
+  assert.deepEqual(x.logs, []);
+  for (const id of auf) assert.ok(l.div[0].c.includes(id));
+  for (const id of ab) assert.ok(l.div[1].c.includes(id));
+  assert.deepEqual([l.season, l.jahr, l.tag, l.ko, l.div[0].g, l.div.map((d) => d.c.length)], [3, 2029, 0, 0, null, [32, 32]]);
+  assert.equal(l.historie.length, 1);
+  assert.deepEqual([l.historie[0].season, l.historie[0].div], [2, div]);
+  for (let i = 0; i < 10; i++) {
+    const weg = x.s.teams.find((c) => c.id >= 100).id, id = 900 + i;
+    x.s.teams = x.s.teams.filter((c) => c.id !== weg);
+    x.s.teams.push({ id, name: `Neu ${i}`, region: 'na', playerIds: [1, 2, 3].map((k) => 9000 + i * 10 + k) });
+    for (const p of x.s.teams.at(-1).playerIds) x.s.players.push(person(p, `N${p}`, id, 75));
+    x.engine.startNextSeason(x.s, x.rand);
+    assert.equal(einmal(x.l()), 64, `season ${i}`);
+    assert.deepEqual(x.l().div.map((d) => d.c.length), [32, 32]);
+  }
+  assert.deepEqual(x.logs, []);
+  assert.equal(x.l().historie.length, 11);
+});
+
+test('the season of the hub starts even if the league fails', () => {
+  const x = bereit();
+  x.l().div = null;
+  assert.equal(x.engine.startNextSeason(x.s, x.rand), '');
+  assert.equal(x.s.season, 3);
+  assert.equal(x.s.rlhu.heute, '2028-10-01');
+  assert.ok(x.logs.length > 0);
+});

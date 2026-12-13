@@ -6,7 +6,7 @@ function erstelle({ R, M, post, satz, neuePartie, grantXp, geldDazu }) {
   const VORGESCHICHTE = [4, 24]; // months and days the ranking has already been running
   const monat = (tag) => tag.slice(0, 7);
   const ich = (state) => state.userPlayerId;
-  const gemischt = (state, ...teile) => M.wuerfel(state.startDate, 'mans', ...teile);
+  const gemischt = (state, ...teile) => R.wuerfel(state.startDate, 'mans', ...teile);
 
   // ---- The people of the region ----
   function anfangen(state, m, region) {

@@ -95,6 +95,18 @@ test('duel titles: keys and real title IDs', () => {
   assert.equal(new Set(t.map((x) => x.key)).size, t.length);
 });
 
+test('titles of the Ultimate League stand next to the others, but are never put on by themselves', () => {
+  const ohne = lade(), titel = [{ k: 'meister', div: 0, jahr: 2028, season: 2, datum: '2028-09-02', text: 'ULTIMATE LEAGUE 2028 CHAMPION' }, { k: 'mvp', div: 1, jahr: 2027, season: 1, datum: '2027-07-20', text: 'DIVISION 2 2027 MVP' }];
+  const p = lade((s) => { s.rlhu = { liga: { titel } }; }), eigene = p.titel.filter((t) => t.key.startsWith('rlhu:liga:'));
+  assert.deepEqual(eigene.map((t) => [t.key, t.id, t.text, t.stufe, t.saison]), [
+    ['rlhu:liga:mvp:1:2027', 'RLCS_2026_Regional_Champion', 'DIVISION 2 2027 MVP', 1, 1], ['rlhu:liga:meister:0:2028', 'RLCS_2026_World_Champion', 'ULTIMATE LEAGUE 2028 CHAMPION', 5, 2],
+  ]);
+  assert.deepEqual(p.titel.filter((t) => !eigene.includes(t)), ohne.titel);
+  assert.equal(p.aktiv, ohne.aktiv);
+  assert.deepEqual(lade((s) => { s.rlhu = { plan: [] }; }).titel, ohne.titel);
+  assert.equal(lade((s) => { s.rlhu = { liga: { titel } }; s.locker = { title: 'rlhu:liga:mvp:1:2027' }; }).aktiv, 'rlhu:liga:mvp:1:2027');
+});
+
 test('3v3 titles the hub never awarded are added from earlier seasons', () => {
   const p = lade((s) => { s.players[0].titles = [{ k: 'regional_champion', y: 2027 }]; });
   assert.deepEqual(p.titel.filter((t) => t.modus === '3v3').map((t) => [t.key, t.text, t.turnier, t.saison]), [

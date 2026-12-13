@@ -68,6 +68,16 @@ function zufall(text) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 const wurf = (state, ...teile) => zufall([state.startDate, ...teile].join('|'));
+// A whole row of random numbers, always the same one for the same words.
+function wuerfel(...teile) {
+  let s = Math.floor(zufall(teile.join('|')) * 4294967296);
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 // Does a running partner of the player or the club bring this benefit? (partner.js, marken.js)
 const hat = (rl, vorteil) => !!(rl && rl.partner) && [rl.partner.ich, rl.partner.club].some((x) => x.plaetze.some((v) => v && v.st === 'laeuft' && v.v === vorteil));
@@ -126,6 +136,7 @@ function planbar(state, rl, tag, kosten, ohneId, vorlauf = 2) {
   if (sperre(state, tag)) return 'locked';
   if (rl.camp && rl.camp.montag === montag(tag)) return 'camp';
   if (rl.plan.some((e) => e.id !== ohneId && e.tag === tag && belegt(e))) return 'taken';
+  if (rl.liga && (rl.liga.belegt || []).includes(tag)) return 'league';
   if (abwesend(state, tag)) return 'away';
   return abende(rl, tag, ohneId) + kosten > abendeWoche(rl) ? 'evenings' : null;
 }
@@ -167,14 +178,14 @@ function scrimErtrag(bo, fokus, selbst, rl) {
 
 const bonusStufe = (abst) => STUFEN.filter((s) => abst >= s).length;
 
-// Extra strength for one player in one match. Only counts in 3v3 RLCS matches of my club.
+// Extra strength for one player in one match. Only counts in 3v3 RLCS matches of my club, and in the league without the bootcamp.
 function bonus(state, rl, fx, playerId) {
-  const ich = state.userTeamId;
-  if (!fx || fx.eventId == null || fx.duelId != null || fx.wcId != null || fx.kickoff || (fx.homeId !== ich && fx.awayId !== ich)) return 0;
+  const ich = state.userTeamId, liga = !!fx && fx.rlhu != null && fx.stage === 'league';
+  if (!fx || (!liga && (fx.eventId == null || fx.duelId != null || fx.wcId != null || fx.kickoff)) || (fx.homeId !== ich && fx.awayId !== ich)) return 0;
   const gegner = fx.homeId === ich ? fx.awayId : fx.homeId, w = rl.wissen[gegner] || { wir: 0, sie: 0 };
   const in_ = (id) => ((club(state, id) || {}).playerIds || []).includes(playerId);
   // Scrims bring +3 at most, a bootcamp one more.
-  const camp = rl.campBonus && (rl.campBonus.rest > 0 || rl.campBonus.events.includes(fx.eventId)) ? 1 : 0;
+  const camp = !liga && rl.campBonus && (rl.campBonus.rest > 0 || rl.campBonus.events.includes(fx.eventId)) ? 1 : 0;
   if (in_(ich)) return Math.min(3, bonusStufe(rl.abst) + (w.wir >= 80 ? 1 : 0)) + camp;
   return in_(gegner) && w.sie >= 80 ? 1 : 0;
 }
@@ -429,7 +440,7 @@ function pruefe(state, e) {
 
 module.exports = {
   GASTGEBER, ABST_START, RIVALE_SHOW, RIVALE_WORT, TEXT, LAENGE, FOKUS, STUFEN, HYPE, ABENDE, ABENDE_WOCHE, WOCHEN, OFFEN, GRUENDE,
-  plusTage, tageBis, montag, zufall, spieler, club, meinClub, kader, staerke, partner, aufstellung, fehlt, verfuegbar,
+  plusTage, tageBis, montag, zufall, wuerfel, spieler, club, meinClub, kader, staerke, partner, aufstellung, fehlt, verfuegbar,
   turniere, sperre, freiAb, saisonEnde, letzterTag, abende, planbar, hat, geldMal, abendeWoche, CAMPS, CAMP_PAUSE, CAMP_VERTRAUEN, campPreis, campWochen, campErtrag, abwesend,
   gruppe, scrimClubs, laune, scrimChance, scrimErtrag, bonusStufe, bonus,
   begegnungen, rivalenPunkte, bilanzen, rivalitaet, rivalenListe, istRivale, postPunkte, pauseBis, showFrei, PAUSE, ZOFF_MAX, ZOFF_WOCHE, STAND, gegnerMoeglich, rangStart, rangPflegen, rangWoche, rangNachShow, rangPlatz, duo,

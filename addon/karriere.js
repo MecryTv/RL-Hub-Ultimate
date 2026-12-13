@@ -220,17 +220,23 @@ function gespielteTurniere(state, saisons) {
 }
 
 // Titles the hub does not know: 1v1, 2v2 and 3v3 from earlier seasons. titel.js brings them into the game.
+// Titles of the Ultimate League (liga-ablauf.js). Rocket League has no look of its own for them, they borrow that of an RLCS title.
+const ligaTitel = (state) => ((state.rlhu && state.rlhu.liga && state.rlhu.liga.titel) || []).map((t) => {
+  const art = TITEL[t.k === 'meister' ? 'worlds_champion' : 'regional_champion'];
+  return { key: `rlhu:liga:${t.k}:${t.div}:${t.jahr}`, id: art.id, text: t.text, modus: 'League', stufe: art.stufe, jahr: t.jahr, saison: t.season, turnier: 'Ultimate League', datum: t.datum };
+});
+
 function zusatzTitel(state, archiv) {
   const spieler = (state.players || []).find((p) => p.id === state.userPlayerId);
   if (!spieler) return [];
-  return [...clubTitel(spieler, gespielteTurniere(state, saisonsVon(state, archiv))).filter((t) => t.nachgetragen), ...duelTitel(state, archiv)];
+  return [...clubTitel(spieler, gespielteTurniere(state, saisonsVon(state, archiv))).filter((t) => t.nachgetragen), ...duelTitel(state, archiv), ...ligaTitel(state)];
 }
 
 function profil(state, archiv, { starter } = {}) {
   const saisons = saisonsVon(state, archiv);
   const gespielt = gespielteTurniere(state, saisons);
   const eigener = ichVon(state, saisons, gespielt);
-  const titel = eigener && [...clubTitel(eigener.spieler, gespielt), ...duelTitel(state, archiv)]
+  const titel = eigener && [...clubTitel(eigener.spieler, gespielt), ...duelTitel(state, archiv), ...ligaTitel(state)]
     .sort((a, b) => String(a.datum).localeCompare(String(b.datum)) || a.stufe - b.stufe);
   return { ich: eigener, team: teamVon(state, saisons, starter), titel, aktiv: titel && aktiverTitel(state, titel) };
 }

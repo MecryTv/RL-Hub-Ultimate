@@ -19,16 +19,6 @@ module.exports = (R) => {
   const rang = (mmr) => RAENGE.find(([, ab]) => mmr >= ab)[0];
   const erwartet = (a, b) => 1 / (1 + 10 ** ((b - a) / 400)); // from MMR
   const siegchance = (a, b) => 1 / (1 + 10 ** ((b - a) / 11)); // from strength, fitted to the hub's own best of 3
-  // A row of random numbers that is always the same for the same words.
-  function wuerfel(...teile) {
-    let s = Math.floor(R.zufall(teile.join('|')) * 4294967296);
-    return () => {
-      s = (s + 0x6d2b79f5) >>> 0;
-      let t = Math.imul(s ^ (s >>> 15), 1 | s);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
 
   // ---- Table ----
   const zeile = (ich) => (ich ? [START, 0, 0, 0] : [START, 0, 0]);
@@ -111,7 +101,7 @@ module.exports = (R) => {
     const heute = state.currentDate, { tab } = rl.mans, ich = R.spieler(state, state.userPlayerId);
     const person = (p) => ({ id: p.id, s: kraft(p), c: p.teamId, r: tab[p.id][n - 1][0] });
     const andere = leute(state, rl.mans.region).filter((p) => tab[p.id] && R.verfuegbar(p, heute)).map(person);
-    return andere.length < 2 * n - 1 ? null : lobby(andere, person(ich), n, wuerfel(state.startDate, 'mans', heute, runden(rl, heute) + 1, n));
+    return andere.length < 2 * n - 1 ? null : lobby(andere, person(ich), n, R.wuerfel(state.startDate, 'mans', heute, runden(rl, heute) + 1, n));
   }
   // null: a round can start right now. Otherwise the reason and the next day with a free evening.
   function zu(state, rl) {
@@ -127,6 +117,6 @@ module.exports = (R) => {
 
   return {
     MODI, START, EINSTUFUNG, RUNDEN, VERLASSEN, MINDESTENS, PREIS, XP, REIHE, RAENGE,
-    rang, erwartet, siegchance, wuerfel, neu, eingestuft, schritt, runde, verlassen, liste, neuerMonat, lobby, bester, wahl, teile, tag, kraft, region, leute, runden, lobbyHeute, zu,
+    rang, erwartet, siegchance, neu, eingestuft, schritt, runde, verlassen, liste, neuerMonat, lobby, bester, wahl, teile, tag, kraft, region, leute, runden, lobbyHeute, zu,
   };
 };

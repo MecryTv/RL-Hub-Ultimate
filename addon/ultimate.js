@@ -6,6 +6,7 @@ const R = require('./regeln.js');
 const { MARKEN } = require('./marken.js');
 const P = require('./partner.js')(R, MARKEN);
 const M = require('./mans.js')(R);
+const L = require('./liga.js')(R);
 const { erstelle } = require('./partner-ablauf.js');
 
 const ENGINE = ['advance', 'nextUserSeries', 'startNextSeason', 'setDayNote', 'applyUserResult', 'simulateFixture', 'simulateNextGame', 'forfeitUserSeries', 'talkBoostFor', 'userSideId', 'grantXp', 'postTweet', 'pushNews', 'handleFor'];
@@ -82,7 +83,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   function zustaendig(state, fx) {
     if (!fx || fx.rlhu == null || !aktiv(state)) return null;
     const e = eintrag(state, fx.rlhu);
-    if (!e) return mans.zustaendig(state, state.rlhu, fx);
+    if (!e) return mans.zustaendig(state, state.rlhu, fx) || liga.zustaendig(state, state.rlhu, fx);
     return {
       geheim: e.art === 'scrim', titel: e.art === 'scrim' ? 'SCRIM' : `${R.GASTGEBER} SHOWMATCH`.toUpperCase(),
       // The tab has promised these numbers. The match changes the followers they are based on.
@@ -193,8 +194,10 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   const ablauf = erstelle({ R, P, MARKEN, engine, post, satz, t, log });
 
   const geldDazu = (state, n) => { if (state.wallet) state.wallet.balance += n; };
-  // ---- Mans ----
-  const mans = require('./mans-ablauf.js').erstelle({ R, M, post, satz, neuePartie, grantXp: (state, n) => alt.grantXp(state, n), geldDazu });
+  // ---- Mans and league ----
+  const grantXp = (state, n) => alt.grantXp(state, n);
+  const mans = require('./mans-ablauf.js').erstelle({ R, M, post, satz, neuePartie, grantXp, geldDazu });
+  const liga = require('./liga-ablauf.js').erstelle({ R, L, post, satz, neuePartie, grantXp, geldDazu, abstimmen: (rl, n) => { rl.abst = begrenzt(rl.abst + n); } });
 
   // ---- Bootcamp ----
   // anteil: how much of the price comes back
@@ -233,6 +236,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     if (rl.camp) campAbsagen(state, rl, 1, R.TEXT.weg.club);
     ablauf.clubWechsel(rl);
     mans.clubWechsel(state, rl);
+    liga.clubWechsel(state, rl);
   }
   // Checks everything that is still open against today. true: the player should have a look.
   function pruefen(state, rl) {
@@ -264,6 +268,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       if (R.montag(rl.heute) === rl.heute) versuch(() => woche(state, rl, rl.heute));
       versuch(() => camp(state, rl, rl.heute));
       versuch(() => ablauf.tag(state, rl, rl.heute));
+      if (rl.liga) versuch(() => liga.tag(state, rl, rl.heute));
       if (rl.mans) versuch(() => mans.tag(state, rl, rl.heute));
     }
     versuch(() => posts(state, rl));
@@ -299,7 +304,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     versuch(() => {
       if (!aktiv(state)) return;
       for (const f of ABGLEICH) versuch(() => f(state, state.rlhu));
-      ablauf.ergebnisse(state, state.rlhu, state.currentDate);
+      versuch(() => ablauf.ergebnisse(state, state.rlhu, state.currentDate));
+      versuch(() => liga.abschliessen(state, state.rlhu));
     });
     const r = alt.startNextSeason.call(this, state, ...rest);
     versuch(() => {
@@ -308,7 +314,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       for (const e of rl.plan) if (R.OFFEN.includes(e.st)) absagen(state, e, 'season');
       clubWechsel(state, rl);
       if (rl.camp) campAbsagen(state, rl, 1, R.TEXT.weg.season);
-      while (rl.heute < state.currentDate) { rl.heute = R.plusTage(rl.heute, 1); ablauf.tag(state, rl, rl.heute); if (rl.mans) versuch(() => mans.tag(state, rl, rl.heute)); }
+      versuch(() => liga.neueSaison(state, rl));
+      while (rl.heute < state.currentDate) { rl.heute = R.plusTage(rl.heute, 1); ablauf.tag(state, rl, rl.heute); if (rl.liga) versuch(() => liga.tag(state, rl, rl.heute)); if (rl.mans) versuch(() => mans.tag(state, rl, rl.heute)); }
       rl.heute = state.currentDate;
       rl.partner.serien = [];
       rl.campBonus.events = [];
@@ -500,7 +507,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       campAbsagen(state, rl, 0.5, null);
       return { ok: true };
     },
-    ...Object.fromEntries(Object.entries({ ...ablauf.aktionen, ...mans.aktionen }).map(([art, f]) => [art, (state, rl, daten) => (f(state, rl, daten) ? { ok: true } : nein(GEHT_NICHT))])),
+    ...Object.fromEntries(Object.entries({ ...ablauf.aktionen, ...mans.aktionen, ...liga.aktionen }).map(([art, f]) => [art, (state, rl, daten) => (f(state, rl, daten) ? { ok: true } : nein(GEHT_NICHT))])),
   };
   engine.setDayNote = function (state, tag, text, ...rest) {
     merke(state);

@@ -74,7 +74,7 @@ test('a captain prefers a club mate, up to 40 points', () => {
 
 // ---- The ranking of a region over half a year ----
 function halbesJahr(saat, staerke) {
-  const z = M.wuerfel('test', saat, staerke), leute = Array.from({ length: 120 }, (_, i) => ({ id: i + 2, s: i < 12 ? 78 + i : 45 + Math.round((z() + z() + z()) / 3 * 46) })), tab = Object.fromEntries(leute.map((x) => [x.id, M.neu(false)]));
+  const z = R.wuerfel('test', saat, staerke), leute = Array.from({ length: 120 }, (_, i) => ({ id: i + 2, s: i < 12 ? 78 + i : 45 + Math.round((z() + z() + z()) / 3 * 46) })), tab = Object.fromEntries(leute.map((x) => [x.id, M.neu(false)]));
   const jede = (n, f) => { for (let i = 0; i < n; i++) f(i); }, monat = () => { jede(24, () => M.tag(tab, leute, z)); };
   jede(4, () => { monat(); M.neuerMonat(tab); });
   tab[1] = M.neu(true);

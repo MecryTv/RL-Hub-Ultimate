@@ -1,0 +1,260 @@
+'use strict';
+// The Ultimate League in the hub's main process: draws, matchdays, the tree, titles, the next season. The rules are in liga.js.
+// Everything is in rl.liga, from the first visit of the page on. My own matches are friendlies of the hub (rlhu 'l1', 'l2' and so on), all others are calculated.
+
+function erstelle({ R, L, post, satz, neuePartie, grantXp, geldDazu, abstimmen }) {
+  const ich = (state) => state.userPlayerId, GRUPPE = 'ABCD', LIGA = 'Ultimate League';
+  const gemischt = (state, l, ...teile) => R.wuerfel(state.startDate, 'liga', l.season, ...teile);
+  const clubs = (state) => { const alle = new Map(L.welt(state).map((c) => [c.id, c])); return (id) => alle.get(id) || { id, s: 50, p: [] }; };
+  const meine = (state, l) => L.divisionVon(l, state.userTeamId);
+  const name = (state, id) => (R.club(state, id) || {}).name || '?';
+
+  // ---- Season ----
+  function saison(state, l, divisionen) {
+    const termine = divisionen.every((c) => c.length >= L.MINDESTENS) ? L.termine(R.turniere(state)) : null;
+    Object.assign(l, {
+      season: state.season, jahr: termine ? Number(termine.ko[3].slice(0, 4)) : null, termine, div: divisionen.map((c) => ({ c, g: null, folge: null, tab: null, baum: null })),
+      st: {}, tag: 0, ko: 0, letzte: [], offen: null, ergebnis: null, gesehen: { los1: false, los2: false }, belegt: [], neu: false,
+    });
+    l.stDiv = meine(state, l);
+  }
+  // A matchday does not land on an evening that is already planned, only possible when the league begins in the middle of a season.
+  function ausweichen(state, rl, l) {
+    const voll = (d) => R.sperre(state, d) || rl.plan.some((e) => e.tag === d && [...R.OFFEN, 'played'].includes(e.st)) || ((rl.mans || {}).tage || []).includes(d);
+    const alle = () => [...l.termine.tage, ...l.termine.ko, l.termine.los2];
+    for (const liste of [l.termine.tage, l.termine.ko]) {
+      liste.forEach((d, i) => {
+        if (d < state.currentDate || !voll(d)) return;
+        const neu = [1, 2, 3, 4, 5].map((n) => R.plusTage(d, n)).find((x) => !voll(x) && !alle().includes(x));
+        if (neu) liste[i] = neu;
+      });
+    }
+  }
+  function anlegen(state, rl) {
+    const welt = L.welt(state);
+    if (!R.meinClub(state) || !welt.length) return false;
+    const l = { v: 1, heute: state.currentDate, naechste: 1, titel: [], historie: [] };
+    saison(state, l, L.einteilen(welt));
+    if (l.termine) {
+      ausweichen(state, rl, l);
+      const { los1, tage, los2, ko } = l.termine, heute = state.currentDate;
+      // What has already been played is calculated, also for my club, and brings no titles.
+      if (los1 <= heute) gruppen(state, l);
+      while (l.tag < L.SPIELTAGE && tage[l.tag] < heute) spieltag(state, l);
+      if (los2 <= heute) baum(state, l);
+      while (l.div[0].baum && l.ko < 4 && ko[l.ko] < heute) runde(state, l);
+      l.neu = l.tag > 0;
+      // Titles only for what is still to come.
+      Object.assign(l, { verpasst: l.tag >= L.SPIELTAGE, fertig: l.ko === 4 });
+    }
+    rl.liga = l;
+    belegen(state, l);
+    if (l.termine) partieHeute(state, rl, state.currentDate);
+    return true;
+  }
+  // The days with a match of my club, for the planner of scrims and Mans. Until the second draw every day of the tree counts.
+  function belegen(state, l) {
+    const d = l.div[meine(state, l)], id = state.userTeamId;
+    if (!l.termine || !d) { l.belegt = []; return; }
+    const { tage, ko } = l.termine;
+    l.belegt = [...(l.ergebnis ? [l.heute] : []), ...tage.filter((_, k) => k >= l.tag && (!d.g || L.gegnerAm(d, id, k) != null)), ...ko.filter((_, r) => r >= l.ko && (!d.baum || L.koPartie(d, id, l.ko)))];
+  }
+
+  // ---- Draws ----
+  function gruppen(state, l) {
+    const von = clubs(state);
+    l.div.forEach((d, i) => {
+      Object.assign(d, L.gruppenLosen(d.c.map(von), gemischt(state, l, 'los1', i)));
+      d.tab = Object.fromEntries(d.c.map((id) => [id, L.neueZeile()]));
+    });
+  }
+  function baum(state, l) {
+    l.div.forEach((d, i) => {
+      const paare = L.baumLosen(d.g.map((g) => L.ordnen(g, d.tab).slice(0, L.WEITER)), gemischt(state, l, 'los2', i));
+      d.baum = [paare.map(([a, b]) => [a, b, null, null]), ...[4, 2, 1].map((n) => Array.from({ length: n }, () => [null, null, null, null]))];
+    });
+  }
+
+  // ---- Matchdays ----
+  function zaehlen(l, e) {
+    for (const [id, z] of Object.entries(e.z)) { const x = (l.st[id] ||= [0, 0, 0, 0, 0]); z.forEach((n, i) => { x[i] += n; }); }
+    if (e.mvp != null && l.st[e.mvp]) l.st[e.mvp][4]++;
+  }
+  const passt = (e, a, b) => !!e && ((e.a === a && e.b === b) || (e.a === b && e.b === a));
+  // Plays the next matchday in the whole world. eigene: the result of my own match if I have played it.
+  function spieltag(state, l, eigene) {
+    const von = clubs(state), k = l.tag, mein = meine(state, l), zeilen = [];
+    l.div.forEach((d, i) => d.g.forEach((g, gi) => (L.spielplan(g.length)[k] || []).forEach(([x, y], n) => {
+      const a = g[x], b = g[y], e = i === mein && passt(eigene, a, b) ? eigene : L.partie(von(a), von(b), gemischt(state, l, 'tag', k, i, gi, n));
+      L.eintragen(d.tab, e);
+      if (i === mein) zaehlen(l, e);
+      if (i === mein && g.includes(state.userTeamId)) zeilen.push([e.a, e.b, e.sa, e.sb]);
+    })));
+    l.letzte.push(zeilen);
+    l.tag++;
+  }
+  function runde(state, l, eigene) {
+    const von = clubs(state), r = l.ko, mein = meine(state, l);
+    l.div.forEach((d, i) => d.baum[r].forEach((m, n) => {
+      const e = i === mein && passt(eigene, m[0], m[1]) ? eigene : L.partie(von(m[0]), von(m[1]), gemischt(state, l, 'ko', r, i, n), L.SIEGE[r]), gedreht = e.a !== m[0];
+      [m[2], m[3]] = gedreht ? [e.sb, e.sa] : [e.sa, e.sb];
+      if (r < 3) d.baum[r + 1][n >> 1][n % 2] = m[2] > m[3] ? m[0] : m[1];
+    }));
+    l.ko++;
+  }
+  // After a day: what follows from it.
+  function danach(state, rl) {
+    const l = rl.liga, i = meine(state, l), d = l.div[i], id = state.userTeamId;
+    belegen(state, l);
+    if (!d) return;
+    if (l.tag === L.SPIELTAGE && !l.einzeln) {
+      l.einzeln = true;
+      const schluessel = Object.keys(L.TITEL).filter((k) => L.TITEL[k].feld && L.beste(l.st, L.TITEL[k].feld)[0] === ich(state));
+      if (L.gruppeVon(d, id) >= 0 && d.tab[id][0] > 0 && !d.tab[id][2]) schluessel.push('ungeschlagen');
+      if (!l.verpasst) verleihen(state, l, i, schluessel);
+    }
+    if (l.ko === 4 && !l.fertig) {
+      l.fertig = true;
+      const m = L.koPartie(d, id, 3);
+      if (m) verleihen(state, l, i, [(m[0] === id) === (m[2] > m[3]) ? 'meister' : 'finalist']);
+    }
+  }
+  function verleihen(state, l, div, schluessel) {
+    if (!schluessel.length) return;
+    const geld = schluessel.reduce((n, k) => n + L.praemie(k, div), 0) * R.geldMal(state);
+    for (const k of schluessel) l.titel.push({ k, div, jahr: l.jahr, season: l.season, datum: state.currentDate, text: L.titelText(k, div, l.jahr) });
+    geldDazu(state, geld);
+    post(state, satz('Ultimate League: you won a title'), ...schluessel.map((k) => satz('{title}.', { title: L.titelText(k, div, l.jahr) })), satz('Your prize money is {m}.', { m: geld }), satz('You can pick your title in your profile.'));
+  }
+
+  // ---- My own match ----
+  const partieVon = (state, l) => (l.offen && state.fixtures.find((f) => f.rlhu === l.offen.id)) || null;
+  // On the morning of the day. true if there is one, otherwise the day can be calculated.
+  function partieHeute(state, rl, heute) {
+    const l = rl.liga, d = l.div[meine(state, l)], k = l.termine.tage.indexOf(heute), r = l.termine.ko.indexOf(heute), mein = state.userTeamId;
+    if (!d || heute !== state.currentDate || R.sperre(state, heute)) return false;
+    const m = r >= 0 && r === l.ko ? L.koPartie(d, mein, r) : null, gegner = m ? (m[0] === mein ? m[1] : m[0]) : k >= 0 && k === l.tag ? L.gegnerAm(d, mein, k) : null;
+    if (gegner == null || !R.verfuegbar(R.spieler(state, ich(state)), heute)) return false;
+    // The best three who are there. If that is not enough, the next best ones play anyway.
+    const drei = (id) => { const alle = R.kader(state, id); return [...alle.filter((p) => R.verfuegbar(p, heute)), ...alle.filter((p) => !R.verfuegbar(p, heute))].map((p) => p.id); };
+    const wir = [ich(state), ...drei(mein).filter((id) => id !== ich(state))].slice(0, 3), sie = drei(gegner).slice(0, 3);
+    if (wir.length < 3 || sie.length < 3) return false;
+    const id = `l${l.naechste++}`, fx = neuePartie(state, { rlhu: id, date: heute, bestOf: m ? L.SIEGE[r] * 2 - 1 : 5, stage: 'league', homeId: mein, awayId: gegner, teamSize: 3, lineups: { [mein]: wir, [gegner]: sie } });
+    l.offen = { id, fx: fx.id, art: m ? 'ko' : 'tag', n: m ? r : k };
+    return true;
+  }
+  function entfernen(state, l) {
+    const fx = partieVon(state, l);
+    if (fx) state.fixtures.splice(state.fixtures.indexOf(fx), 1);
+    l.offen = null;
+  }
+  const weiter = (state, l, art, eigene) => (art === 'ko' ? runde : spieltag)(state, l, eigene);
+  function buchen(state, rl, e, selbst) {
+    const l = rl.liga, { art, n } = l.offen, gewonnen = e.sa > e.sb, d = l.div[meine(state, l)];
+    l.offen = null;
+    weiter(state, l, art, e);
+    l.ergebnis = { art, n, gegner: e.b, wir: e.sa, sie: e.sb, punkte: art === 'tag' ? L.PUNKTE[Math.min(e.sa, e.sb)][gewonnen ? 0 : 1] : null, ich: e.z[ich(state)] || null, mvp: e.mvp, div: l.div.indexOf(d) };
+    if (selbst != null) {
+      grantXp(state, Math.round((gewonnen ? L.XP.sieg : L.XP.niederlage) * (selbst ? 1 : 0.5)));
+      abstimmen(rl, L.ABSTIMMUNG);
+    }
+    danach(state, rl);
+  }
+  function ergebnis(state, rl, fx) {
+    const z = {};
+    let ta = 0, tb = 0;
+    for (const g of fx.games) {
+      ta += g.homeGoals || 0;
+      tb += g.awayGoals || 0;
+      for (const x of [...(g.homeLines || []), ...(g.awayLines || [])]) { const y = (z[x.id] ||= [0, 0, 0, 0]); y[0]++; y[1] += x.goals || 0; y[2] += x.assists || 0; y[3] += x.saves || 0; }
+    }
+    buchen(state, rl, { a: fx.homeId, b: fx.awayId, sa: fx.homeWins, sb: fx.awayWins, ta, tb, z, mvp: fx.mvpId >= 0 ? fx.mvpId : null }, !!fx.userPlayed);
+  }
+  // Given up with the hub's button: lost without winning a game.
+  function aufgeben(state, rl, fx) { buchen(state, rl, { a: fx.homeId, b: fx.awayId, sa: 0, sb: (fx.bestOf + 1) / 2, ta: 0, tb: 0, z: {}, mvp: null }, null); }
+
+  // ---- One day ----
+  // true: a draw, the player should have a look
+  function tag(state, rl, heute) {
+    const l = rl.liga;
+    if (heute <= l.heute) return false;
+    // Left open without the add-on, or the player's club has no match any more.
+    if (l.offen) { const { art } = l.offen; entfernen(state, l); weiter(state, l, art); danach(state, rl); }
+    Object.assign(l, { heute, ergebnis: null });
+    if (!l.termine) return false;
+    const { los1, tage, los2, ko } = l.termine, d = () => l.div[meine(state, l)], mein = state.userTeamId;
+    let schau = false;
+    if (heute === los1 && !l.div[0].g) {
+      gruppen(state, l);
+      belegen(state, l);
+      const g = L.gruppeVon(d(), mein);
+      schau = g >= 0;
+      if (schau) post(state, satz('Ultimate League: the groups are drawn'), satz('You are in group {x} of division {n}, with {names}.', { x: GRUPPE[g], n: meine(state, l) + 1, names: d().g[g].filter((id) => id !== mein).map((id) => name(state, id)).join(', ') }), satz('The first matchday is on {date}.', { date: tage[0] }));
+    }
+    if (heute === los2 && l.tag >= L.SPIELTAGE && !l.div[0].baum) {
+      baum(state, l);
+      belegen(state, l);
+      const m = L.koPartie(d(), mein, 0);
+      schau = !!d();
+      if (m) post(state, satz('Ultimate League: the bracket is drawn'), satz('In the round of 16 you play against {name} on {date}.', { name: name(state, m[0] === mein ? m[1] : m[0]), date: ko[0] }));
+      else if (d()) post(state, satz('Ultimate League: the bracket is drawn'), satz('You are not in it this time.'));
+    }
+    const art = heute === tage[l.tag] && l.div[0].g ? 'tag' : heute === ko[l.ko] && l.div[0].baum ? 'ko' : null;
+    if (art && !partieHeute(state, rl, heute)) { weiter(state, l, art); danach(state, rl); }
+    return schau;
+  }
+
+  // ---- New club, new season ----
+  function clubWechsel(state, rl) {
+    const l = rl.liga;
+    if (!l) return;
+    // rl.clubId is already the new one, the open match still belongs to the old one.
+    if (l.offen) { const { art } = l.offen; entfernen(state, l); weiter(state, l, art); }
+    const neu = meine(state, l);
+    if (neu !== l.stDiv) l.st = {};
+    l.stDiv = neu;
+    danach(state, rl);
+  }
+  // Right before the hub clears its matches. Normally everything is over by then.
+  function abschliessen(state, rl) {
+    const l = rl.liga;
+    if (!l || !l.termine) return;
+    if (l.offen) { const { art } = l.offen; entfernen(state, l); weiter(state, l, art); danach(state, rl); }
+    if (!l.div[0].g) gruppen(state, l);
+    while (l.tag < L.SPIELTAGE) { spieltag(state, l); danach(state, rl); }
+    if (!l.div[0].baum) baum(state, l);
+    while (l.ko < 4) { runde(state, l); danach(state, rl); }
+  }
+  function neueSaison(state, rl) {
+    const l = rl.liga;
+    if (!l || l.season === state.season) return;
+    const alt = l.div, i = meine(state, l), d = alt[i], mein = state.userTeamId;
+    if (d && d.baum) {
+      const g = L.gruppeVon(d, mein), letzte = [3, 2, 1, 0].find((r) => L.koPartie(d, mein, r)), m = letzte === 3 && L.koPartie(d, mein, 3);
+      l.historie = [...l.historie, { season: l.season, div: i, platz: L.ordnen(d.g[g], d.tab).indexOf(mein) + 1, runde: letzte ?? null, meister: !!m && (m[0] === mein) === (m[2] > m[3]) }].slice(-20);
+    }
+    const welt = L.welt(state), auf = (x) => (x.baum ? x.baum[2].flatMap((p) => [p[0], p[1]]) : []), ab = (x) => (x.baum ? x.g.map((g) => L.ordnen(g, x.tab).at(-1)) : []);
+    saison(state, l, welt.length ? L.neuEinteilen(alt.map((x) => ({ c: x.c, hoch: auf(x), runter: ab(x) })), welt) : alt.map((x) => x.c));
+    Object.assign(l, { verpasst: false, einzeln: false, fertig: false, heute: state.currentDate });
+    belegen(state, l);
+  }
+
+  const aktionen = {
+    liga: (state, rl) => !!rl.liga || anlegen(state, rl),
+    // The player has seen a draw ('los1', 'los2') or the page for the first visit ('neu').
+    'liga-gesehen'(state, rl, { was }) {
+      const l = rl.liga;
+      if (!l || !['los1', 'los2', 'neu'].includes(was)) return false;
+      if (was === 'neu') l.neu = false; else l.gesehen[was] = true;
+      return true;
+    },
+  };
+  const zustaendig = (state, rl, fx) => {
+    const o = rl.liga && rl.liga.offen;
+    return o && o.id === fx.rlhu ? { geheim: true, titel: LIGA.toUpperCase(), fertig: () => ergebnis(state, rl, fx), aus: () => aufgeben(state, rl, fx) } : null;
+  };
+
+  return { tag, clubWechsel, abschliessen, neueSaison, aktionen, zustaendig };
+}
+
+module.exports = { erstelle };

@@ -26,6 +26,15 @@ test('a chosen 1v1 title is in your own line with its real ID', () => {
   assert.deepEqual(h.zeilen(), ['fuenf\tRLCS_X_Elite\t', '@you\tRLCS_2026_1v1_World_Champion\tRLCS 2027 1v1 World Champion']);
 });
 
+test('a chosen title of the league is in your own line', () => {
+  const h = hub();
+  aktivieren(h);
+  h.state.rlhu = { liga: { titel: [{ k: 'tore', div: 0, jahr: 2028, season: 2, datum: '2028-07-27', text: 'ULTIMATE LEAGUE 2028 TOP SCORER' }] } };
+  h.state.locker = { title: 'rlhu:liga:tore:0:2028' };
+  assert.equal(h.zeilen()[1], '@you\tRLCS_2026_Regional_Champion\tULTIMATE LEAGUE 2028 TOP SCORER');
+  assert.ok(h.titles.choices(h.state.players[0]).some((t) => t.key === 'rlhu:liga:tore:0:2028' && t.kind === 'tore'));
+});
+
 test('a chosen 3v3 title the hub never awarded still reaches the game', () => {
   const h = hub();
   aktivieren(h);
