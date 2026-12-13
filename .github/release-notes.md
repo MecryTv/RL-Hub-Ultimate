@@ -1,15 +1,10 @@
-The free weeks between two tournaments finally have something to do: a new tab called "Ultimate". And brands want to work with you and your club.
+This update fixes the languages. Everything else works as in [0.3.0](https://github.com/MecryTv/RL-Hub-Ultimate/releases/tag/v0.3.0), which brought scrims, showmatches, bootcamps and partners.
 
-- **Scrims:** ask other clubs for practice matches, get stronger as a team and learn about your next opponents
-- **Showmatches:** challenge other pros to a 1v1 or 2v2, build up hype and win followers and money
-- **Rivals:** your matches and your posts on social media decide who they are
-- **Partners:** 40 invented brands pay you or your club every month, bring a benefit and add a bonus if a goal is reached. You find them in the tab "Agency" under "Sponsors"
-- **Bootcamp:** a week away with your team, it costs money and makes you play better together
-- **Coach prices:** better coaches cost more, saving up for them takes longer now
-- **In your calendar:** accepted dates are played or simulated like any other match, without touching your RLCS results
-- **Lighter hub:** less memory while you use it, and almost none while it waits in the background during a match
+- **Messages:** when you change the language of the hub, new messages and headlines about scrims, showmatches, bootcamps and partners now change with it
+- **Arabic:** "Bootcamp" is translated everywhere, and names that end with a dot are shown correctly
+- **Small things:** long texts in the calendar are cut cleanly, and the hint about a post uses the name the hub gives its "Socials" page
 
-The other side can say no, every week only has three free evenings, and nothing can be planned on RLCS tournament days. More about it in the [README](https://github.com/MecryTv/RL-Hub-Ultimate#planning-scrims-and-showmatches).
+Messages that were already in your inbox before this update stay in their old language.
 
 ## Install
 
@@ -17,8 +12,8 @@ Already using RL Hub Ultimate? The hub offers this update by itself. Otherwise d
 
 ## Good to know
 
-- Tested with RL Career Hub 0.2.0-beta.38. The tab and the partners are available in player careers.
+- Tested with RL Career Hub 0.2.0-beta.38. The tab "Ultimate" and the partners are available in player careers.
 - Both write to your save. Before the first time, a copy of your career is stored in the `backups` folder of the installation.
 - 1v1 and 2v2 need the community bots, which the hub installs under "Setup".
-- Scrims and showmatches are brand new. If a result you played in Rocket League is not counted correctly, please tell me.
-- Found a bug? Please open an [issue](https://github.com/MecryTv/RL-Hub-Ultimate/issues) and attach `log.txt` from the installation folder.
+- Scrims and showmatches are still new. If a result you played in Rocket League is not counted correctly, please tell me.
+- A translation sounds wrong, or you found a bug? Please open an [issue](https://github.com/MecryTv/RL-Hub-Ultimate/issues). For bugs, attach `log.txt` from the installation folder.
