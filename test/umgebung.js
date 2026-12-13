@@ -54,7 +54,8 @@ function umgebung() {
   const talk = { boostFor: () => 2 };
   const kickoffCalls = { STRATS: ['delay', 'fake'], isLearned: (s, x) => !!(s.kickoffBook.gelernt || []).includes(x), learn: (s, x) => { (s.kickoffBook.gelernt ||= []).push(x); return { ok: true }; } };
   const scorebug = { specFor: ({ fx }) => ({ header: ['KICK OFF', `BEST OF ${fx.bestOf}`] }) };
-  const i18n = { getLanguage: () => 'de' };
+  // Like in the real one, every stored text goes through localize when it is shown. There the hub changes single words in texts it does not know.
+  const i18n = { getLanguage: () => rufe.sprache || 'de', localeOf: (l) => l, localize: (text) => `hub: ${text}` };
   const logs = [], gesichert = [];
   return { engine, talk, kickoffCalls, scorebug, i18n, worte, version: '0.2.0', sichern: (s) => gesichert.push(structuredClone(s)), log: (m) => logs.push(m), logs, gesichert, rufe };
 }

@@ -59,6 +59,53 @@ test('a request is answered the next day, stops the advance and lands in the inb
   assert.equal(x.s.currentDate, '2028-03-01');
 });
 
+test('our messages follow the language of the hub, also after loading', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  ohnePartner(x);
+  sicher(x, { art: 'scrim', club: 13, tag: '2028-03-01', bo: 5, fokus: 'team' });
+  x.weiter();
+  const m = x.s.inbox.at(-1), zeige = (i18n) => [i18n.localize(m.title), i18n.localize(m.body)];
+  assert.deepEqual([m.title, m.body], ['Scrim: Dachse sagt zu', 'Mi., 1. März, Best of 5. Steht in deinem Kalender.']);
+  assert.deepEqual(zeige(x.u.i18n), [m.title, m.body], 'the hub does not touch it');
+  x.rufe.sprache = 'es';
+  const spanisch = zeige(x.u.i18n);
+  assert.match(spanisch[1], /1 de marzo/);
+  assert.doesNotMatch(spanisch.join(), /hub:|März|sagt/);
+  assert.equal(x.u.i18n.localize('Salary: $38K'), 'hub: Salary: $38K', 'the texts of the hub stay its own');
+  // The same career in a new session of the hub.
+  const neu = umgebung(), geladen = JSON.parse(JSON.stringify(x.s));
+  aktivieren(neu);
+  neu.rufe.sprache = 'es';
+  neu.engine.userSideId(geladen, geladen.fixtures[0]);
+  assert.deepEqual(zeige(neu.i18n), spanisch);
+});
+
+test('numbers, money and every sentence of a message change with the language', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  ohnePartner(x);
+  const e = sicher(x, { art: 'show', ids: [31], partner: null, tag: '2028-03-01', bo: 5 });
+  x.weiter();
+  x.engine.simulateFixture(x.s, x.s.fixtures.find((f) => f.rlhu === e.id), x.rand);
+  const m = x.s.inbox.at(-1), n = x.s.news[0], zeige = (text) => x.u.i18n.localize(text), zahl = (l, wert) => new Intl.NumberFormat(l).format(wert);
+  assert.equal(m.body, `${zahl('de', e.ertrag.zuschauer)} Zuschauer, ${zahl('de', e.ertrag.follower)} neue Follower und $${zahl('de', e.ertrag.geld)}.`);
+  assert.equal(zeige(m.body), m.body, 'the hub would make the comma a second "und"');
+  x.rufe.sprache = 'en';
+  assert.equal(zeige(m.body), `${zahl('en', e.ertrag.zuschauer)} viewers, ${zahl('en', e.ertrag.follower)} new followers and $${zahl('en', e.ertrag.geld)}.`);
+  assert.match(zeige(n.headline), /the Feer showmatch against A2/);
+  assert.match(zeige(n.body), /people watched the best of 5\./);
+  x.rufe.sprache = 'de';
+  x.s.wallet.balance = 90000;
+  x.s.trust = 90;
+  assert.deepEqual(x.tu({ art: 'camp', montag: R.campWochen(x.s, x.s.rlhu).find((w) => !w.grund).montag, ort: 0 }), { ok: true });
+  x.s.userTeamId = 13;
+  x.weiter();
+  const camp = x.s.inbox.find((q) => q.title === 'Bootcamp fällt aus');
+  x.rufe.sprache = 'en';
+  assert.equal(zeige(camp.body), 'You have changed clubs. You get $5,000 back.');
+});
+
 test('declined with another day: one click accepts it', () => {
   const x = start();
   x.tu({ art: 'start' });

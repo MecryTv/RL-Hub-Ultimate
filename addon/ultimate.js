@@ -30,8 +30,30 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   const geld = (n) => `$${zahl(n)}`;
   const name = (state, e) => (e.art === 'scrim' ? (R.club(state, e.gegner) || {}).name : e.gegner.map((id) => (R.spieler(state, id) || {}).name).join(' & ')) || '?';
 
-  function post(state, title, body) {
-    (state.inbox ||= []).push({ id: state.nextId++, date: state.currentDate, unread: true, resolved: false, type: 'news', title, body });
+  // ---- Messages ----
+  // A message keeps its sentences as text keys with raw values (m money, date, numbers), in m.rlhu next to the finished text.
+  const satz = (text, werte) => ({ text, werte });
+  const roh = (k, wert) => (k === 'm' ? geld(wert) : k === 'date' ? datum(wert) : typeof wert === 'number' ? zahl(wert) : wert);
+  const sprich = (saetze) => saetze.map(({ text, werte }) => t(text, Object.fromEntries(Object.entries(werte || {}).map(([k, wert]) => [k, roh(k, wert)])))).join(' ');
+  const gemerkt = new WeakMap(); // career => finished text => its sentences
+  function unsereTexte(state) {
+    if (!gemerkt.has(state)) gemerkt.set(state, new Map([...(state.inbox || []), ...(state.news || [])].filter((m) => m && m.rlhu).flatMap((m) => Object.entries(m.rlhu).map(([feld, saetze]) => [m[feld], saetze]))));
+    return gemerkt.get(state);
+  }
+  function nachricht(state, felder) {
+    const fertig = Object.fromEntries(Object.entries(felder).map(([feld, saetze]) => [feld, sprich(saetze)]));
+    for (const feld of Object.keys(felder)) unsereTexte(state).set(fertig[feld], felder[feld]);
+    return { ...fertig, rlhu: felder };
+  }
+  // The hub shows stored texts through this function. It puts its own sentences into the current language, in ours it would only change single words.
+  const { localize } = i18n;
+  if (typeof localize === 'function') i18n.localize = function (text, ...rest) {
+    // An error here would stop the whole hub window.
+    try { const saetze = echt && unsereTexte(echt).get(text); if (saetze) return sprich(saetze); } catch { /* the hub's way then */ }
+    return localize.call(this, text, ...rest);
+  };
+  function post(state, titel, ...saetze) {
+    (state.inbox ||= []).push({ id: state.nextId++, date: state.currentDate, unread: true, resolved: false, type: 'news', ...nachricht(state, { title: [titel], body: saetze.filter(Boolean) }) });
     if (state.inbox.length > 120) state.inbox.splice(0, state.inbox.length - 120);
   }
 
@@ -78,20 +100,20 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   }
   function absagen(state, e, grund) {
     streichen(state, e, grund);
-    post(state, t(e.art === 'scrim' ? 'Scrim against {name} cancelled' : 'Showmatch against {name} cancelled', { name: name(state, e) }), t(R.TEXT.weg[grund]));
+    post(state, satz(e.art === 'scrim' ? 'Scrim against {name} cancelled' : 'Showmatch against {name} cancelled', { name: name(state, e) }), satz(R.TEXT.weg[grund]));
   }
 
   // ---- Day by day ----
   function antworten(state, rl, e) {
-    const a = R.antwort(state, rl, e), werte = { name: name(state, e), date: datum(e.tag), n: e.bo };
+    const a = R.antwort(state, rl, e), werte = { name: name(state, e), date: e.tag, n: e.bo };
     if (a.zu) {
       zusagen(state, e);
-      post(state, t(e.art === 'scrim' ? 'Scrim: {name} accepts' : 'Showmatch: {name} accepts', werte), t('{date}, best of {n}. It is in your calendar.', werte));
+      post(state, satz(e.art === 'scrim' ? 'Scrim: {name} accepts' : 'Showmatch: {name} accepts', werte), satz('{date}, best of {n}. It is in your calendar.', werte));
       return;
     }
     Object.assign(e, { st: 'declined', grund: a.grund, ersatz: a.ersatz });
-    post(state, t(e.art === 'scrim' ? 'Scrim: {name} declines' : 'Showmatch: {name} declines', werte),
-      [t(R.TEXT.grund[a.grund]), a.ersatz && t('{date} would work. You can accept that under Ultimate.', { date: datum(a.ersatz) })].filter(Boolean).join(' '));
+    post(state, satz(e.art === 'scrim' ? 'Scrim: {name} declines' : 'Showmatch: {name} declines', werte),
+      satz(R.TEXT.grund[a.grund]), a.ersatz && satz('{date} would work. You can accept that under Ultimate.', { date: a.ersatz }));
   }
   // Whoever starts an RLCS series for the first time still has to find their place.
   function neueStarter(state, rl, tag) {
@@ -152,7 +174,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   const ABGLEICH = [luecke, anpassen, clubWechsel];
 
   // ---- Partners ----
-  const ablauf = erstelle({ R, P, MARKEN, engine, post, t, geld, log });
+  const ablauf = erstelle({ R, P, MARKEN, engine, post, satz, t, log });
 
   // ---- Bootcamp ----
   const geldDazu = (state, n) => { if (state.wallet) state.wallet.balance += n; };
@@ -161,7 +183,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     const zurueck = Math.round(rl.camp.preis * anteil);
     rl.camp = null;
     geldDazu(state, zurueck);
-    if (grund) post(state, t('Bootcamp cancelled'), `${t(grund)} ${t('You get {m} back.', { m: geld(zurueck) })}`);
+    if (grund) post(state, satz('Bootcamp cancelled'), satz(grund), satz('You get {m} back.', { m: zurueck }));
   }
   // true: the player should have a look
   function camp(state, rl, tag) {
@@ -175,7 +197,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     rl.campBonus.rest += x.st;
     if (x.wissen) for (const id of x.clubs) { const w = (rl.wissen[id] ||= { wir: 0, sie: 0 }); Object.assign(w, { wir: begrenzt(w.wir + x.wissen), zuletzt: rl.campEnde }); }
     alt.grantXp(state, x.xp);
-    post(state, t('The bootcamp is over'), [t('Team chemistry is now {n} of 100.', { n: rl.abst }), x.wissen && t('You know {p} % more about every club in your group.', { p: x.wissen }), x.st && t('You are stronger at your next RLCS tournament.')].filter(Boolean).join(' '));
+    post(state, satz('The bootcamp is over'), satz('Team chemistry is now {n} of 100.', { n: rl.abst }), x.wissen && satz('You know {p} % more about every club in your group.', { p: x.wissen }), x.st && satz('You are stronger at your next RLCS tournament.'));
     return true;
   }
   // The extra strength is used up by tournaments the club really plays.
@@ -320,7 +342,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       if (strat) kickoffCalls.learn(state, strat);
       alt.grantXp(state, x.xp);
       e.ertrag = { abst: x.abst, wissen: x.wir, xp: x.xp };
-      post(state, t('Scrim against {name}: {a}-{b}', werte), t('Team chemistry is now {n} of 100. You know {p} % about them.', { n: rl.abst, p: w.wir }));
+      post(state, satz('Scrim against {name}: {a}-{b}', werte), satz('Team chemistry is now {n} of 100. You know {p} % about them.', { n: rl.abst, p: w.wir }));
       return;
     }
     const alle = selbst ? ertrag.selbst : ertrag.simuliert, x = gewonnen ? alle.sieg : alle.niederlage;
@@ -333,9 +355,9 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     rl.shows = [...rl.shows, { ids: e.gegner, tag: e.tag, wir, sie, a: tore(fx.homeId === state.userTeamId ? 'homeLines' : 'awayLines'), b: tore(fx.homeId === state.userTeamId ? 'awayLines' : 'homeLines') }].slice(-200);
     rl.rivalenListe = R.rivalenListe(state, rl);
     e.ertrag = { ...x, zuschauer: alle.zuschauer };
-    post(state, t('Showmatch against {name}: {a}-{b}', werte), t('{n} viewers, {f} new followers and ${m}.', { n: zahl(alle.zuschauer), f: zahl(x.follower), m: zahl(x.geld) }));
-    const schlagzeile = { me: ich(state).name, name: werte.name, a: Math.max(wir, sie), b: Math.min(wir, sie), host: R.GASTGEBER, n: zahl(alle.zuschauer), bo: e.bo };
-    alt.pushNews(state, eigene(state, fx, 'news'), { category: 'result', playerId: state.userPlayerId, teamId: state.userTeamId, headline: t(gewonnen ? '{me} wins the {host} showmatch against {name} {a}-{b}' : '{me} loses the {host} showmatch against {name} {b}-{a}', schlagzeile), body: t('{n} people watched the best of {bo}.', schlagzeile) });
+    post(state, satz('Showmatch against {name}: {a}-{b}', werte), satz('{n} viewers, {f} new followers and {m}.', { n: alle.zuschauer, f: x.follower, m: x.geld }));
+    const schlagzeile = { me: ich(state).name, name: werte.name, a: Math.max(wir, sie), b: Math.min(wir, sie), host: R.GASTGEBER, n: alle.zuschauer, bo: e.bo };
+    alt.pushNews(state, eigene(state, fx, 'news'), { category: 'result', playerId: state.userPlayerId, teamId: state.userTeamId, ...nachricht(state, { headline: [satz(gewonnen ? '{me} wins the {host} showmatch against {name} {a}-{b}' : '{me} loses the {host} showmatch against {name} {b}-{a}', schlagzeile)], body: [satz('{n} people watched the best of {bo}.', schlagzeile)] }) });
   }
   // Own random numbers, so that our matches do not shift the ones of the hub.
   const eigene = (state, fx, wofuer) => { let i = 0; return () => R.zufall([state.startDate, wofuer, fx.id, fx.games.length, i++].join('|')); };

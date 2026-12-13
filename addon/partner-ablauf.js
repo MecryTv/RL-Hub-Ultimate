@@ -3,7 +3,7 @@
 // Everything is in rl.partner. Money is only touched after the entry has been changed, so nothing is ever paid twice.
 // "letztes" is the line above the contracts: a text key with raw values (m money, n number, date), the window translates it.
 
-function erstelle({ R, P, MARKEN, engine, post, t, geld, log }) {
+function erstelle({ R, P, MARKEN, engine, post, satz, t, log }) {
   const ANGEBOTE = 3; // open at the same time, per side
   const WOCHE = 0.4; // chance of a new offer on a Monday
   const seite = () => ({ plaetze: [null, null, null], angebote: [], pause: {}, letztes: null });
@@ -151,7 +151,7 @@ function erstelle({ R, P, MARKEN, engine, post, t, geld, log }) {
     if (P.ohneTurnier(state, rl, v)) {
       Object.assign(v, { st: 'ohne', bis, neu: verlaengerung(state, rl, v, tag) });
       merke(rl, s, tag, 'The contract with {name} ended without a tournament, so there is no result.', { name: n });
-      if (meins) post(state, t('The contract with {name} is over', { name: n }), t('You played no tournament in that time, so there is no result. They would like to stay. You can answer under Sponsors in the agency.'));
+      if (meins) post(state, satz('The contract with {name} is over', { name: n }), satz('You played no tournament in that time, so there is no result. They would like to stay. You can answer under Sponsors in the agency.'));
       return meins;
     }
     v.ziel = P.zielJetzt(state, rl, v);
@@ -160,8 +160,8 @@ function erstelle({ R, P, MARKEN, engine, post, t, geld, log }) {
       Object.assign(v, { st: 'verfehlt', bis, neu: null, erreicht: stand });
       ruhe(rl, s, v.k, tag, P.PAUSE.verfehlt);
       merke(rl, s, tag, '{name} does not continue. There is no bonus, the monthly pay stays.', { name: n });
-      if (meins) post(state, t('{name} does not continue', { name: n }), t('You missed the goal, so there is no bonus. You keep the monthly pay, and the place is free again.'));
-      else post(state, t('{club} misses the goal of {name}', { club: verein, name: n }), t('There is no bonus. The place is free again.'));
+      if (meins) post(state, satz('{name} does not continue', { name: n }), satz('You missed the goal, so there is no bonus. You keep the monthly pay, and the place is free again.'));
+      else post(state, satz('{club} misses the goal of {name}', { club: verein, name: n }), satz('There is no bonus. The place is free again.'));
       return meins;
     }
     const betrag = P.bonus(v), weiter = v.r < P.VERLAENGERN;
@@ -169,8 +169,8 @@ function erstelle({ R, P, MARKEN, engine, post, t, geld, log }) {
     if (!weiter) ruhe(rl, s, v.k, tag, P.PAUSE.nein);
     zahlen(state, s, betrag, v.k);
     merke(rl, s, tag, 'Goal of {name} reached, {m} bonus.', { name: n, m: betrag });
-    if (meins) post(state, t('Goal reached: {m} from {name}', { name: n, m: geld(betrag) }), weiter ? t('They would like to stay and pay more. You can answer under Sponsors in the agency within 14 days.') : t('That was the last extension. The place is free again.'));
-    else post(state, t('{club} reaches the goal of {name}', { club: verein, name: n }), t('The bonus of {m} goes to the club.', { m: geld(betrag) }));
+    if (meins) post(state, satz('Goal reached: {m} from {name}', { name: n, m: betrag }), weiter ? satz('They would like to stay and pay more. You can answer under Sponsors in the agency within 14 days.') : satz('That was the last extension. The place is free again.'));
+    else post(state, satz('{club} reaches the goal of {name}', { club: verein, name: n }), satz('The bonus of {m} goes to the club.', { m: betrag }));
     return meins;
   }
 
@@ -213,10 +213,10 @@ function erstelle({ R, P, MARKEN, engine, post, t, geld, log }) {
         if (pt[s].angebote.length >= ANGEBOTE || wurf(state, 'woche', s, heute) >= WOCHE) return false;
         const o = neuesAngebot(state, rl, s, heute, P.kandidaten(state, rl, s, heute), 'woche');
         if (!o) return false;
-        const werte = { name: name(o.k), club: (club(state) || {}).name, m: geld(o.lohn) };
+        const werte = { name: name(o.k), club: (club(state) || {}).name, m: o.lohn };
         merke(rl, s, heute, s === 'ich' ? '{name} would like to be your partner.' : '{name} would like to be a partner of the club.', { name: werte.name });
-        if (s === 'ich') post(state, t('{name} would like to be your partner', werte), t('They pay {m} a month. You can find the offer under Sponsors in the agency.', werte));
-        else post(state, t('{name} would like to be a partner of {club}', werte), t('You can recommend them to your coach under Sponsors in the agency.'));
+        if (s === 'ich') post(state, satz('{name} would like to be your partner', werte), satz('They pay {m} a month. You can find the offer under Sponsors in the agency.', werte));
+        else post(state, satz('{name} would like to be a partner of {club}', werte), satz('You can recommend them to your coach under Sponsors in the agency.'));
         return s === 'ich';
       });
     }
@@ -236,7 +236,7 @@ function erstelle({ R, P, MARKEN, engine, post, t, geld, log }) {
     unterschreiben(state, rl, 'club', o, 1, heute);
     if (empfohlen) x.empf = null;
     merke(rl, 'club', heute, empfohlen ? '{coach} follows your recommendation: {name} is a partner now.' : '{coach} signs with {name}.', { coach: trainer(state), name: name(o.k) });
-    post(state, t('{name} is now a partner of {club}', { name: name(o.k), club: verein }), t('{m} a month go to the club.', { m: geld(o.lohn) }));
+    post(state, satz('{name} is now a partner of {club}', { name: name(o.k), club: verein }), satz('{m} a month go to the club.', { m: o.lohn }));
   }
 
   // ---- Special cases ----

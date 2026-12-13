@@ -1,13 +1,15 @@
 (worte, VOR) => {
   // Building blocks for our parts of the hub window: elements, language, pictures. Uses the hub's data (S), images (logoSrc, photoOf) and dictionary (I18N).
   const sprache = () => window.I18N.getLanguage();
-  const fuelle = (text, werte) => text.replace(/\{(\w+)\}/g, (_, k) => werte[k] ?? '');
+  // In Arabic a name like "Atow." would show its dot in front. An invisible mark behind it keeps it at the end.
+  const halte = (x) => (typeof x === 'string' && sprache() === 'ar' ? x.replace(/[A-Za-z][.!?)]+$/, '$&\u200e') : x);
+  const fuelle = (text, werte) => text.replace(/\{(\w+)\}/g, (_, k) => halte(werte[k]) ?? '');
   const t = (text, werte = {}) => (worte[text] ? fuelle(worte[text][sprache()] || text, werte) : window.I18N.tl(text, werte));
   const ort = () => window.I18N.localeOf(sprache());
   const zahl = (n) => new Intl.NumberFormat(ort()).format(n || 0);
   const geld = (n) => new Intl.NumberFormat(sprache() === 'ar' ? 'en-US' : ort(), { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 }).format(n || 0);
   const platz = (n) => window.I18N.ordinal(n);
-  const reihe = (...teile) => teile.filter(Boolean).join(sprache() === 'ar' ? '، ' : ', ');
+  const reihe = (...teile) => teile.filter(Boolean).map(halte).join(sprache() === 'ar' ? '، ' : ', ');
 
   // h('div.box.gross', { title: 'x', onclick: f }, kind, 'Text')
   function h(wahl, attr, ...kinder) {
@@ -21,7 +23,7 @@
       else if (k === 'style') Object.entries(v).forEach(([n, w]) => el.style.setProperty(n, w));
       else el.setAttribute(k, v === true ? '' : v);
     }
-    el.append(...kinder.flat(Infinity).filter((k) => k != null && k !== false));
+    el.append(...kinder.flat(Infinity).filter((k) => k != null && k !== false).map(halte));
     return el;
   }
   const englisch = (text) => h('span.en', { dir: 'ltr' }, text);

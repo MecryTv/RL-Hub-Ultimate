@@ -88,7 +88,7 @@
     const monate = [];
     for (let m = start; m < bis; m = R.plusTage(`${m.slice(0, 8)}28`, 4).slice(0, 8) + '01') monate.push(h('span.mo', { style: { 'inset-inline-start': `${x(m)}%` } }, datum(m, { month: 'short' })));
     const zu = gesperrt(), naechstes = alle.find((e) => e.von > heute());
-    const tabs = [['scrims', t('Scrims')], ['show', t('Showmatches')], ['camp', 'Bootcamp']].map(([k, text]) => h('button', { ...dran(z.seite === k), onclick: () => { z.seite = k; zeichne(); } }, text));
+    const tabs = [['scrims', t('Scrims')], ['show', t('Showmatches')], ['camp', t('Bootcamp')]].map(([k, text]) => h('button', { ...dran(z.seite === k), onclick: () => { z.seite = k; zeichne(); } }, text));
     return h('section.k.sb', null, h('div.st', null, tabs),
       h(`div.lage${zu ? '.zu' : ''}`, null, h('b', null, zu ? t('Locked: {event}', { event: zu.name }) : naechstes ? t('Free until {date}', { date: datum(R.plusTage(naechstes.von, -1)) }) : t('Free')),
         h('span', null, zu ? t('Free again from {date}', { date: datum(R.freiAb(C(), heute())) }) : naechstes ? t('Then: {event}', { event: naechstes.name }) : '')),
@@ -109,8 +109,8 @@
         const tag = R.plusTage(anfang, i), zu = R.sperre(s, tag), vorbei = tag < heute();
         const nummer = h('span.d', null, tag.endsWith('-01') || (w === 0 && i === 0) ? datum(tag, { day: 'numeric', month: 'short' }) : zahl(+tag.slice(8)));
         const inhalt = rl().plan.filter((e) => e.tag === tag && e.st !== 'cancelled').map((e) => h(`span.ei${e.st === 'declined' ? '.blass' : ''}`, null, gegnerBild(e),
-          h('span', null, gegnerName(e), h(`i.${(KAL[e.st] || ['', 'gut'])[1]}`, null, e.st === 'played' ? `${e.ergebnis.wir}:${e.ergebnis.sie}` : e.st === 'accepted' ? `${t(e.art === 'show' ? 'Showmatch' : 'Scrim')}, ${t('Bo{n}', { n: e.bo })}` : t(KAL[e.st][0])))));
-        if (imCamp) inhalt.push(h('span.bc-hier', null, 'Bootcamp'));
+          h('span', null, gegnerName(e), h(`i.${(KAL[e.st] || ['', 'gut'])[1]}`, null, e.st === 'played' ? `${e.ergebnis.wir}:${e.ergebnis.sie}` : e.st === 'accepted' ? reihe(t(e.art === 'show' ? 'Showmatch' : 'Scrim'), t('Bo{n}', { n: e.bo })) : t(KAL[e.st][0])))));
+        if (imCamp) inhalt.push(h('span.bc-hier', null, t('Bootcamp')));
         const klasse = `${tag === heute() ? '.heut' : ''}${vorbei ? '.weg' : ''}`;
         if (zu) zellen.push(h(`div.tag.rl${klasse}`, null, nummer, h('b', null, zu.name)));
         else if (tag < R.plusTage(heute(), 2)) zellen.push(h(`div.tag${klasse}`, null, nummer, inhalt));
@@ -330,7 +330,7 @@
   }
   function bootcamp() {
     const s = C(), fest = rl().camp, wochen = R.campWochen(s, rl()), g = R.gruppe(s);
-    if (!R.meinClub(s)) return karte('', 'Bootcamp', null, h('p.leer', null, t('You have no club at the moment.')));
+    if (!R.meinClub(s)) return karte('', t('Bootcamp'), null, h('p.leer', null, t('You have no club at the moment.')));
     if (!wochen.some((w) => w.montag === z.woche && !w.grund)) z.woche = (wochen.find((w) => !w.grund) || { montag: null }).montag;
     const ort = fest ? fest.ort : z.ort, c = R.campErtrag(s, rl(), ort), montag = fest ? fest.montag : z.woche, konto = (s.wallet || {}).balance || 0, preis = R.campPreis(s, rl(), ort), traut = (s.trust || 0) >= R.CAMP_VERTRAUEN;
     const a = rl().abst, danach = Math.min(100, a + c.abst), jetzt = R.bonusStufe(a), dann = R.bonusStufe(danach), name = (i) => t(ORTE[i][0], { name: trainer() }), turnier = g ? g.event.name : null, schonDa = rl().campBonus.rest > 0;
