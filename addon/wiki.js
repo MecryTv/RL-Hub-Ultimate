@@ -88,8 +88,9 @@ function sammle(c, fruehere = []) {
     heute: c.currentDate, saison: c.season, ich: c.userPlayerId ?? null, region: c.userRegion || null, regionen: new Map((c.regions || []).map((r) => [r.id, { name: r.name, kurz: r.short || r.id.toUpperCase() }])),
     ende: saisons.map((s) => [s.nr, s.bis]), clubs: new Map(), seiten: new Map(), spieler: new Map(), turniere: new Map(), partien: new Map(), vonSpieler: new Map(), vonSeite: new Map(), vonTurnier: new Map(),
   };
+  const bekannt = (region) => (ix.regionen.has(region) ? region : null);
   for (const s of saisons) {
-    for (const [id, x] of s.clubs) ix.clubs.set(id, { ...x, kader: [], punkte: null, leiter: null, follower: null });
+    for (const [id, x] of s.clubs) ix.clubs.set(id, { ...x, region: bekannt(x.region), kader: [], punkte: null, leiter: null, follower: null });
     for (const [id, x] of s.seiten) ix.seiten.set(id, x);
     for (const p of s.spieler) {
       const x = ix.spieler.get(p.id) || { id: p.id, werte: {}, enden: [] };
@@ -99,8 +100,8 @@ function sammle(c, fruehere = []) {
       x.enden.push([s.nr, p.club]);
     }
     for (const t of s.turniere) {
-      const r = t.region && ix.regionen.get(t.region);
-      ix.turniere.set(t.key, { ...t, voll: r ? `${t.name} ${r.kurz}` : t.name });
+      const r = ix.regionen.get(t.region);
+      ix.turniere.set(t.key, { ...t, region: bekannt(t.region), voll: r ? `${t.name} ${r.kurz}` : t.name });
     }
   }
   for (const p of c.players || []) Object.assign(ix.spieler.get(p.id), { nation: p.nation || null, staerke: p.rating ?? null, follower: p.followers || null, seit: p.signedDate || null, titel: p.titles || [] });

@@ -58,6 +58,11 @@ test('works without an archive and on the first day of a career', () => {
   assert.deepEqual([leer.spieler.size, leer.partien.size, leer.turniere.size], [1, 0, 0]);
 });
 
+test('a region that does not exist any more is left out', () => {
+  const ix = index((c) => { c.regions = c.regions.slice(0, 1); });
+  assert.deepEqual([ix.clubs.get(12).region, ix.turniere.get('2-200').region, ix.turniere.get('2-200').voll], [null, null, 'Open 1']);
+});
+
 test('reads only', () => {
   const c = karriere(), a = archiv(), vorher = JSON.stringify([c, a]);
   W.sammle(c, [W.saison(a)]);

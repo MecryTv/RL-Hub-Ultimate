@@ -88,3 +88,17 @@ test('the card shows the selected opponent, and who is taking a break is not on 
   assert.doesNotMatch(x.text(), /Cup B/, 'somebody else is selected now');
   assert.deepEqual(x.fehler, []);
 });
+
+test('the page "Wiki" is the last one and brings its own head. Without it there is no button', () => {
+  const s = laufend();
+  s.rlhu = bereit(s);
+  const x = fenster(s, () => ({ ok: false }));
+  assert.doesNotMatch(x.text(), /Wiki/);
+  x.w.__rlhuWiki = { kopf: () => 'head of the wiki', seite: () => 'page of the wiki' };
+  x.w.render();
+  assert.match(x.text(), /Bootcamp Wiki/);
+  x.klick('Wiki');
+  assert.match(x.text(), /head of the wiki\s+page of the wiki/);
+  assert.doesNotMatch(x.text(), /Free until/, 'no season bar');
+  assert.deepEqual(x.fehler, []);
+});

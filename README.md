@@ -15,6 +15,7 @@ My own take on **RL Career Hub** for Rocket League. It starts the normal hub and
 - **Rivals:** Up to three rivals come from your own career: close series, lost finals, showmatches and how sharp you get at each other on social media.
 - **Partners:** Brands want to work with you and your club. You find them in the tab "Agency" under "Sponsors", next to the hub's own jobs. They pay every month, bring a benefit such as more XP or more viewers, and add a bonus if you reach the goal you promised. 40 invented brands, each looking for something else.
 - **Bootcamp:** Go away with your team for a week, right before a tournament or long before it. It costs money and all three evenings, and makes you play better together.
+- **Wiki:** An encyclopedia of your own career that writes itself. Every player, club, tournament and match in your save has its own page, with results, brackets, stats, transfers and the world ranking. It only reads your save and works offline.
 - **Coach prices:** Better coaches cost more, so saving up for them is worth something.
 - **Profile:** Click your nameplate to see your best placements, stats, awards and former clubs, plus everything about your team.
 - **Pick your title:** Choose which of your earned titles shows under your name in game. There are new titles for RLCS 1v1 and 2v2, from Contender to World Champion. Titles you earned before installing count too, as long as the tournament is in your save.

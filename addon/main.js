@@ -50,12 +50,14 @@ function fensterTeile(ordner, daten, ultimate = true) {
   // Every part has its own prefix for class names, otherwise their styles get in each other's way.
   const bausteine = (vorsilbe) => `(${lies('bausteine.js')})(${lies('sprachen.json')}, '${vorsilbe}')`;
   return {
-    css: ['ui', 'profil', 'ultimate', 'partner'].map((name) => lies(`${name}.css`)).join(''),
+    css: ['ui', 'profil', 'ultimate', 'partner', 'wiki'].map((name) => lies(`${name}.css`)).join(''),
     skripte: [
       `(${lies('ui.js')})(${JSON.stringify(daten)})`,
       `(${lies('profil.js')})({ karriere: ${modul('karriere.js')}, bausteine: ${bausteine('rlhu-')} })`,
       // Only together with their part in the main process.
       ...(ultimate ? [
+        // Before the tab, which shows the page only if it is there.
+        `(${lies('wiki-fenster.js')})({ wiki: ${modul('wiki.js')}, regeln: ${modul('regeln.js')}, bausteine: ${bausteine('rlhu-w-')} })`,
         `(${lies('ultimate-fenster.js')})({ regeln: ${modul('regeln.js')}, bausteine: ${bausteine('rlhu-u-')} })`,
         `(() => { const regeln = ${modul('regeln.js')}, { MARKEN, VORTEIL } = ${modul('marken.js')}; (${lies('partner-fenster.js')})({ regeln, partner: ${modul('partner.js')}(regeln, MARKEN), marken: MARKEN, vorteil: VORTEIL, bausteine: ${bausteine('rlhu-')} }); })()`,
       ] : []),

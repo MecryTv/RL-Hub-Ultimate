@@ -25,7 +25,7 @@ test('the scripts for the hub window are valid, even with special characters in 
   const { css, skripte } = fensterTeile(addon, { marke: '+ "Ultimate" </script>' });
   assert.ok(css.includes('.rlhu-marke') && css.includes('.rlhu-profil'));
   for (const s of skripte) assert.doesNotThrow(() => new Function(`${s};0`));
-  assert.deepEqual(fensterTeile(addon, {}, false).skripte.length, skripte.length - 2, 'without their part in the main process there is no Ultimate tab and there are no partners');
+  assert.deepEqual(fensterTeile(addon, {}, false).skripte.length, skripte.length - 3, 'without their part in the main process there is no Ultimate tab, no wiki and there are no partners');
 });
 
 test('every text of the Ultimate tab is translated, by us or by the hub', () => {
@@ -44,4 +44,8 @@ test('every text of the Ultimate tab is translated, by us or by the hub', () => 
   const partner = [...texte(lies('partner-ablauf.js')), ...texte(lies('partner-fenster.js')), ...gemerkt, ...Object.values(MARKEN).flatMap((m) => [m.br, m.brief]), ...Object.values(VORTEIL).flat()].filter(Boolean);
   assert.ok(gemerkt.length > 15 && partner.length > 200, `${gemerkt.length} ${partner.length}`);
   for (const text of partner) assert.ok(worte[text] || vomHub.has(text), text);
+  // The wiki. Its labels in lists are checked on the pages, in wiki-fenster.test.js.
+  const wiki = texte(lies('wiki-fenster.js'));
+  assert.ok(wiki.length > 40, String(wiki.length));
+  for (const text of wiki) assert.ok(worte[text], text);
 });
