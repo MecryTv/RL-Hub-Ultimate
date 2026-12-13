@@ -72,7 +72,7 @@
   const stand = (e) => h(`span.ch.${STAND[e.st][1]}`, null, e.st === 'played' && e.ergebnis ? `${e.ergebnis.wir}:${e.ergebnis.sie}` : t(STAND[e.st][0]));
   const gesperrt = () => R.sperre(C(), heute());
   const schloss = (was) => h('div.schloss', null, icon('zu'), h('b', null, t('{event} is on', { event: gesperrt().name })), h('p', null, t(was, { date: datum(R.freiAb(C(), heute())) })));
-  const GRUND = { soon: 'Too soon, the answer takes a day.', late: 'Too far ahead.', locked: 'There is an RLCS tournament on that day.', taken: 'There is already something in the calendar on that day.', away: 'You are away that day.', evenings: 'There are not enough free evenings left in that week.', camp: 'You are at a bootcamp that week.' };
+  const GRUND = { soon: 'Too soon, the answer takes a day.', late: 'Too far ahead.', locked: 'There is an RLCS tournament on that day.', taken: 'There is already something in the calendar on that day.', away: 'You are away that day.', evenings: 'There are not enough free evenings left in that week.', camp: 'You are at a bootcamp that week.', league: 'There is a league match on that day.' };
 
   // ---- Matches of ours that do not come from a date, for the pages Mans and League ----
   async function spielen(id) {
@@ -131,6 +131,7 @@
           h('span', null, gegnerName(e), h(`i.${(KAL[e.st] || ['', 'gut'])[1]}`, null, e.st === 'played' ? `${e.ergebnis.wir}:${e.ergebnis.sie}` : e.st === 'accepted' ? reihe(t(e.art === 'show' ? 'Showmatch' : 'Scrim'), t('Bo{n}', { n: e.bo })) : t(KAL[e.st][0])))));
         if (imCamp) inhalt.push(h('span.bc-hier', null, t('Bootcamp')));
         if (((rl().mans || {}).tage || []).includes(tag)) inhalt.push(h('span.ei', null, h('span', null, 'Mans')));
+        if (((rl().liga || {}).belegt || []).includes(tag)) inhalt.push(h('span.ei', null, h('span', null, t('League'))));
         const klasse = `${tag === heute() ? '.heut' : ''}${vorbei ? '.weg' : ''}`;
         if (zu) zellen.push(h(`div.tag.rl${klasse}`, null, nummer, h('b', null, zu.name)));
         else if (tag < R.plusTage(heute(), 2)) zellen.push(h(`div.tag${klasse}`, null, nummer, inhalt));
@@ -404,6 +405,9 @@
       el.replaceChildren(h('div.innen', null, karte('start', 'Ultimate', null, h('p', null, t('This page could not be shown. The rest of the hub is not affected.')))));
     }
     zoomen(el); // again, in small windows there is now a scroll bar
+    // With many tabs the season bar is short. A name that would touch the one before is left out.
+    let ende = -Infinity;
+    for (const [e, r] of [...el.querySelectorAll(`.${VOR}ev em`)].map((x) => [x, x.getBoundingClientRect()]).sort((x, y) => x[1].left - y[1].left)) { if (r.left < ende + 4) e.style.visibility = 'hidden'; else ende = r.right; }
     for (const x of el.querySelectorAll('[data-rolle]')) [x.scrollTop, x.scrollLeft] = merken.get(x.dataset.rolle) || [0, 0];
     el.scrollTop = oben;
     if (fokus >= 0) { const ziel = name ? el.querySelector(`[data-f="${name}"]`) : el.querySelectorAll('button,select')[fokus]; if (ziel) ziel.focus({ preventScroll: true }); }

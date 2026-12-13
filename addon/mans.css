@@ -88,14 +88,14 @@
 .rlhu-u-ma-v { background: #b02a35; }
 .rlhu-u-ma-mo { width: 56px; color: var(--t2); white-space: nowrap; }
 .rlhu-u-ma-ge { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t2); }
-.rlhu-u-ma-si { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 14px; width: 100%; height: 106px; padding-inline-end: 16px !important; border-radius: 5px; background: var(--r3) !important; overflow: hidden; }
+.rlhu-u-ma-si { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 14px; width: 100%; height: 106px; padding-inline-end: 8px !important; border-radius: 5px; background: var(--r3) !important; overflow: hidden; }
 .rlhu-u-ma-si .rlhu-u-ma-fo { grid-row: 1 / 3; width: 106px; height: 106px; border-radius: 0; font-size: 40px; }
 .rlhu-u-ma-si .rlhu-u-ma-na { align-self: end; }
 .rlhu-u-ma-si .rlhu-u-ma-na b { font-size: 20px; }
 .rlhu-u-ma-si .rlhu-u-ma-na small { display: flex; align-items: center; gap: 6px; }
 .rlhu-u-ma-si .rlhu-u-ma-na small > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .rlhu-u-ma-si .rlhu-u-ls { width: 20px; height: 20px; padding: 2px !important; font-size: 12px; }
-.rlhu-u-ma-mm { align-self: start; display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; margin-top: 4px !important; }
+.rlhu-u-ma-mm { align-self: start; display: flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; margin-top: 4px !important; }
 .rlhu-u-ma-mm b { font-weight: 700; }
 .rlhu-u-ma-si.rlhu-u-ma-frei { grid-template-columns: 1fr; place-items: center; background: none !important; border: 2px dashed var(--r4); color: var(--t2); padding: 0 !important; }
 .rlhu-u-ma-si.rlhu-u-ma-ich { box-shadow: inset 0 0 0 2px var(--ak); }

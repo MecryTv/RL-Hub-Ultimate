@@ -67,6 +67,7 @@
     const text = {
       locked: () => [t('Closed: {event}', { event: turnier.name }), t('While {event} is running, the Mans are closed for everybody.', { event: turnier.name })],
       taken: () => [t(heuteBelegt.art === 'show' ? 'Showmatch against {name}' : 'Scrim against {name}', { name: heuteBelegt.art === 'show' ? heuteBelegt.gegner.map(name).join(' & ') : club(heuteBelegt.gegner).name }), t('The evening is already taken. There are Mans only on free evenings.')],
+      league: () => [t('League match today'), t('The evening is already taken. There are Mans only on free evenings.')],
       camp: () => [t('Bootcamp'), t('You are away with your team this week.')],
       evenings: () => [t('No evening left this week'), t('Scrims, showmatches and Mans share the same evenings.')],
       runden: () => [t('That is enough for today'), m().weg === heute() ? t('You left after the teams were set. That costs {n} MMR and ends the evening.', { n: M.VERLASSEN })
@@ -100,7 +101,7 @@
     const kurz = (e) => ({ lcq: 'LCQ', worlds: 'Worlds', major: 'Major', duel: (/\dv\d/.exec(e.name) || ['Duel'])[0], cup: 'Cup' }[e.art] || e.name);
     const termin = (tag) => {
       const turnier = R.sperre(C(), tag), camp = rl().camp && rl().camp.montag === R.montag(tag), abend = rl().plan.find((e) => e.tag === tag && [...R.OFFEN, 'played'].includes(e.st));
-      return turnier ? ['rot', kurz(turnier), turnier.von] : camp ? ['rot', t('Camp'), rl().camp.montag] : abend ? ['abend', t(abend.art === 'show' ? 'Show' : 'Scrim'), tag] : m().tage.includes(tag) ? ['abend', iso('Mans'), tag] : null;
+      return turnier ? ['rot', kurz(turnier), turnier.von] : camp ? ['rot', t('Camp'), rl().camp.montag] : abend ? ['abend', t(abend.art === 'show' ? 'Show' : 'Scrim'), tag] : rl().liga && rl().liga.belegt.includes(tag) ? ['abend', t('League'), tag] : m().tage.includes(tag) ? ['abend', iso('Mans'), tag] : null;
     };
     return [...Array.from({ length: 7 }, (_, i) => h('span.ma-th', null, datum(R.plusTage(montag, i), { weekday: wochentag }).replace('.', ''))), ...Array.from({ length: R.WOCHEN * 7 }, (_, i) => {
       const tag = R.plusTage(montag, i), x = termin(tag);
