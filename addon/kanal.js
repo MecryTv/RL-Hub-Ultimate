@@ -35,27 +35,61 @@ module.exports = (R, LEUTE) => {
   // Whoever does this job right now. Nobody during a break.
   const person = (rl, r) => (rl.team.pause || stufeVon(rl, r) == null ? null : LEUTE[r][stufeVon(rl, r)]);
 
+  // ---- From a match to a video ----
+  // A season in the archive looks like the running one, only that the duels are among its events.
+  const turniere = (s) => [...(s.events || []), ...((s.duels && s.duels.events) || [])].filter((e) => e.stage === 'done');
+  const kennung = (e) => `${e.mode ? 'd' : 'e'}${e.id}`;
+  // The best game of the player in these series, with everything a video needs when the match is long gone. null if they were in none.
+  function stoff(state, serien, { art, name, modus, clubs }) {
+    let bestes = null;
+    for (const f of serien) {
+      for (const g of f.games || []) {
+        const zeile = (seite) => (g[seite] || []).find((z) => z && z.id === state.userPlayerId), daheim = !!zeile('homeLines'), z = zeile('homeLines') || zeile('awayLines');
+        if (!z) continue;
+        const tore = (seite) => g[`${seite}Goals`] ?? (g[`${seite}Lines`] || []).reduce((n, x) => n + (x.goals || 0), 0);
+        const [wir, sie] = daheim ? [tore('home'), tore('away')] : [tore('away'), tore('home')], x = { t: z.goals || 0, v: z.assists || 0, p: z.saves || 0, modus, runde: art === 'show' ? f.bestOf : f.stage };
+        const n = punkte({ ...x, sieg: wir > sie, verl: !!g.overtime });
+        if (bestes && bestes.punkte >= n) continue;
+        const [mein, sein] = daheim ? [f.homeId, f.awayId] : [f.awayId, f.homeId], andere = (g[daheim ? 'awayLines' : 'homeLines'] || []).filter(Boolean).map((l) => R.spieler(state, l.id) || l);
+        // In duels and showmatches the sides are players, so the club is the one they belong to.
+        const gegen = art === 'rlcs' ? { gegner: ((clubs || state.teams).find((c) => c.id === sein) || {}).name || '?', clubId: sein, mein } : { gegner: andere.map((p) => p.name).join(' & ') || '?', clubId: (andere[0] || {}).teamId ?? null, mein: state.userTeamId };
+        bestes = { art, name, runde: x.runde, ...gegen, wir, sie, t: x.t, v: x.v, p: x.p, s: z.shots || 0, modus, punkte: n, tag: f.date };
+      }
+    }
+    return bestes;
+  }
+  const ausTurnier = (state, saison, e) => stoff(state, (saison.fixtures || []).filter((f) => f.played && !f.kickoff && f.wcId == null && (e.mode ? f.duelId === e.id : f.duelId == null && f.eventId === e.id)), { art: e.mode ? 'duell' : 'rlcs', name: e.name, modus: e.mode || 3, clubs: saison.teams });
+  // What the first editor starts with: the last tournament of the past 30 days. At the beginning of a season it is in the archive.
+  function ersterStoff(state, tag) {
+    const alle = [...(state.seasonHistory || []).filter((h) => h && h.season < state.season), state].flatMap((s) => turniere(s).map((e) => ({ s, e })));
+    for (const { s, e } of alle.filter(({ e: x }) => x.endDate >= R.plusTage(tag, -30)).sort((a, b) => b.e.endDate.localeCompare(a.e.endDate))) {
+      const x = ausTurnier(state, s, e);
+      if (x) return { stoff: x, id: kennung(e) };
+    }
+    return null;
+  }
+
   // ---- Numbers of a video ----
   const punkte = ({ t, v, p, modus, runde, sieg, verl }) => Math.min(100, Math.round(20 + 10 * t * MODUS[modus] + 6 * v + 4 * p + (verl ? 10 : 0) + (sieg ? 5 : 0) + ({ final: 15, semi: 8 }[runde] || 0)));
   // Square roots on both sides of the reach, otherwise the channel would grow without a limit.
-  function zahlen(state, rl, stoff, art, glueck) {
+  function zahlen(state, rl, x, art, glueck) {
     const [cutter, thumb, social] = ['cutter', 'thumb', 'social'].map((r) => person(rl, r)), { abos } = rl.kanal;
     const reichweite = 47 * Math.sqrt(follower(state)) + 40 * Math.sqrt(abos);
-    const auf = reichweite * (0.5 + stoff.punkte / 80) * (cutter ? cutter.q : 1) * (thumb ? thumb.q : 1) * ARTEN[art].auf * (1 + (social ? social.werb : 0) / 100) * glueck;
+    const auf = reichweite * (0.5 + x.punkte / 80) * (cutter ? cutter.q : 1) * (thumb ? thumb.q : 1) * ARTEN[art].auf * (1 + (social ? social.werb : 0) / 100) * glueck;
     return {
       auf: Math.round(auf), abo: Math.round(auf * 0.05 * ARTEN[art].abo / (1 + abos / 150000)), fol: Math.round(Math.min(auf * 0.02, follower(state) * 0.02 + 300)),
       geld: Math.round(auf * 0.04 * (1 - (cutter ? cutter.anteil : 0) / 100) * R.geldMal(state)),
     };
   }
-  const aussicht = (state, rl, stoff, art) => zahlen(state, rl, stoff, art, 1);
+  const aussicht = (state, rl, x, art) => zahlen(state, rl, x, art, 1);
   function rivale(state, rl) {
     const p = R.spieler(state, (rl.rivalenListe || [])[0]);
     return p ? { id: p.id, name: p.name, clubId: p.teamId } : null;
   }
-  function video(state, rl, id, stoff, art, tag) {
+  function video(state, rl, id, x, art, tag) {
     const wurf = (was) => R.zufall([state.startDate, 'video', id, was].join('|')), viral = wurf('viral') < VIRAL.chance;
-    const ganz = zahlen(state, rl, stoff, art, (0.75 + wurf('glueck') / 2) * (viral ? VIRAL.mal : 1));
-    return { id, stoff, art, rivale: art === 'rival' ? rivale(state, rl) : null, hoch: tag, tage: 0, viral, ganz };
+    const ganz = zahlen(state, rl, x, art, (0.75 + wurf('glueck') / 2) * (viral ? VIRAL.mal : 1));
+    return { id, stoff: x, art, rivale: art === 'rival' ? rivale(state, rl) : null, hoch: tag, tage: 0, viral, ganz };
   }
   // What a video has brought after so many days. The last day takes what rounding has left.
   function bisher({ ganz, tage }, n = tage) {
@@ -65,10 +99,10 @@ module.exports = (R, LEUTE) => {
 
   // ---- Titles: a text key and its values, so they follow the language ----
   const staerkste = ({ t, v, p }) => (t >= 2 ? ['t', t] : p >= 3 ? ['p', p] : v >= 2 ? ['v', v] : [null, 0]);
-  function titel(stoff, art, riv) {
-    const [was, n] = staerkste(stoff), zwei = n === 2, werte = { name: stoff.gegner };
+  function titel(x, art, riv) {
+    const [was, n] = staerkste(x), zwei = n === 2, werte = { name: x.gegner };
     if (art === 'rival' && riv) {
-      const gegen = stoff.art === 'rlcs' ? stoff.clubId === riv.clubId : stoff.gegner.split(' & ').includes(riv.name);
+      const gegen = x.art === 'rlcs' ? x.clubId === riv.clubId : x.gegner.split(' & ').includes(riv.name);
       return [gegen ? '{name} asked for it' : '{name}, did you see that?', { name: riv.name }];
     }
     if (art === 'reiss') {
@@ -77,12 +111,12 @@ module.exports = (R, LEUTE) => {
         v: () => (zwei ? ['Two assists in ONE match?!', {}] : ['{n} assists in ONE match?!', { n }]), null: () => ['This match against {name}?!', werte],
       }[was]();
     }
-    const alles = { n, ...werte, event: stoff.name }, { n: _, ...ohne } = alles;
+    const alles = { n, ...werte, event: x.name }, { n: _, ...ohne } = alles;
     return {
       t: () => (zwei ? ['Two goals against {name} | {event}', ohne] : ['{n} goals against {name} | {event}', alles]), p: () => ['{n} saves against {name} | {event}', alles],
       v: () => (zwei ? ['Two assists against {name} | {event}', ohne] : ['{n} assists against {name} | {event}', alles]), null: () => ['Against {name} | {event}', ohne],
     }[was]();
   }
 
-  return { ROLLEN, AB, ARTEN, VERLAUF, TAGE, WAHL, WARTEN, SHOW_PAUSE, monat, frei, lohn, restlohn, gehaelter, person, punkte, aussicht, rivale, video, bisher, staerkste, titel };
+  return { ROLLEN, AB, ARTEN, VERLAUF, TAGE, WAHL, WARTEN, SHOW_PAUSE, monat, frei, lohn, restlohn, gehaelter, person, punkte, turniere, kennung, stoff, ausTurnier, ersterStoff, aussicht, rivale, video, bisher, staerkste, titel };
 };

@@ -250,6 +250,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       versuch(() => neueStarter(state, rl, gestern));
       versuch(() => ablauf.ergebnisse(state, rl, gestern));
       versuch(() => campVerbrauchen(state, rl, gestern));
+      versuch(() => kanal.sammeln(state, rl, gestern));
       versuch(() => { for (const e of rl.plan) if (e.st === 'waiting' && e.angefragt < rl.heute) { antworten(state, rl, e); neu = true; } });
       if (R.montag(rl.heute) === rl.heute) versuch(() => woche(state, rl, rl.heute));
       versuch(() => camp(state, rl, rl.heute));
@@ -289,6 +290,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     versuch(() => {
       if (!aktiv(state)) return;
       for (const f of ABGLEICH) versuch(() => f(state, state.rlhu));
+      versuch(() => kanal.sammeln(state, state.rlhu, state.currentDate));
       ablauf.ergebnisse(state, state.rlhu, state.currentDate);
     });
     const r = alt.startNextSeason.call(this, state, ...rest);
@@ -367,6 +369,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     rl.shows = [...rl.shows, { ids: e.gegner, tag: e.tag, wir, sie, a: tore(fx.homeId === state.userTeamId ? 'homeLines' : 'awayLines'), b: tore(fx.homeId === state.userTeamId ? 'awayLines' : 'homeLines') }].slice(-200);
     rl.rivalenListe = R.rivalenListe(state, rl);
     e.ertrag = { ...x, zuschauer: alle.zuschauer };
+    try { kanal.show(state, rl, e, fx); } catch (fehler) { log(`Ultimate, channel: ${fehler.stack}`); }
     post(state, satz('Showmatch against {name}: {a}-{b}', werte), satz('{n} viewers, {f} new followers and {m}.', { n: alle.zuschauer, f: x.follower, m: x.geld }));
     const schlagzeile = { me: ich(state).name, name: werte.name, a: Math.max(wir, sie), b: Math.min(wir, sie), host: R.GASTGEBER, n: alle.zuschauer, bo: e.bo };
     alt.pushNews(state, eigene(state, fx, 'news'), { category: 'result', playerId: state.userPlayerId, teamId: state.userTeamId, ...nachricht(state, { headline: [satz(gewonnen ? '{me} wins the {host} showmatch against {name} {a}-{b}' : '{me} loses the {host} showmatch against {name} {b}-{a}', schlagzeile)], body: [satz('{n} people watched the best of {bo}.', schlagzeile)] }) });

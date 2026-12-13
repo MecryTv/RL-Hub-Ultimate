@@ -4,16 +4,20 @@
 // "letztes" is the last event: a text key with raw values (m money, n number, date), the window translates it.
 
 function erstelle({ R, K, LEUTE, post, satz, log }) {
+  const VIDEOS = 40; // in the save
+  const BENUTZT = 60; // tournaments that have been looked at
   const name = (r, stufe) => LEUTE[r][stufe].n;
   const konto = (state) => (state.wallet ? state.wallet.balance : 0);
   const geldDazu = (state, n) => { if (state.wallet) state.wallet.balance += n; };
   const versuch = (was, f) => { try { return f(); } catch (e) { log(`Channel, ${was}: ${e.stack}`); return false; } };
   const merke = (rl, tag, text, werte = {}) => { rl.kanal.letztes = { tag, text, werte }; };
 
+  // Every tournament that is already over. None of them becomes a video any more.
+  const vorbei = (state) => K.turniere(state).map(K.kennung).slice(-BENUTZT);
   // Only adds what is missing.
   function anlegen(state, rl) {
     const tag = state.currentDate;
-    rl.kanal ??= { abos: 0, videos: [], stapel: [], naechste: 1, benutzt: [], showBis: null, erster: true, summe: { videos: 0, auf: 0 }, einnahmen: { monat: K.monat(tag), geld: 0 }, letztes: null };
+    rl.kanal ??= { abos: 0, videos: [], stapel: [], naechste: 1, benutzt: vorbei(state), showBis: null, erster: true, summe: { videos: 0, auf: 0 }, einnahmen: { monat: K.monat(tag), geld: 0 }, letztes: null };
     rl.team ??= { heute: tag, monat: K.monat(tag), leute: Object.fromEntries(K.ROLLEN.map((r) => [r, null])), ton: 'respekt', ziel: { event: null, clubs: [] }, pause: false, post: null };
   }
 
@@ -38,6 +42,88 @@ function erstelle({ R, K, LEUTE, post, satz, log }) {
     return true;
   }
 
+  // ---- Material ----
+  // The editor works on one video at a time.
+  function weiterSchneiden(rl, tag) {
+    const { stapel } = rl.kanal, p = K.person(rl, 'cutter'), e = stapel.find((x) => x.st === 'wartet');
+    if (!p || !e || stapel.some((x) => x.st === 'schnitt')) return;
+    Object.assign(e, { st: 'schnitt', fertig: R.plusTage(tag, p.tage) });
+    merke(rl, tag, '{name} is editing the video about {event}.', { name: p.n, event: e.stoff.name });
+  }
+  function aufnehmen(rl, stoff, tag) {
+    const k = rl.kanal;
+    k.stapel.push({ id: k.naechste++, stoff, st: 'wartet', fertig: null, bis: null });
+    weiterSchneiden(rl, tag);
+    const wartend = k.stapel.filter((x) => x.st === 'wartet');
+    if (wartend.length <= K.WARTEN) return;
+    const schwach = wartend.reduce((a, b) => (b.stoff.punkte < a.stoff.punkte ? b : a));
+    k.stapel = k.stapel.filter((x) => x !== schwach);
+  }
+  // Looks at every tournament once. "tag" is the day that is over.
+  function sammeln(state, rl, tag) {
+    const k = rl.kanal, neu = K.turniere(state).filter((e) => !k.benutzt.includes(K.kennung(e)));
+    if (!neu.length) return;
+    k.benutzt = [...k.benutzt, ...neu.map(K.kennung)].slice(-BENUTZT);
+    if (!K.person(rl, 'cutter')) return;
+    for (const e of neu) versuch('tournament', () => { const stoff = K.ausTurnier(state, state, e); if (stoff) aufnehmen(rl, stoff, tag); });
+  }
+  // A showmatch that has just been played. Only one in 30 days becomes a video.
+  function show(state, rl, e, fx) {
+    const k = rl.kanal, stoff = K.person(rl, 'cutter') && !(k.showBis > fx.date) && K.stoff(state, [fx], { art: 'show', name: `${R.GASTGEBER} Showmatch`, modus: e.gegner.length });
+    if (!stoff) return;
+    k.showBis = R.plusTage(fx.date, K.SHOW_PAUSE);
+    aufnehmen(rl, stoff, fx.date);
+  }
+
+  // ---- Online ----
+  // What has come in up to this day and is not booked yet.
+  function buchen(state, rl, v, tag) {
+    const k = rl.kanal, vorher = K.bisher(v), tage = Math.min(K.TAGE, R.tageBis(v.hoch, tag) + 1);
+    if (tage <= v.tage) return;
+    v.tage = tage;
+    const jetzt = K.bisher(v), neu = Object.fromEntries(Object.keys(jetzt).map((was) => [was, jetzt[was] - vorher[was]]));
+    k.abos += neu.abo;
+    k.summe.auf += neu.auf;
+    if (k.einnahmen.monat !== K.monat(tag)) k.einnahmen = { monat: K.monat(tag), geld: 0 };
+    k.einnahmen.geld += neu.geld;
+    const ich = R.spieler(state, state.userPlayerId);
+    ich.followers = (ich.followers || 0) + neu.fol;
+    geldDazu(state, neu.geld);
+  }
+  function hochladen(state, rl, e, bild, tag) {
+    const k = rl.kanal, v = K.video(state, rl, e.id, e.stoff, bild, tag);
+    k.stapel = k.stapel.filter((x) => x !== e);
+    k.videos = [v, ...k.videos].slice(0, VIDEOS);
+    k.summe.videos++;
+    if (v.rivale) {
+      rl.extra[v.rivale.id] = (rl.extra[v.rivale.id] || 0) + R.RIVALE_WORT;
+      rl.rivalenListe = R.rivalenListe(state, rl);
+    }
+    buchen(state, rl, v, tag);
+  }
+  // true: a video is finished, so there is something to choose or to see
+  function schnitt(state, rl, tag) {
+    const e = rl.kanal.stapel.find((x) => x.st === 'schnitt'), event = e && e.stoff.name, designer = K.person(rl, 'thumb');
+    if (!e || e.fertig > tag) { weiterSchneiden(rl, tag); return false; }
+    if (designer) Object.assign(e, { st: 'wahl', bis: R.plusTage(tag, K.WAHL) }); else hochladen(state, rl, e, 'ehrlich', tag);
+    weiterSchneiden(rl, tag);
+    if (designer) {
+      merke(rl, tag, 'The video about {event} is ready. Choose a picture.', { event });
+      post(state, satz('Your video about {event} is ready', { event }), satz('{name} has made three pictures for it. Choose one under Socials, you have three days.', { name: designer.n }));
+    } else {
+      merke(rl, tag, 'The video about {event} is online, with a simple picture from the match.', { event });
+      post(state, satz('Your video about {event} is online', { event }), satz('You can see how it is doing under Socials.'));
+    }
+    return true;
+  }
+  // Nobody has chosen in time, or there is no designer any more.
+  function ohneWahl(state, rl, tag) {
+    for (const e of rl.kanal.stapel.filter((x) => x.st === 'wahl' && (x.bis < tag || !K.person(rl, 'thumb')))) {
+      hochladen(state, rl, e, 'ehrlich', tag);
+      merke(rl, tag, 'You did not choose a picture, so the video about {event} is online with the honest one.', { event: e.stoff.name });
+    }
+  }
+
   // ---- One day ----
   // true: the player should have a look
   function tag(state, rl, heute) {
@@ -48,18 +134,34 @@ function erstelle({ R, K, LEUTE, post, satz, log }) {
     let neu = false;
     const schritt = (was, f) => { if (versuch(was, f)) neu = true; };
     schritt('payday', () => zahltag(state, rl, heute));
+    laufende(state, rl, heute);
+    // During a break nothing else happens, so the dates of what is not online yet move on.
+    if (team.pause) { verschieben(rl, 1); return neu; }
+    schritt('editor', () => schnitt(state, rl, heute));
+    schritt('pictures', () => ohneWahl(state, rl, heute));
     return neu;
   }
 
+  const laufende = (state, rl, tag) => { for (const v of rl.kanal.videos) if (v.tage < K.TAGE) versuch('running video', () => buchen(state, rl, v, tag)); };
+  const verschieben = (rl, tage) => { for (const e of rl.kanal.stapel) for (const was of ['fertig', 'bis']) if (e[was]) e[was] = R.plusTage(e[was], tage); };
+
   // ---- Special cases ----
-  // The hub jumps to the preseason. The payday of a month in between comes on the next day, when the hub has booked its own income.
+  // The hub jumps to the preseason: running videos go on, choosing and editing wait for the player.
+  // The payday of a month in between comes on the next day, when the hub has booked its own income.
   function sprung(state, rl) {
-    rl.team.heute = state.currentDate;
+    const { team } = rl;
+    verschieben(rl, Math.max(0, R.tageBis(team.heute, state.currentDate)));
+    while (team.heute < state.currentDate) {
+      team.heute = R.plusTage(team.heute, 1);
+      laufende(state, rl, team.heute);
+    }
   }
   // The add-on was gone for more than a month: nothing is paid for that time.
   function luecke(state, rl) {
     if (R.tageBis(rl.team.heute, state.currentDate) <= 31) return;
     Object.assign(rl.team, { heute: R.plusTage(state.currentDate, -1), monat: K.monat(state.currentDate) });
+    for (const v of rl.kanal.videos) v.tage = K.TAGE;
+    Object.assign(rl.kanal, { stapel: [], benutzt: vorbei(state) });
   }
 
   // ---- What the player does. true, false (not possible anymore) or the reason ----
@@ -75,6 +177,13 @@ function erstelle({ R, K, LEUTE, post, satz, log }) {
       team.leute[rolle] = stufe;
       geldDazu(state, -preis);
       merke(rl, heute, '{name} is on your team now. You paid {m} for the rest of the month.', { name: name(rolle, stufe), m: preis });
+      const erster = rolle === 'cutter' && rl.kanal.erster && K.ersterStoff(state, heute);
+      if (rolle === 'cutter') rl.kanal.erster = false;
+      if (erster) {
+        rl.kanal.benutzt = [...new Set([...rl.kanal.benutzt, erster.id])].slice(-BENUTZT);
+        aufnehmen(rl, erster.stoff, heute);
+        merke(rl, heute, '{name} starts right away with the video about {event}. You paid {m} for the rest of the month.', { name: name(rolle, stufe), event: erster.stoff.name, m: preis });
+      }
       return true;
     },
     'k-weg'(state, rl, { rolle }) {
@@ -82,7 +191,15 @@ function erstelle({ R, K, LEUTE, post, satz, log }) {
       if (!K.ROLLEN.includes(rolle) || team.leute[rolle] == null) return false;
       merke(rl, heute, '{name} is no longer on your team. There are no more wages to pay.', { name: name(rolle, team.leute[rolle]) });
       team.leute[rolle] = null;
+      if (rolle === 'cutter') rl.kanal.stapel = [];
       if (team.pause) zahltag(state, rl, heute);
+      return true;
+    },
+    'k-hoch'(state, rl, { id, bild }) {
+      const e = rl.kanal.stapel.find((x) => x.id === id && x.st === 'wahl');
+      if (!e || rl.team.pause || !Object.hasOwn(K.ARTEN, bild) || (bild === 'rival' && !K.rivale(state, rl))) return false;
+      hochladen(state, rl, e, bild, state.currentDate);
+      merke(rl, state.currentDate, 'The video about {event} is online. The first views are already there.', { event: e.stoff.name });
       return true;
     },
     'k-ton'(state, rl, { ton }) {
@@ -92,7 +209,7 @@ function erstelle({ R, K, LEUTE, post, satz, log }) {
     },
   };
 
-  return { anlegen, tag, sprung, luecke, aktionen };
+  return { anlegen, sammeln, show, tag, sprung, luecke, aktionen };
 }
 
 module.exports = { erstelle };
