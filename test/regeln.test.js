@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const R = require('../addon/regeln.js');
 const { laufend, ICH, MEIN } = require('./laufend.js');
 
-const leer = (mehr = {}) => ({ plan: [], abst: 30, bekannt: [], wissen: {}, strafe: {}, rivalen: {}, extra: {}, rivale: null, rang: { 1: [], 2: [] }, ...mehr });
+const leer = (mehr = {}) => ({ plan: [], abst: 30, bekannt: [], wissen: {}, strafe: {}, rivalen: {}, extra: {}, zoff: {}, shows: [], rivalenListe: [], rang: { 1: [], 2: [] }, ...mehr });
 const eintrag = (mehr) => ({ id: 1, art: 'scrim', st: 'accepted', tag: '2028-03-01', bo: 5, gegner: 13, meinClub: MEIN, chance: 50, fokus: 'team', ...mehr });
 const spieler = (s, id) => s.players.find((p) => p.id === id);
 
@@ -115,15 +115,17 @@ test('rival: points across the whole career', () => {
   assert.deepEqual(R.bilanzen(alle)[30], { s: 1, n: 1, a: 4, b: 2, l: alle[30].l });
 });
 
-test('rival: own club excluded, changes only when somebody is 15 % ahead', () => {
+test('rivals: three at most, own club excluded, changes only when somebody is 15 % ahead', () => {
   const s = laufend();
-  assert.equal(R.rivale(s, leer({ rivalen: { 5: 50, 30: 10, 31: 9 } })), 30);
-  assert.equal(R.rivale(s, leer({ rivalen: { 30: 11, 31: 10 }, rivale: 31 })), 31);
-  assert.equal(R.rivale(s, leer({ rivalen: { 30: 11.6, 31: 10 }, rivale: 31 })), 30);
-  assert.equal(R.rivale(s, leer({ rivalen: { 30: 11, 31: 10 }, extra: { 31: 2.5 } })), 31);
-  assert.equal(R.rivale(s, leer({ rivalen: { 40: 99 } })), 26, 'retired: strongest player of the region instead');
-  spieler(s, 31).teamId = MEIN;
-  assert.equal(R.rivale(s, leer({ rivalen: { 30: 5, 31: 10 }, rivale: 31 })), 30);
+  const liste = (mehr) => R.rivalenListe(s, leer(mehr));
+  assert.deepEqual(liste({ rivalen: { 5: 50, 30: 10, 33: 9, 20: 8, 26: 7 } }), [30, 33, 20], 'the three strongest, never from my own club');
+  assert.deepEqual(liste({ rivalen: { 30: 10, 33: 4 } }), [30], 'the others need a bit more than one match');
+  assert.deepEqual(liste({ rivalen: { 30: 2 } }), [30], 'the first one does not');
+  assert.deepEqual(liste({ rivalen: { 30: 10, 31: 9, 32: 8, 33: 7 } }), [30, 31, 33], 'two per club at most');
+  assert.deepEqual(liste({ rivalen: { 30: 10, 33: 9, 20: 8, 26: 8.5 }, rivalenListe: [30, 33, 20] }), [30, 33, 20], 'somebody new has to be clearly ahead');
+  assert.deepEqual(liste({ rivalen: { 30: 10, 33: 9, 20: 8, 26: 9.5 }, rivalenListe: [30, 33, 20] }), [30, 26, 33]);
+  assert.deepEqual(liste({ rivalen: { 30: 11, 31: 10 }, extra: { 31: 1 }, zoff: { 31: 1.5 } }), [31, 30], 'showmatches and posts count too');
+  assert.deepEqual(liste({ rivalen: { 40: 99 } }), [26], 'retired: strongest player of the region instead');
   assert.equal(R.rivalitaet(leer({ rivalen: { 30: 11 }, extra: { 30: 2.5 } }), [30]), 54);
   assert.equal(R.rivalitaet(leer({ rivalen: { 30: 60 } }), [30, 31]), 100);
 });
@@ -179,26 +181,62 @@ test('ranking after my showmatch', () => {
 
 test('opponents on offer', () => {
   const s = laufend();
-  const rl = leer({ rivalen: { 31: 10 }, rivale: 31, rang: { 1: R.rangStart(s, 1), 2: R.rangStart(s, 2) } });
-  const eins = R.angebote(s, rl, 1);
-  assert.deepEqual(eins.map((a) => a.ids), [[31], [30], [28], [26]], 'rival, two above me (the rival is already there), best of the region');
-  assert.deepEqual(eins[0], { ids: [31], club: 10 });
-  assert.deepEqual(R.angebote(s, rl, 2).map((a) => a.ids), [[30, 31], [26, 27], [33, 34]]);
+  const rl = leer({ rivalenListe: [31, 20], rang: { 1: R.rangStart(s, 1), 2: R.rangStart(s, 2) } });
+  const ids = (modus, r = rl) => R.angebote(s, r, modus).map((a) => a.ids);
+  assert.deepEqual(ids(1), [[31], [20], [30], [28], [27], [26], [21], [22]], 'both rivals, the next ones above me, two from the region');
+  assert.deepEqual(R.angebote(s, rl, 1)[0], { ids: [31], club: 10 });
+  assert.deepEqual(ids(2), [[30, 31], [20, 21], [26, 27], [33, 34], [23, 24]], 'clubs of the rivals first, then the strongest');
   spieler(s, 30).teamId = MEIN;
   assert.ok(!R.angebote(s, rl, 1).some((a) => a.ids.includes(30)));
   assert.deepEqual(R.partner(s, '2028-03-01'), [6, 5]);
 });
 
+test('after a showmatch the opponent takes a break of 30 days', () => {
+  const s = laufend();
+  const rl = leer({ rivalenListe: [31], rang: { 1: R.rangStart(s, 1), 2: R.rangStart(s, 2) }, shows: [{ ids: [31], tag: '2028-02-01' }, { ids: [26, 27], tag: '2028-01-24' }] });
+  assert.equal(R.pauseBis(rl, [31], '2028-02-23'), '2028-03-02');
+  assert.equal(R.pauseBis(rl, [30, 31], '2028-02-23'), '2028-03-02', 'for every pair they are part of');
+  assert.equal(R.pauseBis(rl, [31], '2028-03-02'), null);
+  assert.equal(R.pauseBis(rl, [26], '2028-02-23'), null, 'over');
+  assert.equal(R.pauseBis(rl, [33], '2028-02-23'), null);
+  assert.ok(!R.angebote(s, rl, 1).some((a) => a.ids.includes(31)));
+  assert.ok(!R.angebote(s, rl, 2).some((a) => a.ids.includes(31)));
+  assert.ok(R.angebote(s, rl, 1).some((a) => a.ids.includes(26)));
+});
+
+test('posts: the tone decides', () => {
+  const s = laufend(), heute = s.currentDate;
+  const id = (handle) => ({ a1: 30, a2: 31, b1: 33 }[handle]);
+  const post = (nr, mehr) => ({ id: nr, date: heute, kind: 'player', text: '', ...mehr });
+  const von = (nr, er, mehr) => post(nr, { authorId: er, targetId: ICH, ...mehr }), mein = (nr, text, mehr) => post(nr, { authorId: ICH, mine: true, text, ...mehr });
+  const punkte = (posts, ab = 0, mehr = {}) => { s.social = { posts, ...mehr }; return R.postPunkte(s, ab, id); };
+  assert.deepEqual(punkte([von(1, 30, { tone: 'callout' })]), { punkte: { 30: 1.5 }, bis: 1 }, 'attacks me');
+  assert.deepEqual(punkte([von(1, 30, { cpCategory: 'rivalry' })]).punkte, { 30: 1.5 }, 'trash talk after a match');
+  assert.deepEqual(punkte([mein(1, 'saw @a1 complaining again', { tone: 'callout' })]).punkte, { 30: 2 }, 'I attack somebody');
+  assert.deepEqual(punkte([mein(2, '@a1 cute', { tone: 'cocky' }), mein(3, 'mvp? i will take it', { tone: 'cocky' })]).punkte, { 30: 1 }, 'only with a name');
+  assert.deepEqual(punkte([mein(5, 'hi', { tone: 'callout', replyTo: 4 }), post(4, { authorId: 33 })]).punkte, { 33: 2 }, 'reply');
+  assert.deepEqual(punkte([von(1, 30, { tone: 'respect' }), mein(2, 'love @a2', { tone: 'respect' })]).punkte, { 30: -0.75, 31: -1 }, 'kind words cool it down');
+  assert.deepEqual(punkte([mein(1, '@A1 du bist überschätzt'), mein(2, '@a2 respekt, stark gespielt'), mein(3, '@b1 hallo')]).punkte, { 30: 2, 31: -1 }, 'my own words');
+  assert.deepEqual(punkte([mein(1, '@a1 was für ein Clown', { tone: 'humble', own: true })]).punkte, { 30: 2 }, 'the hub marks every typed reply as humble');
+  assert.deepEqual(punkte([post(1, { authorId: 33, targetId: 30, tone: 'callout' }), post(2, { kind: 'news', targetId: ICH, tone: 'callout' }), mein(3, 'x @nobody', { tone: 'callout' })]), { punkte: {}, bis: 3 }, 'not about me');
+  assert.deepEqual(punkte([von(7, 30, { tone: 'callout' })], 7), { punkte: {}, bis: 7 }, 'every post only once');
+  assert.deepEqual(punkte([von(7, 30, { tone: 'callout' })], 0, { mine: [mein(8, '@a2', { tone: 'callout' })], archive: [von(7, 30, { tone: 'callout' })] }).punkte, { 30: 1.5, 31: 2 }, 'each list, without duplicates');
+  assert.equal(punkte([von(1, 30, { tone: 'callout', date: R.plusTage(heute, -15) })]).punkte[30].toFixed(3), (1.5 * 0.9 ** 2).toFixed(3), 'old posts count less');
+  delete s.social;
+  assert.deepEqual(R.postPunkte(s, 3, id), { punkte: {}, bis: 3 });
+});
+
 test('chance for a showmatch', () => {
-  const s = laufend(), tag = '2028-03-11';
-  const rl = leer({ rivale: 31 });
-  assert.equal(R.showChance(s, rl, [33], null, tag), 70, 'fewer followers');
-  assert.equal(R.showChance(s, rl, [30], null, tag), 20, 'four times as many');
-  assert.equal(R.showChance(s, rl, [31], null, tag), Math.round(70 - 25 * Math.log2(4 / 3) + 12), 'rival');
-  assert.equal(R.showChance(s, leer({ plan: [eintrag({ art: 'show', st: 'played', gegner: [33], tag: '2028-02-20' })] }), [33], null, tag), 50);
-  assert.equal(R.showChance(s, rl, [30, 31], 5, tag), Math.round(70 - 25 * Math.log2(800 / 160) + 12), 'average of both sides');
+  const s = laufend();
+  const rl = leer({ rivalenListe: [33, 31] });
+  spieler(s, 33).followers = 150000;
+  assert.equal(R.showChance(s, rl, [33], null), 82, 'rival with fewer followers');
+  assert.equal(R.showChance(s, rl, [30], null), 20, 'four times as many');
+  assert.equal(R.showChance(s, rl, [31], null), Math.round(70 - 25 * Math.log2(4 / 3) + 12), 'rival');
+  assert.equal(R.showChance(s, leer(), [33], null), 70, 'anybody else');
+  assert.equal(R.showChance(s, rl, [30, 31], 5), Math.round(70 - 25 * Math.log2(800 / 160) + 12), 'average of both sides');
   s.players[0].followers = 10;
-  assert.equal(R.showChance(s, rl, [30], null, tag), 10, 'never below 10 %');
+  assert.equal(R.showChance(s, rl, [30], null), 10, 'never below 10 %');
 });
 
 test('what a showmatch brings', () => {

@@ -21,6 +21,17 @@ const ABST_START = 30;
 // Extra points for the rival: every showmatch, and answering them during the hype.
 const RIVALE_SHOW = 2.5;
 const RIVALE_WORT = 1.25;
+const RIVALEN = 3;
+const RIVALEN_CLUB = 2; // per club, they always play you together
+const RIVALE_AB = 5; // points, except for the first one
+const PAUSE = 30; // days without another showmatch against the same person
+const ANGEBOT = 8;
+// Points per post, by its tone in the hub. What others write about me counts a bit less than what I write.
+const TON = { callout: 2, cocky: 1, respect: -1 };
+const TON_ANDERE = 0.75;
+const ZOFF_MAX = 10;
+const ZOFF_WOCHE = 0.9;
+const STAND = 2; // version of state.rlhu
 // English texts, translated where they are shown.
 const TEXT = {
   grund: {
@@ -181,20 +192,48 @@ function begegnungen(state, archiv) {
 }
 const rivalenPunkte = (alle) => Object.fromEntries(Object.entries(alle).map(([id, b]) => [id, b.p]));
 // Only the most important ones go into the save.
-const bilanzen = (alle) => Object.fromEntries(Object.entries(alle).sort((x, y) => y[1].p - x[1].p).slice(0, 40).map(([id, { p, ...b }]) => [id, b]));
-const punkteGegen = (rl, id) => (rl.rivalen[id] || 0) + (rl.extra[id] || 0);
+const bilanzen = (alle) => Object.fromEntries(Object.entries(alle).sort((x, y) => y[1].p - x[1].p).slice(0, 150).map(([id, { p, ...b }]) => [id, b]));
+const punkteGegen = (rl, id) => (rl.rivalen[id] || 0) + (rl.extra[id] || 0) + (rl.zoff[id] || 0);
 const rivalitaet = (rl, ids) => Math.min(100, Math.round(Math.max(0, ...ids.map((id) => punkteGegen(rl, id))) * 4));
 const gegnerMoeglich = (state, id) => { const p = spieler(state, id); return aktiv(p) && !!club(state, p.teamId) && p.teamId !== state.userTeamId && p.id !== state.userPlayerId; };
 
-function besterDerRegion(state, ohne = []) {
+const besteDerRegion = (state) => {
   const region = (meinClub(state) || {}).region;
-  return (state.players || []).filter((p) => gegnerMoeglich(state, p.id) && !ohne.includes(p.id) && club(state, p.teamId).region === region).sort(nachWert).map((p) => p.id)[0] ?? null;
+  return (state.players || []).filter((p) => gegnerMoeglich(state, p.id) && club(state, p.teamId).region === region).sort(nachWert).map((p) => p.id);
+};
+function rivalenListe(state, rl) {
+  const stark = (id) => punkteGegen(rl, id) * ((rl.rivalenListe || []).includes(id) ? 1.15 : 1), proClub = {};
+  const ids = [...new Set([rl.rivalen, rl.extra, rl.zoff].flatMap(Object.keys))].map(Number).filter((id) => punkteGegen(rl, id) > 0 && gegnerMoeglich(state, id))
+    .sort((a, b) => stark(b) - stark(a) || a - b)
+    .filter((id, i) => i === 0 || punkteGegen(rl, id) >= RIVALE_AB)
+    .filter((id) => { const c = spieler(state, id).teamId; return (proClub[c] = (proClub[c] || 0) + 1) <= RIVALEN_CLUB; }).slice(0, RIVALEN);
+  return ids.length ? ids.sort((a, b) => punkteGegen(rl, b) - punkteGegen(rl, a) || a - b) : besteDerRegion(state).slice(0, 1);
 }
-function rivale(state, rl) {
-  const ids = [...new Set([...Object.keys(rl.rivalen), ...Object.keys(rl.extra)])].map(Number).filter((id) => punkteGegen(rl, id) > 0 && gegnerMoeglich(state, id))
-    .sort((a, b) => punkteGegen(rl, b) - punkteGegen(rl, a) || a - b);
-  if (!ids.length) return besterDerRegion(state);
-  return ids.includes(rl.rivale) && punkteGegen(rl, ids[0]) < punkteGegen(rl, rl.rivale) * 1.15 ? rl.rivale : ids[0];
+const istRivale = (rl, ids) => ids.some((id) => rl.rivalenListe.includes(id));
+
+// ---- Posts ----
+// The hub gives its own posts a tone. For what the player types there is none (or always "humble" for replies), so a few words decide.
+// ponytail: a word list, it does not understand irony. Good enough as long as a post is only worth a few points.
+const wort = (liste) => new RegExp(`(?<!\\p{L})(${liste})(?!\\p{L})`, 'iu');
+const SCHARF = wort('washed|trash|garbage|clown|fraud|overrated|fluke|scared|coward|loser|pathetic|sit down|check the scoreboard|müll|schlecht|überschätzt|peinlich|lächerlich|feige|angst|versager|glückstreffer|loser|basura|payaso|sobrevalorado|miedo|cobarde|perdedor|lixo|palhaço|superestimado|medo|covarde|fraco|nul|nulle|surcoté|ridicule|peur|lâche|ضعيف|سيئ|فاشل|خائف|مهرج');
+const NETT = wort('respect|well played|gg|ggs|wp|congrats|congratulations|legend|goat|love|respekt|glückwunsch|stark|gut gespielt|danke|felicidades|respeto|bien jugado|gracias|parabéns|respeito|bem jogado|obrigado|bravo|félicitations|bien joué|merci|احترام|مبروك|شكرا|رائع');
+// All posts after "ab" between me and another player. heissen: handle to player id.
+function postPunkte(state, ab, heissen) {
+  const ich = state.userPlayerId, s = state.social || {}, punkte = {};
+  const posts = new Map([...(s.archive || []), ...(s.mine || []), ...(s.posts || [])].filter((p) => p && p.id != null).map((p) => [p.id, p]));
+  let bis = ab;
+  for (const p of posts.values()) {
+    if (p.id <= ab) continue;
+    bis = Math.max(bis, p.id);
+    if (p.kind !== 'player') continue;
+    const meiner = !!p.mine || p.authorId === ich, text = String(p.text || ''), zuvor = posts.get(p.replyTo);
+    const er = !meiner ? p.targetId === ich && p.authorId : zuvor ? zuvor.kind === 'player' && zuvor.authorId : (text.match(/@[\p{L}\p{N}_.-]+/gu) || []).map((h) => heissen(h.slice(1).toLowerCase())).find((id) => id != null);
+    if (!Number.isInteger(er) || er === ich) continue;
+    const getippt = meiner && (!p.tone || p.tone === 'humble') && (SCHARF.test(text) ? 'callout' : NETT.test(text) ? 'respect' : null);
+    const n = TON[getippt || (p.cpCategory === 'rivalry' ? 'callout' : p.tone)];
+    if (n) punkte[er] = (punkte[er] || 0) + n * (meiner ? 1 : TON_ANDERE) * ZOFF_WOCHE ** Math.max(0, Math.floor(tageBis(p.date, state.currentDate) / 7));
+  }
+  return { punkte, bis };
 }
 
 // ---- Feer ranking. A row is a player (1v1) or a club (2v2), my own row is 'ich'. ----
@@ -258,34 +297,43 @@ function rangNachShow(liste, gegnerK, gewonnen) {
 const rangPlatz = (liste, k = 'ich') => liste.findIndex((z) => z.k === k) + 1;
 
 // ---- Showmatches ----
+// The day from which somebody is available again, null if they are.
+const pauseBis = (rl, ids, heute) => rl.shows.filter((x) => x.ids.some((id) => ids.includes(id))).map((x) => plusTage(x.tag, PAUSE)).filter((tag) => tag > heute).sort().pop() || null;
+// Can I ask these players for a showmatch today? Not during their break and not while there is another date with one of them.
+const showFrei = (state, rl, ids) => !pauseBis(rl, ids, state.currentDate) && !rl.plan.some((e) => e.art === 'show' && OFFEN.includes(e.st) && e.gegner.some((id) => ids.includes(id)));
+// Rivals first, then a few of about my level, at least two from my region, and others until the list is full.
 function angebote(state, rl, modus) {
-  const aus = [], dazu = (ids) => { if (ids.length === modus && ids.every((id) => gegnerMoeglich(state, id)) && !aus.some((a) => a.ids.join() === ids.join())) aus.push({ ids, club: spieler(state, ids[0]).teamId }); };
-  const r = rivale(state, rl);
+  const aus = [];
+  const dazu = (liste, bis) => {
+    for (const ids of liste) {
+      if (aus.length >= bis) return;
+      if (ids.length === modus && ids.every((id) => gegnerMoeglich(state, id)) && showFrei(state, rl, ids) && !aus.some((a) => a.ids.join() === ids.join())) aus.push({ ids, club: spieler(state, ids[0]).teamId });
+    }
+  };
+  const rivalen = rl.rivalenListe.filter((id) => gegnerMoeglich(state, id));
+  let meine, region;
   if (modus === 1) {
-    if (r != null) dazu([r]);
-    const liste = rl.rang[1], ich = liste.findIndex((z) => z.k === 'ich');
-    const reihenfolge = [...liste.slice(0, Math.max(0, ich)).reverse(), ...liste.slice(ich + 1)];
-    for (const z of reihenfolge) { if (aus.length >= 3) break; dazu([z.k]); }
-    const b = besterDerRegion(state, aus.flatMap((a) => a.ids));
-    if (b != null) dazu([b]);
-    return aus;
+    const liste = rl.rang[1].map((z) => z.k), ich = liste.indexOf('ich');
+    dazu(rivalen.map((id) => [id]), RIVALEN);
+    meine = [...liste.slice(0, Math.max(0, ich)).reverse(), ...liste.slice(ich + 1)].map((id) => [id]);
+    region = besteDerRegion(state).map((id) => [id]);
+  } else {
+    const clubs = sortiert(state, rangKandidaten(state, 2), 2), heim = (meinClub(state) || {}).region;
+    dazu(rivalen.map((id) => duo(state, spieler(state, id).teamId)), RIVALEN);
+    meine = clubs.map((id) => duo(state, id));
+    region = clubs.filter((id) => club(state, id).region === heim).map((id) => duo(state, id));
   }
-  const region = (meinClub(state) || {}).region;
-  const clubs = sortiert(state, rangKandidaten(state, 2), 2);
-  if (r != null) dazu(duo(state, spieler(state, r).teamId));
-  if (clubs.length) dazu(duo(state, clubs[0]));
-  const nah = clubs.find((id) => club(state, id).region === region);
-  if (nah != null) dazu(duo(state, nah));
-  for (const id of clubs) { if (aus.length >= 3) break; dazu(duo(state, id)); }
+  dazu(meine, ANGEBOT - 2);
+  dazu(region, ANGEBOT);
+  dazu(meine, ANGEBOT);
   return aus;
 }
 const follower = (state, ids) => summe(ids.map((id) => (spieler(state, id) || {}).followers || 0)) / ids.length;
 const unsere = (state, mitspieler) => [state.userPlayerId, ...(mitspieler == null ? [] : [mitspieler])];
 
-function showChance(state, rl, ids, mitspieler, tag) {
+function showChance(state, rl, ids, mitspieler) {
   const mehr = Math.max(0, Math.log2(Math.max(1, follower(state, ids)) / Math.max(1, follower(state, unsere(state, mitspieler)))));
-  const zuletzt = gespielt(rl, 'show', tag, 30, (e) => e.gegner.some((id) => ids.includes(id)));
-  return begrenzt(Math.round(70 - 25 * mehr + (ids.includes(rl.rivale) ? 12 : 0) - 20 * zuletzt), 10, 95);
+  return begrenzt(Math.round(70 - 25 * mehr + (istRivale(rl, ids) ? 12 : 0)), 10, 95);
 }
 const hype = (e) => Math.min(100, HYPE_START + summe(Object.keys(e.aktionen || {}).map((k) => HYPE[k] || 0)));
 
@@ -309,8 +357,7 @@ function antwort(state, rl, e) {
       if (planbar(state, rl, tag, ABENDE[e.art], e.id) === null && pruefe(state, { ...e, tag }) === null) return { zu: false, grund: aus(TERMIN), ersatz: tag };
     }
   }
-  const zuletzt = e.art === 'scrim' ? gespielt(rl, 'scrim', e.tag, 14, (x) => x.gegner === e.gegner) : gespielt(rl, 'show', e.tag, 30, (x) => x.gegner.some((id) => e.gegner.includes(id)));
-  if (zuletzt) return { zu: false, grund: 'zuletzt', ersatz: null };
+  if (e.art === 'scrim' && gespielt(rl, 'scrim', e.tag, 14, (x) => x.gegner === e.gegner)) return { zu: false, grund: 'zuletzt', ersatz: null };
   const mehrFollower = e.art === 'show' && follower(state, e.gegner) > 1.5 * follower(state, unsere(state, e.partner));
   return { zu: false, grund: mehrFollower ? 'reichweite' : aus(['pause', 'turnier']), ersatz: null };
 }
@@ -340,6 +387,6 @@ module.exports = {
   plusTage, tageBis, montag, zufall, spieler, club, meinClub, kader, staerke, partner, aufstellung, verfuegbar,
   turniere, sperre, freiAb, saisonEnde, letzterTag, abende, planbar,
   gruppe, scrimClubs, laune, scrimChance, scrimErtrag, bonusStufe, bonus,
-  begegnungen, rivalenPunkte, bilanzen, rivalitaet, rivale, gegnerMoeglich, rangStart, rangPflegen, rangWoche, rangNachShow, rangPlatz, duo,
+  begegnungen, rivalenPunkte, bilanzen, rivalitaet, rivalenListe, istRivale, postPunkte, pauseBis, showFrei, PAUSE, ZOFF_MAX, ZOFF_WOCHE, STAND, gegnerMoeglich, rangStart, rangPflegen, rangWoche, rangNachShow, rangPlatz, duo,
   angebote, showChance, hype, showErtrag, antwort, pruefe,
 };

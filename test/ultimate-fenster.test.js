@@ -10,7 +10,7 @@ const { laufend } = require('./laufend.js');
 
 const quelle = fs.readFileSync(path.join(__dirname, '..', 'addon', 'ultimate-fenster.js'), 'utf8');
 const pause = (ms = 20) => new Promise((f) => setTimeout(f, ms));
-const bereit = (s) => ({ v: 1, hub: '1', naechste: 1, heute: s.currentDate, clubId: s.userTeamId, plan: [], abst: 30, bekannt: [], wissen: {}, strafe: {}, rang: { 1: R.rangStart(s, 1), 2: R.rangStart(s, 2) }, rivalen: {}, bilanz: {}, shows: [], extra: {}, rivale: null });
+const bereit = (s) => ({ v: R.STAND, hub: '1', naechste: 1, heute: s.currentDate, clubId: s.userTeamId, plan: [], abst: 30, bekannt: [], wissen: {}, strafe: {}, rang: { 1: R.rangStart(s, 1), 2: R.rangStart(s, 2) }, rivalen: {}, bilanz: {}, shows: [], extra: {}, zoff: {}, postBis: 0, rivalenListe: [30, 33] });
 
 function fenster(career, antwort) {
   const rufe = [], fehler = [];
@@ -67,5 +67,24 @@ test('both pages can be drawn, even if the hub has deleted an opponent', () => {
   x.klick('Showmatches');
   x.klick('Poster');
   x.klick('Planner');
+  assert.deepEqual(x.fehler, []);
+});
+
+test('the card shows the selected opponent, and who is taking a break is not on the list', () => {
+  const s = laufend();
+  const spiel = (name) => ({ s: 1, n: 0, a: 2, b: 1, l: [['2028-02-01', name, 1, 0]] });
+  s.rlhu = { ...bereit(s), bilanz: { 30: spiel('Cup A'), 33: spiel('Cup B') }, zoff: { 33: 3 }, rivalen: { 30: 10, 33: 5 } };
+  const x = fenster(s, () => ({ ok: false }));
+  x.klick('Showmatches');
+  assert.match(x.text(), /Your rival A1.*Cup A/s);
+  assert.doesNotMatch(x.text(), /Cup B/);
+  x.klick('B1');
+  assert.match(x.text(), /Cup B/);
+  assert.match(x.text(), /of it from posts/);
+  assert.doesNotMatch(x.text(), /Cup A/);
+  s.rlhu.shows = [{ ids: [33], tag: '2028-02-20', wir: 3, sie: 1, a: 5, b: 2 }];
+  x.klick('Best of {n}');
+  assert.match(x.text(), /from \{date\}/);
+  assert.doesNotMatch(x.text(), /Cup B/, 'somebody else is selected now');
   assert.deepEqual(x.fehler, []);
 });

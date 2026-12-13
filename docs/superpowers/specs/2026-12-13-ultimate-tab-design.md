@@ -95,12 +95,18 @@ Choices: opponent, day, best of 3, 5 or 7 (factor 0.6, 1, 1.4) and one focus. Si
 
 Hosted by "Feer", 1v1 or 2v2, best of 5 or 7.
 
-**Rival.** Calculated from the whole career, across archived seasons: per series played against a player 1 point, semifinal 2, final 3, doubled for 1v1/2v2 tournaments, +2 for a defeat, +1 if it went to the last game, and 0.7 times the value for earlier seasons. The add-on stores extra points for showmatches on top: +2.5 for every showmatch against them, won or lost, and +1.25 for a reply during the hype. The highest score is the rival, players from your own club are excluded. The rival only changes when somebody else is 15 % ahead. "Rivalry" from 0 to 100 is the same score, 25 points are 100. So a showmatch adds 10 and a reply 5. If you have not met anyone yet, the strongest player in your region takes the place.
+**Rivals.** Calculated from the whole career, across archived seasons: per series played against a player 1 point, semifinal 2, final 3, doubled for 1v1/2v2 tournaments, +2 for a defeat, +1 if it went to the last game, and 0.7 times the value for earlier seasons. The add-on stores extra points on top: +2.5 for every showmatch against them, won or lost, +1.25 for a reply during the hype, and the points from posts. "Rivalry" from 0 to 100 is the same score, 25 points are 100. So a showmatch adds 10 and a reply 5.
 
-**Opponents on offer.** 1v1: the rival, the two players ranked directly above you in Feer's ranking (directly below you, if nobody is above), and the best player from your region who is not among them. Players from your own club are never on offer, the next one takes their place. 2v2: the two best of the rival's club, of the strongest club that is not yours, and of the strongest club in your region. Your partner is one of your two best teammates.
+There are up to three rivals [user, 2026-12-13]: the highest scores, at most two per club, the second and third from 5 points. Players from your own club are excluded. Somebody new has to be 15 % ahead of a current rival. If you have not met anyone yet, the strongest player in your region takes the place.
+
+**Posts make rivals too** [user, 2026-12-13]. The Hub gives its posts a tone. Attacking somebody by name or in a reply brings 2 points, a cocky line 1, respect takes 1 away. What others write about you counts three quarters of that, trash talk after a match counts as an attack. For posts you type yourself a short word list in all six languages decides. Posts alone bring 10 points at most per player and lose 10 % every Monday. Every post counts once. Posts from before the first opening are included, the older the less.
+
+**Opponents on offer** [user, 2026-12-13: more than four]. Up to eight. 1v1: your rivals, then those ranked directly above you in Feer's ranking and then those below, with at least two from your region. 2v2: the two best of your rivals' clubs, then the strongest clubs, also with at least two from your region. Players from your own club are never on offer. Your partner is one of your two best teammates.
+
+**Break.** After a showmatch somebody is not available for 30 days, neither alone nor in a pair. They disappear from the list. If they are a rival, the row of rivals shows from when they are free again. [user, 2026-12-13]
 
 Chance to accept, limited to 10 to 95 %:
-`70 - 25 x log2(their followers / yours, if they have more) + 12 for the rival - 20 per showmatch against them in the last 30 days`. In 2v2 the average followers of both sides count.
+`70 - 25 x log2(their followers / yours, if they have more) + 12 for a rival`. In 2v2 the average followers of both sides count.
 
 **Hype** starts at 15 and is capped at 100. From the acceptance until the day before the match you can do one action per day, each once per showmatch: announce it (+20), stream 1v1 practice (+15, and 50 XP), reply to the opponent (+15, and rivalry +5), post a clip (+15). Announcement, reply and clip create a real post through the Hub's own posting function.
 
@@ -126,7 +132,7 @@ The drafts are the reference for look and content: `Scrims-A`, `Showmatches-A`, 
 
 - **Season bar** on top of both pages: page switch, "free until" or "locked", and a bar from February to October with the tournaments and today. The bar covers the months of the running season.
 - **Scrims:** training plan with five weeks and evenings per week, planning panel, chemistry, your group at the next tournament with knowledge per club, requests. The opponent list scrolls through all clubs of the region, clubs of the next group first.
-- **Showmatches:** a switch "Planner / Poster" next to the page switch. The choice is remembered per PC. Both views show the same data and use the same planning logic.
+- **Showmatches:** a switch "Planner / Poster" next to the page switch. The choice is remembered per PC. Both views show the same data and use the same planning logic. The card on the left of the planner shows the selected opponent: picture, rivalry, record and your last matches against each other, and below that all your rivals. [user, 2026-12-13]
 - **Match day:** nothing new is drawn. The date is in the Hub's calendar tile, and on the day the Hub shows its "Play match" and "Sim match" buttons in the place where they always are (top left on "Home", instead of "Advance"). The competition name reads "Scrim" or "Feer Showmatch", in the preview and in the in-game score bug too.
 - Colors, spacing and fonts come from the Hub's CSS variables, so the tab follows every club theme, light and dark mode, window size and right-to-left text.
 

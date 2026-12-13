@@ -46,7 +46,7 @@ function umgebung() {
     simulateFixture: (s, fx, rand) => { while (!fx.played) serie(s, fx, true, rand); },
     simulateNextGame: (s, fx, rand) => { serie(s, fx, true, rand); return fx.games.at(-1); },
     forfeitUserSeries: (s, fx) => { fx.played = fx.forfeited = true; fx.awayWins = 3; return true; },
-    talkBoostFor: () => 2, userLineup: () => [ICH, 5, 6], userSideId: (s) => s.userTeamId,
+    handleFor: (name) => name.toLowerCase(), talkBoostFor: () => 2, userLineup: () => [ICH, 5, 6], userSideId: (s) => s.userTeamId,
     grantXp: (s, n) => { spieler(s, ICH).strengthProgress += n / 1000; },
     postTweet: (s, text) => { s.social.posts.unshift({ id: s.nextId++, text, mine: true }); return { ok: true }; },
     pushNews: (s, rand, n) => { s.news.unshift(n); },
@@ -89,7 +89,7 @@ test('first opening: one copy of the career, then everything the tab needs', () 
   assert.equal(x.gesichert[0].rlhu, undefined, 'the copy is from before');
   const rl = x.s.rlhu;
   assert.equal(rl.abst, 30);
-  assert.equal(rl.rivale, 30);
+  assert.deepEqual(rl.rivalenListe, [30, 31], 'two per club at most');
   assert.equal(rl.rang[1].length > 3 && rl.rang[2].length > 3, true);
   assert.ok(rl.rang[1].some((z) => z.s + z.n > 0), 'the ranking already has a past');
   x.tu({ art: 'start' });
@@ -365,6 +365,61 @@ test('days the hub skips on its own are caught up', () => {
   x.engine.nextUserSeries(x.s, x.rand, 1);
   assert.equal(e.st, 'accepted');
   assert.equal(x.s.rlhu.heute, '2028-02-26');
+});
+
+test('posts make rivals, and cool down again', () => {
+  const x = start();
+  const post = (mehr) => x.s.social.posts.unshift({ id: x.s.nextId++, date: x.s.currentDate, kind: 'player', ...mehr });
+  post({ authorId: 33, targetId: ICH, tone: 'callout' });
+  x.tu({ art: 'start' });
+  assert.equal(x.s.rlhu.zoff[33], 1.5, 'older posts count from the start');
+  for (let i = 0; i < 4; i++) post({ authorId: ICH, mine: true, text: '@b1 check the scoreboard', tone: 'callout' });
+  x.weiter();
+  assert.equal(x.s.rlhu.zoff[33], 9.5);
+  assert.ok(x.s.rlhu.rivalenListe.includes(33));
+  x.weiter();
+  assert.equal(x.s.rlhu.zoff[33], 9.5, 'every post only once');
+  for (let i = 0; i < 4; i++) post({ authorId: ICH, mine: true, text: '@b1 again', tone: 'callout' });
+  x.weiter();
+  assert.equal(x.s.rlhu.zoff[33], 10, 'posts alone are limited');
+  while (x.s.currentDate < '2028-02-28') x.weiter();
+  assert.equal(x.s.rlhu.zoff[33], 9, 'ten percent less every Monday');
+  post({ authorId: 20, targetId: ICH, tone: 'respect' });
+  x.weiter();
+  assert.equal(x.s.rlhu.zoff[20], undefined, 'kind words alone do nothing');
+});
+
+test('no second showmatch against the same person during the break', () => {
+  const x = gespielteSerie({ art: 'show', ids: [31], partner: null, tag: '2028-03-01', bo: 5 }, [true, true, true]);
+  assert.equal(x.tu({ art: 'show', ids: [31], partner: null, tag: '2028-03-15', bo: 5 }).ok, false);
+  assert.equal(x.tu({ art: 'show', ids: [30, 31], partner: 6, tag: '2028-03-15', bo: 5 }).ok, false);
+  assert.equal(x.tu({ art: 'show', ids: [33], partner: null, tag: '2028-03-15', bo: 5 }).ok, true);
+  Object.assign(x.plan().at(-1), { gegner: [31], st: 'declined', ersatz: '2028-03-16' });
+  assert.equal(x.tu({ art: 'ersatz', id: x.plan().at(-1).id }).ok, false);
+});
+
+test('no second date with the same person while one is open', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  assert.equal(x.tu({ art: 'show', ids: [31], partner: null, tag: '2028-03-01', bo: 5 }).ok, true);
+  assert.ok(!R.angebote(x.s, x.s.rlhu, 2).some((a) => a.ids.includes(31)));
+  assert.equal(x.tu({ art: 'show', ids: [30, 31], partner: 6, tag: '2028-03-15', bo: 5 }).ok, false);
+  assert.equal(x.tu({ art: 'show', ids: [31], partner: null, tag: '2028-03-15', bo: 5 }).ok, false);
+  x.tu({ art: 'weg', id: x.plan()[0].id });
+  assert.equal(x.tu({ art: 'show', ids: [30, 31], partner: 6, tag: '2028-03-15', bo: 5 }).ok, true);
+});
+
+test('a save from the first dev version gets the new fields', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  const rl = x.s.rlhu;
+  Object.assign(rl, { v: 1, rivale: 30, abst: 77 });
+  delete rl.zoff; delete rl.postBis; delete rl.rivalenListe;
+  x.weiter();
+  assert.deepEqual([rl.v, rl.rivale, rl.abst, rl.rivalenListe, rl.zoff], [2, undefined, 77, [30, 31], {}]);
+  rl.v = 1;
+  assert.deepEqual(x.tu({ art: 'start' }), { ok: true });
+  assert.equal(rl.v, 2, 'opening the tab is enough as well');
 });
 
 test('a new hub version: a copy before the first write, even if the tab stays closed', () => {

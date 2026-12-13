@@ -1,7 +1,8 @@
 The free weeks between two tournaments finally have something to do: a new tab called "Ultimate".
 
 - **Scrims:** ask other clubs for practice matches, get stronger as a team and learn about your next opponents
-- **Showmatches:** challenge your rival to a 1v1 or 2v2, build up hype and win followers and money
+- **Showmatches:** challenge other pros to a 1v1 or 2v2, build up hype and win followers and money
+- **Rivals:** your matches and your posts on social media decide who they are
 - **In your calendar:** accepted dates are played or simulated like any other match, without touching your RLCS results
 - **Lighter hub:** less memory while you use it, and almost none while it waits in the background during a match
 

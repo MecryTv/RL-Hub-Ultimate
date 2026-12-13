@@ -4,7 +4,7 @@
 // The tab talks to us through the hub's "set-day-note" call, with the day 'rlhu'. The hub saves afterwards and returns fresh data.
 const R = require('./regeln.js');
 
-const ENGINE = ['advance', 'nextUserSeries', 'startNextSeason', 'setDayNote', 'applyUserResult', 'simulateFixture', 'simulateNextGame', 'forfeitUserSeries', 'talkBoostFor', 'userSideId', 'grantXp', 'postTweet', 'pushNews'];
+const ENGINE = ['advance', 'nextUserSeries', 'startNextSeason', 'setDayNote', 'applyUserResult', 'simulateFixture', 'simulateNextGame', 'forfeitUserSeries', 'talkBoostFor', 'userSideId', 'grantXp', 'postTweet', 'pushNews', 'handleFor'];
 const BLEIBT = 50; // ended entries
 const VORGESCHICHTE = 12; // weeks the ranking has already been running
 const XP_STREAM = 50;
@@ -102,13 +102,32 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     const scrim = rl.plan.some((e) => e.art === 'scrim' && e.st === 'played' && tage.includes(e.tag));
     if (!scrim && !(rl.seit > tage[0]) && !tage.some((tag) => R.sperre(state, tag))) rl.abst = begrenzt(rl.abst - 5);
     for (const w of Object.values(rl.wissen)) if (R.tageBis(w.zuletzt, montag) > 21) Object.assign(w, { wir: begrenzt(w.wir - 10), sie: begrenzt(w.sie - 10) });
+    for (const id of Object.keys(rl.zoff)) if ((rl.zoff[id] *= R.ZOFF_WOCHE) < 0.3) delete rl.zoff[id];
     rl.rang = R.rangWoche(state, rl.rang, montag);
     rivalen(state, rl);
   }
   function rivalen(state, rl) {
     const alle = R.begegnungen(state, state.seasonHistory);
     Object.assign(rl, { rivalen: R.rivalenPunkte(alle), bilanz: R.bilanzen(alle) });
-    rl.rivale = R.rivale(state, rl);
+    rl.rivalenListe = R.rivalenListe(state, rl);
+  }
+  const vonHandle = (state) => (handle) => (state.players.find((p) => String(engine.handleFor(p.name)).toLowerCase() === handle) || {}).id;
+  function posts(state, rl) {
+    const { punkte, bis } = R.postPunkte(state, rl.postBis, vonHandle(state));
+    rl.postBis = bis;
+    for (const [id, n] of Object.entries(punkte)) {
+      rl.zoff[id] = Math.min(R.ZOFF_MAX, (rl.zoff[id] || 0) + n);
+      if (rl.zoff[id] < 0.3) delete rl.zoff[id];
+    }
+    if (Object.keys(punkte).length) rl.rivalenListe = R.rivalenListe(state, rl);
+  }
+  // Saves from an earlier version of the add-on.
+  function anpassen(state, rl) {
+    if (rl.v === R.STAND) return;
+    Object.assign(rl, { v: R.STAND, zoff: {}, postBis: 0 });
+    delete rl.rivale;
+    posts(state, rl);
+    rivalen(state, rl);
   }
   // Checks everything that is still open against today. true: the player should have a look.
   function pruefen(state, rl) {
@@ -130,12 +149,14 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     const rl = state.rlhu;
     let neu = false;
     const versuch = (f) => { try { if (f()) neu = true; } catch (e) { log(`Ultimate, ${rl.heute}: ${e.stack}`); } };
+    versuch(() => anpassen(state, rl));
     while (rl.heute < state.currentDate) {
       rl.heute = R.plusTage(rl.heute, 1);
       versuch(() => neueStarter(state, rl, R.plusTage(rl.heute, -1)));
       versuch(() => { for (const e of rl.plan) if (e.st === 'waiting' && e.angefragt < rl.heute) { antworten(state, rl, e); neu = true; } });
       if (R.montag(rl.heute) === rl.heute) versuch(() => woche(state, rl, rl.heute));
     }
+    versuch(() => posts(state, rl));
     versuch(() => pruefen(state, rl));
     return neu;
   }
@@ -223,7 +244,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     for (const id of e.gegner) rl.extra[id] = (rl.extra[id] || 0) + R.RIVALE_SHOW;
     const tore = (seite) => fx.games.flatMap((g) => g[seite] || []).reduce((n, l) => n + (l.goals || 0), 0);
     rl.shows = [...rl.shows, { ids: e.gegner, tag: e.tag, wir, sie, a: tore(fx.homeId === state.userTeamId ? 'homeLines' : 'awayLines'), b: tore(fx.homeId === state.userTeamId ? 'awayLines' : 'homeLines') }].slice(-200);
-    rl.rivale = R.rivale(state, rl);
+    rl.rivalenListe = R.rivalenListe(state, rl);
     e.ertrag = { ...x, zuschauer: alle.zuschauer };
     post(state, t('Showmatch against {name}: {a}-{b}', werte), t('{n} viewers, {f} new followers and ${m}.', { n: zahl(alle.zuschauer), f: zahl(x.follower), m: zahl(x.geld) }));
     const schlagzeile = { me: ich(state).name, name: werte.name, a: Math.max(wir, sie), b: Math.min(wir, sie), host: R.GASTGEBER, n: zahl(alle.zuschauer), bo: e.bo };
@@ -268,7 +289,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     const start = { 1: R.rangStart(state, 1), 2: R.rangStart(state, 2) };
     let rang = start;
     for (let i = VORGESCHICHTE; i > 0; i--) rang = R.rangWoche(state, rang, R.plusTage(R.montag(state.currentDate), -7 * i));
-    const rl = { v: 1, naechste: 1, seit: state.currentDate, heute: state.currentDate, clubId: state.userTeamId, plan: [], abst: R.ABST_START, bekannt: [], wissen: {}, strafe: {}, rang, rivalen: {}, bilanz: {}, shows: [], extra: {}, rivale: null };
+    const rl = { v: R.STAND, naechste: 1, seit: state.currentDate, heute: state.currentDate, clubId: state.userTeamId, plan: [], abst: R.ABST_START, bekannt: [], wissen: {}, strafe: {}, rang, rivalen: {}, bilanz: {}, shows: [], extra: {}, zoff: {}, postBis: 0 };
+    posts(state, rl);
     rivalen(state, rl);
     const daheim = (f) => (f.homeId === state.userTeamId ? 'homeLines' : 'awayLines');
     const gespielt = state.fixtures.filter((f) => f.played && f.eventId != null && (f.homeId === state.userTeamId || f.awayId === state.userTeamId));
@@ -290,6 +312,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       if (!gesichert(state)) return nein('The career could not be backed up, so nothing was changed.');
       state.rlhu = state.rlhu || anlegen(state);
       state.rlhu.hub = version;
+      anpassen(state, state.rlhu);
       return { ok: true };
     },
     scrim(state, rl, { club, tag, bo, fokus }) {
@@ -300,8 +323,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     show(state, rl, { ids, partner, tag, bo }) {
       const passt = Array.isArray(ids) && ids.every((id) => R.gegnerMoeglich(state, id))
         && (ids.length === 1 ? partner == null : ids.length === 2 && R.duo(state, R.spieler(state, ids[0]).teamId).join() === ids.join() && R.partner(state, tag).includes(partner));
-      if (!istTag(tag) || ![5, 7].includes(bo) || !passt) return nein(GEHT_NICHT);
-      return anfrage(state, rl, { art: 'show', gegner: ids, partner: partner ?? null, tag, bo, aktionen: {}, chance: R.showChance(state, rl, ids, partner ?? null, tag) });
+      if (!istTag(tag) || ![5, 7].includes(bo) || !passt || !R.showFrei(state, rl, ids)) return nein(GEHT_NICHT);
+      return anfrage(state, rl, { art: 'show', gegner: ids, partner: partner ?? null, tag, bo, aktionen: {}, chance: R.showChance(state, rl, ids, partner ?? null) });
     },
     weg(state, rl, { id }) {
       const e = eintrag(state, id);
@@ -313,7 +336,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     },
     ersatz(state, rl, { id }) {
       const e = eintrag(state, id);
-      if (!e || e.st !== 'declined' || !e.ersatz || R.sperre(state, state.currentDate)) return nein(GEHT_NICHT);
+      if (!e || e.st !== 'declined' || !e.ersatz || R.sperre(state, state.currentDate) || (e.art === 'show' && !R.showFrei(state, rl, e.gegner))) return nein(GEHT_NICHT);
       const neu = { ...e, tag: e.ersatz };
       // The earliest day for a request is the day after tomorrow, here the opponent has already agreed.
       if (R.planbar(state, rl, neu.tag, R.ABENDE[e.art], e.id, 1) || R.pruefe(state, neu)) return nein('This day is no longer free.');

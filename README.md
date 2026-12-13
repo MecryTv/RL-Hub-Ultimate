@@ -11,7 +11,8 @@ My own take on **RL Career Hub** for Rocket League. It starts the normal hub and
 ## What it adds
 
 - **Scrims:** The new "Ultimate" tab fills the weeks between tournaments. Pick a club, a day and a focus and ask for a scrim. Scrims make your three play better together and show you your next opponents. Careful, they get to know you too.
-- **Showmatches:** Challenge your rival to a 1v1 or 2v2 in front of an audience. Build up hype, win followers and money, and climb the ranking. Your rival comes from your own career.
+- **Showmatches:** Challenge other pros to a 1v1 or 2v2 in front of an audience. Build up hype, win followers and money, and climb the ranking.
+- **Rivals:** Up to three rivals come from your own career: close series, lost finals, showmatches and how sharp you get at each other on social media.
 - **Profile:** Click your nameplate to see your best placements, stats, awards and former clubs, plus everything about your team.
 - **Pick your title:** Choose which of your earned titles shows under your name in game. There are new titles for RLCS 1v1 and 2v2, from Contender to World Champion. Titles you earned before installing count too, as long as the tournament is in your save.
 - **Blue or orange (still switched off):** Before every series it draws which side you play on, so you get to see the other car presets too. I will switch it on once a real match on orange has been counted correctly.

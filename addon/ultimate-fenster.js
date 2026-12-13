@@ -39,6 +39,8 @@
   // Frozen while a match is running, the hub refuses everything then anyway.
   const imMatch = () => C().pendingMatch != null;
 
+  // Prepared by this version of ultimate.js, in this version of the hub?
+  const fertig = (s) => !!(s.career && s.career.rlhu && s.career.rlhu.hub === s.version && s.career.rlhu.v === R.STAND);
   async function tu(aktion) {
     if (laeuft) return;
     laeuft = true;
@@ -47,7 +49,7 @@
     laeuft = false;
     const start = aktion.art === 'start';
     // Without our part in the main process the hub itself answers, with ok but without our data.
-    if (start && a && a.ok && !(a.career && a.career.rlhu && a.career.rlhu.hub === a.version)) a = { ok: false, error: t('This page could not be shown. The rest of the hub is not affected.') };
+    if (start && a && a.ok && !fertig(a)) a = { ok: false, error: t('This page could not be shown. The rest of the hub is not affected.') };
     if (a && a.ok) { S = a; fehler = null; } else { fehler = start ? (a && a.error) || '?' : null; if (!start) window.showToast((a && a.error) || '?', 'error'); }
     window.render();
   }
@@ -196,7 +198,7 @@
     const mit = modus() === 2 ? z.partner : null;
     const entwurf = e || { art: 'show', gegner: z.geg, partner: mit, bo: z.sbo, tag: z.stag, aktionen: {} };
     const abgelehnt = !e && [...rl().plan].reverse().find((x) => x.art === 'show' && gleich(x.gegner, z.geg) && x.st === 'declined' && R.tageBis(x.angefragt, heute()) <= 7);
-    return { e, entwurf, tage, partner, mit, abgelehnt, ertrag: R.showErtrag(s, rl(), entwurf, true), chance: R.showChance(s, rl(), z.geg, mit, z.stag || heute()), rivale: z.geg.includes(rl().rivale) };
+    return { e, entwurf, tage, partner, mit, abgelehnt, ertrag: R.showErtrag(s, rl(), entwurf, true), chance: R.showChance(s, rl(), z.geg, mit), rivale: R.istRivale(rl(), z.geg) };
   }
   const modusWahl = () => wahl([[1, '1v1'], [2, '2v2']], modus(), (m) => { const a = auswahl(m)[0]; if (a) z.geg = a.ids; else window.showToast(t('Nobody is available for that right now.'), 'error'); });
 
@@ -250,17 +252,34 @@
   }
   const planKarte = (x, inhalt) => (gesperrt() ? karte('spl', null, null, schloss('No showmatches during the RLCS. You can plan again from {date}.')) : inhalt(x));
 
+  // My rivals. A click selects them, unless they are taking a break after a showmatch.
+  function rivalenReihe() {
+    const liste = auswahl(modus());
+    return [h('div.lb', null, t('Your rivals')), h('div.rv', null, rl().rivalenListe.map((id) => {
+      const p = spieler(id), bis = R.pauseBis(rl(), [id], heute());
+      const ziel = p && liste.find((a) => (modus() === 1 ? a.ids[0] === id : a.club === p.teamId));
+      return p && h('button', { ...dran(z.geg.includes(id)), disabled: !ziel || !!bis, title: bis ? t('After a showmatch an opponent takes a break of {n} days.', { n: zahl(R.PAUSE) }) : null, onclick: () => { z.geg = ziel.ids; zeichne(); } }, foto(id, 'fb'),
+        h('span', null, h('b', null, p.name), h('small', null, bis ? t('from {date}', { date: datum(bis, { day: 'numeric', month: 'short' }) }) : t('{n} of 100', { n: zahl(R.rivalitaet(rl(), [id])) }))));
+    })), h('p.hi.li2', null, t('Matches, showmatches and sharp posts make rivals.'))];
+  }
+  // Everything about the selected opponent, with two of them the numbers of the one I have met more often.
+  function gegnerKarte(x) {
+    const ids = z.geg, alle = ids.map((id) => spieler(id)).filter(Boolean), b = bilanz(ids), verein = (alle[0] || {}).teamId, mittel = (f) => alle.reduce((n, p) => n + (p[f] || 0), 0) / (alle.length || 1);
+    const ausPosts = Math.round(Math.max(0, ...ids.map((id) => rl().zoff[id] || 0)) * 4);
+    return h('section.k.ri', null, h('div.rb', null, h('div.rfs', null, ids.map((id) => foto(id, 'rf'))), h('div.rn', null, h(`span.ch.${x.rivale ? 'riv' : 'neu'}`, null, x.rivale ? t('Your rival') : t('Opponent')), h(`div${namen(ids).length > 13 ? '.lang' : ''}`, null, h('b', null, namen(ids)), h('b', null, zahl(Math.round(mittel('rating'))))))),
+      h('div.ri2', null, h('div.zl', null, logo(verein, 'ls'), h('span', null, reihe(club(verein).name, t('{n} followers', { n: kurz(mittel('followers') * alle.length) })))),
+        h('div.lb.zl', null, h('span', null, reihe(t('Rivalry'), ausPosts > 0 && t('{n} of it from posts', { n: zahl(ausPosts) }))), h('b', null, t('{n} of 100', { n: zahl(R.rivalitaet(rl(), ids)) }))), balken(R.rivalitaet(rl(), ids), '.heiss'),
+        h('div.dz', null, [[`${b.siege}:${b.niederlagen}`, t('Wins')], [`${b.tore[0]}:${b.tore[1]}`, t('Goals')], [zahl(b.siege + b.niederlagen), t('Matches')]].map(([n, text]) => h('div', null, h('b', null, n), h('span', null, text)))),
+        h('div.lb', null, t('Your last matches')), b.letzte.length ? h('div.li.du', { 'data-rolle': 'duelle' }, b.letzte.map((d) => h('div', null, h('span', null, d.name), h('small', null, datum(d.tag, { day: 'numeric', month: 'short', year: 'numeric' })), h(`b.${d.wir > d.sie ? 'gut' : 'ab'}`, null, `${d.wir}:${d.sie}`)))) : h('p.leer.du', null, t('You have not met yet.')),
+        rivalenReihe()));
+  }
+
   function planer(x) {
-    const r = spieler(rl().rivale), b = r && bilanz([r.id]);
-    return h('div.pa', null,
-      r ? h('section.k.ri', null, h('div.rb', null, foto(r.id, 'rf'), h('div.rn', null, h('span.ch.riv', null, t('Your rival')), h('div', null, h('b', null, r.name), h('b', null, zahl(r.rating))))),
-        h('div.ri2', null, h('div.zl', null, logo(r.teamId, 'ls'), h('span', null, reihe(club(r.teamId).name, t('{n} followers', { n: kurz(r.followers) })))), h('div.lb.zl', null, t('Rivalry'), h('b', null, t('{n} of 100', { n: zahl(R.rivalitaet(rl(), [r.id])) }))), balken(R.rivalitaet(rl(), [r.id]), '.heiss'),
-          h('div.dz', null, [[`${b.siege}:${b.niederlagen}`, t('Wins')], [`${b.tore[0]}:${b.tore[1]}`, t('Goals')], [zahl(b.siege + b.niederlagen), t('Matches')]].map(([n, text]) => h('div', null, h('b', null, n), h('span', null, text)))),
-          h('div.lb', null, t('Your last matches')), b.letzte.length ? h('div.li.du', { 'data-rolle': 'duelle' }, b.letzte.map((d) => h('div', null, h('span', null, d.name), h('small', null, datum(d.tag, { day: 'numeric', month: 'short', year: 'numeric' })), h(`b.${d.wir > d.sie ? 'gut' : 'ab'}`, null, `${d.wir}:${d.sie}`)))) : h('p.leer', null, t('You have not met yet.')))) : karte('ri', t('Your rival'), null, h('p.leer', null, t('You have not met yet.'))),
+    return h('div.pa', null, gegnerKarte(x),
       h('div.mi', null, planKarte(x, () => h('section.k.spl', null, h('h3', null, h('span', null, t('Plan a showmatch')), modusWahl()),
         h('div.zw', null, h('div', null, beschriftet(t('Opponent'), h('div.li', { 'data-rolle': 'gegner' }, auswahl(modus()).map((a) => h('button.ze', { ...dran(gleich(a.ids, z.geg)), onclick: () => { z.geg = a.ids; zeichne(); } }, a.ids.map((id) => foto(id, 'fm')),
-          h('span', null, h('b', null, namen(a.ids)), h('small', null, reihe(club(a.club).name, t('{n} followers', { n: kurz(a.ids.reduce((n, id) => n + ((spieler(id) || {}).followers || 0), 0)) })))), a.ids.includes(rl().rivale) && h('span.ch.riv', null, t('Rival')),
-          h('span.r', null, h('b', null, prozent(R.showChance(C(), rl(), a.ids, modus() === 2 ? z.partner : null, z.stag || heute()))), h('small', null, t('chance'))))))), h('p.hi.li2', null, t('Whoever has many more followers than you declines more often. Rivals like to accept.'))),
+          h('span', null, h('b', null, namen(a.ids)), h('small', null, reihe(club(a.club).name, t('{n} followers', { n: kurz(a.ids.reduce((n, id) => n + ((spieler(id) || {}).followers || 0), 0)) })))), R.istRivale(rl(), a.ids) && h('span.ch.riv', null, t('Rival')),
+          h('span.r', null, h('b', null, prozent(R.showChance(C(), rl(), a.ids, modus() === 2 ? z.partner : null))), h('small', null, t('chance'))))))), h('p.hi.li2', null, t('Whoever has many more followers than you declines more often. Rivals like to accept.'), ' ', t('After a showmatch an opponent takes a break of {n} days.', { n: zahl(R.PAUSE) }))),
           h('div', null, h('p.ge', null, namen([C().userPlayerId, ...(x.entwurf.partner != null ? [x.entwurf.partner] : [])]), h('br'), t('against {name}', { name: namen(z.geg) })), beschriftet(t('Length'), wahl([5, 7].map((n) => [n, t('Best of {n}', { n })]), x.e ? x.e.bo : z.sbo, (n) => { z.sbo = n; }, !!x.e)), tagUndPartner(x), h('div.ux', null, anfrageKnopf(x)))))), hypeKarte(x, '')),
       h('div.re', null, ertragKarte(x), rangKarte(11)));
   }
@@ -279,7 +298,7 @@
           h('div.lb.zl', null, t('Rivalry'), h('b', null, t('{n} of 100', { n: zahl(R.rivalitaet(rl(), z.geg)) }))), balken(R.rivalitaet(rl(), z.geg), '.heiss'),
           h(`span.ch.gross.${gesperrt() ? 'ab' : x.e ? STAND[x.e.st][1] : 'neu'}`, null, gesperrt() ? t('Locked: {event}', { event: gesperrt().name }) : x.e ? (x.e.st === 'accepted' ? t('In your calendar on {date}.', { date: datum(x.e.tag) }) : t('Waiting')) : t('{n} chance to accept', { n: prozent(x.chance) })))),
       h('div.vier', null, planKarte(x, () => h('section.k.spl', null, h('h3', null, h('span', null, t('Plan')), modusWahl()),
-        h('div.gk', null, auswahl(m).map((a) => h('button', { ...dran(gleich(a.ids, z.geg)), onclick: () => { z.geg = a.ids; zeichne(); } }, h('span', null, a.ids.map((id) => foto(id, 'fb'))), h('b', null, namen(a.ids))))),
+        h('div.gk', { 'data-rolle': 'gegner', onwheel: (ev) => { if (!ev.deltaX) { ev.currentTarget.scrollLeft += ev.deltaY; ev.preventDefault(); } } }, auswahl(m).map((a) => h(`button${R.istRivale(rl(), a.ids) ? '.rivale' : ''}`, { ...dran(gleich(a.ids, z.geg)), title: R.istRivale(rl(), a.ids) ? t('Rival') : null, onclick: () => { z.geg = a.ids; zeichne(); } }, h('span', null, a.ids.map((id) => foto(id, 'fb'))), h('b', null, namen(a.ids))))),
         h(`div.zw2${m === 2 ? '.zwei' : ''}`, null, tagUndPartner(x).map((teil) => teil && h('div', null, teil))), h('div.ux', null, anfrageKnopf(x)))), hypeKarte(x, '.eng'), ertragKarte(x), rangKarte(7)));
   }
 
@@ -302,12 +321,12 @@
   function zeichne() {
     const el = wurzel();
     if (!el || !S || !S.career) return;
-    const merken = new Map([...el.querySelectorAll('[data-rolle]')].map((x) => [x.dataset.rolle, x.scrollTop])), oben = el.scrollTop, fokus = document.activeElement && el.contains(document.activeElement) ? [...el.querySelectorAll('button,select')].indexOf(document.activeElement) : -1;
+    const merken = new Map([...el.querySelectorAll('[data-rolle]')].map((x) => [x.dataset.rolle, [x.scrollTop, x.scrollLeft]])), oben = el.scrollTop, fokus = document.activeElement && el.contains(document.activeElement) ? [...el.querySelectorAll('button,select')].indexOf(document.activeElement) : -1;
     el.dir = window.I18N.dir();
     el.lang = sprache();
     zoomen(el);
     try {
-      if (!rl() || rl().hub !== S.version) {
+      if (!fertig(S)) {
         el.replaceChildren(h('div.innen', null, karte('start', 'Ultimate', null, h('p', null, fehler || t('Getting everything ready...')), fehler && h('button.bt.haupt', { onclick: () => { fehler = null; tu({ art: 'start' }); } }, t('Try again')))));
         if (!fehler && !laeuft && !imMatch()) tu({ art: 'start' });
         return;
@@ -318,7 +337,7 @@
       console.error('[RL Hub Ultimate] Ultimate tab', e);
       el.replaceChildren(h('div.innen', null, karte('start', 'Ultimate', null, h('p', null, t('This page could not be shown. The rest of the hub is not affected.')))));
     }
-    for (const x of el.querySelectorAll('[data-rolle]')) x.scrollTop = merken.get(x.dataset.rolle) || 0;
+    for (const x of el.querySelectorAll('[data-rolle]')) [x.scrollTop, x.scrollLeft] = merken.get(x.dataset.rolle) || [0, 0];
     el.scrollTop = oben;
     if (fokus >= 0) { const ziel = el.querySelectorAll('button,select')[fokus]; if (ziel) ziel.focus({ preventScroll: true }); }
   }
