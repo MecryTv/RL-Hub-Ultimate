@@ -1,4 +1,4 @@
-({ regeln: R, bausteine }) => {
+({ regeln: R, bausteine, seiten: fremde = {} }) => {
   // The tab "Ultimate" in the hub's main window. Decides nothing itself: the rules are in regeln.js, every action goes to ultimate.js.
   // Wraps a few global functions of the hub page. S is the hub's current data, tab the open tab.
   if (window.__rlhuUltimate) return;
@@ -16,6 +16,7 @@
     zu: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', ok: '<path d="m5 13 4 4L19 7"/>',
     ank: '<path d="M3 11v2a1 1 0 0 0 1 1h3l7 4V6L7 10H4a1 1 0 0 0-1 1Z"/><path d="M18 9a4 4 0 0 1 0 6"/>', stream: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>',
     haus: '<path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/>', halle: '<path d="M3 20V9l9-5 9 5v11M3 20h18M8 20v-7h8v7M8 16h8"/>', welt: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+    krone: '<path d="M4 8l4 4 4-7 4 7 4-4-2 11H6z"/>', hoch: '<path d="M12 19V5M6 11l6-6 6 6"/>', runter: '<path d="M12 5v14M6 13l6 6 6-6"/>',
     wort: '<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z"/>', clip: '<path d="M7 4v16l13-8Z"/>',
   };
   const icon = (name) => { const el = svg(ICON[name], '0 0 24 24'); el.setAttribute('class', `${VOR}ic`); return el; };
@@ -73,6 +74,23 @@
   const schloss = (was) => h('div.schloss', null, icon('zu'), h('b', null, t('{event} is on', { event: gesperrt().name })), h('p', null, t(was, { date: datum(R.freiAb(C(), heute())) })));
   const GRUND = { soon: 'Too soon, the answer takes a day.', late: 'Too far ahead.', locked: 'There is an RLCS tournament on that day.', taken: 'There is already something in the calendar on that day.', away: 'You are away that day.', evenings: 'There are not enough free evenings left in that week.', camp: 'You are at a bootcamp that week.' };
 
+  // ---- Matches of ours that do not come from a date, for the pages Mans and League ----
+  async function spielen(id) {
+    if (typeof launchFixture === 'function') return launchFixture(id);
+    await window.hub.playMatch(id);
+    S = await window.hub.getState();
+    window.render();
+  }
+  async function simulieren(id) {
+    if (laeuft) return;
+    laeuft = true;
+    try { S = await window.hub.simMyMatch(id, { chain: false }); } finally { laeuft = false; }
+    window.render();
+  }
+  // Pages in files of their own. Each gets the tools of this tab and gives back titel, seite(), stand() for the head, aus() when it is left and partieName(fx).
+  const seiten = Object.fromEntries(Object.entries(fremde).map(([k, [f, M]]) => [k, f({ R, M, ...bausteine, icon, foto, logo, karte, prozent, datum, C, rl, heute, spieler, club, tu, zeichne: () => zeichne(), imMatch, spielen, simulieren, sichtbar: () => z.seite === k && unserTab() && !!wurzel() })]));
+  const gehZu = (k) => { if (k !== z.seite && seiten[z.seite]) seiten[z.seite].aus(); z.seite = k; zeichne(); };
+
   // ---- Season bar ----
   function leiste() {
     const s = C(), ende = R.saisonEnde(s), start = [...(s.events || []).map((e) => e.startDate), heute()].sort()[0].slice(0, 8) + '01';
@@ -88,9 +106,10 @@
     const monate = [];
     for (let m = start; m < bis; m = R.plusTage(`${m.slice(0, 8)}28`, 4).slice(0, 8) + '01') monate.push(h('span.mo', { style: { 'inset-inline-start': `${x(m)}%` } }, datum(m, { month: 'short' })));
     const zu = gesperrt(), naechstes = alle.find((e) => e.von > heute());
-    const tabs = [['scrims', t('Scrims')], ['show', t('Showmatches')], ['camp', t('Bootcamp')]].map(([k, text]) => h('button', { ...dran(z.seite === k), onclick: () => { z.seite = k; zeichne(); } }, text));
+    const tabs = [['scrims', t('Scrims')], ['show', t('Showmatches')], ['camp', t('Bootcamp')], ...Object.entries(seiten).map(([k, s]) => [k, s.titel])].map(([k, text]) => h('button', { ...dran(z.seite === k), onclick: () => gehZu(k) }, text));
+    const eigen = seiten[z.seite] && seiten[z.seite].stand();
     return h('section.k.sb', null, h('div.st', null, tabs),
-      h(`div.lage${zu ? '.zu' : ''}`, null, h('b', null, zu ? t('Locked: {event}', { event: zu.name }) : naechstes ? t('Free until {date}', { date: datum(R.plusTage(naechstes.von, -1)) }) : t('Free')),
+      eigen ? h(`div.lage${eigen.zu ? '.zu' : ''}`, null, h('b', null, h('span', null, eigen.titel)), h('span', null, eigen.text)) : h(`div.lage${zu ? '.zu' : ''}`, null, h('b', null, zu ? t('Locked: {event}', { event: zu.name }) : naechstes ? t('Free until {date}', { date: datum(R.plusTage(naechstes.von, -1)) }) : t('Free')),
         h('span', null, zu ? t('Free again from {date}', { date: datum(R.freiAb(C(), heute())) }) : naechstes ? t('Then: {event}', { event: naechstes.name }) : '')),
       h('div.sa', { 'aria-hidden': 'true' }, h('div.spur'), bloecke, monate, h('div.heute', { style: { 'inset-inline-start': `${x(heute())}%` } }, h('span', null, t('Today')))));
   }
@@ -111,12 +130,13 @@
         const inhalt = rl().plan.filter((e) => e.tag === tag && e.st !== 'cancelled').map((e) => h(`span.ei${e.st === 'declined' ? '.blass' : ''}`, null, gegnerBild(e),
           h('span', null, gegnerName(e), h(`i.${(KAL[e.st] || ['', 'gut'])[1]}`, null, e.st === 'played' ? `${e.ergebnis.wir}:${e.ergebnis.sie}` : e.st === 'accepted' ? reihe(t(e.art === 'show' ? 'Showmatch' : 'Scrim'), t('Bo{n}', { n: e.bo })) : t(KAL[e.st][0])))));
         if (imCamp) inhalt.push(h('span.bc-hier', null, t('Bootcamp')));
+        if (((rl().mans || {}).tage || []).includes(tag)) inhalt.push(h('span.ei', null, h('span', null, 'Mans')));
         const klasse = `${tag === heute() ? '.heut' : ''}${vorbei ? '.weg' : ''}`;
         if (zu) zellen.push(h(`div.tag.rl${klasse}`, null, nummer, h('b', null, zu.name)));
         else if (tag < R.plusTage(heute(), 2)) zellen.push(h(`div.tag${klasse}`, null, nummer, inhalt));
         else zellen.push(h(`button.tag${tag === z.tag ? '.wahl' : ''}`, { 'aria-label': datum(tag), ...dran(tag === z.tag), onclick: () => { z.tag = tag; zeichne(); } }, nummer, inhalt));
       }
-      const teile = rl().plan.filter((e) => [...R.OFFEN, 'played'].includes(e.st) && R.montag(e.tag) === anfang).flatMap((e) => Array(R.ABENDE[e.art]).fill(e.art)), uebrig = imCamp ? 0 : R.abendeWoche(rl()) - teile.length;
+      const teile = rl().plan.filter((e) => [...R.OFFEN, 'played'].includes(e.st) && R.montag(e.tag) === anfang).flatMap((e) => Array(R.ABENDE[e.art]).fill(e.art)).concat(((rl().mans || {}).tage || []).filter((d) => R.montag(d) === anfang).map(() => 'scrim')), uebrig = imCamp ? 0 : R.abendeWoche(rl()) - teile.length;
       zellen.push(h('div.ab', null, h('span.pi', null, Array.from({ length: R.abendeWoche(rl()) }, (_, i) => h(`i${teile[i] ? '.' + teile[i] : ''}`))), uebrig > 0 ? t('{n} free', { n: zahl(uebrig) }) : t('full')));
     }
     return h('div.kal', null, zellen);
@@ -367,7 +387,7 @@
     if (!el || !S || !S.career) return;
     // The error of one career says nothing about the next one.
     if (S.saveId !== spiel) { spiel = S.saveId; fehler = null; }
-    const merken = new Map([...el.querySelectorAll('[data-rolle]')].map((x) => [x.dataset.rolle, [x.scrollTop, x.scrollLeft]])), oben = el.scrollTop, fokus = document.activeElement && el.contains(document.activeElement) ? [...el.querySelectorAll('button,select')].indexOf(document.activeElement) : -1;
+    const merken = new Map([...el.querySelectorAll('[data-rolle]')].map((x) => [x.dataset.rolle, [x.scrollTop, x.scrollLeft]])), oben = el.scrollTop, fokus = document.activeElement && el.contains(document.activeElement) ? [...el.querySelectorAll('button,select')].indexOf(document.activeElement) : -1, name = fokus >= 0 && document.activeElement.dataset.f;
     el.dir = window.I18N.dir();
     el.lang = sprache();
     zoomen(el);
@@ -378,7 +398,7 @@
         return;
       }
       if (!z.tag || z.tag < R.plusTage(heute(), 2) || z.tag > R.plusTage(R.montag(heute()), R.WOCHEN * 7 - 1)) z.tag = Array.from({ length: R.WOCHEN * 7 }, (_, i) => R.plusTage(heute(), i + 2)).find((tag) => R.planbar(C(), rl(), tag, 1) === null) || R.plusTage(heute(), 2);
-      el.replaceChildren(h('div.innen', null, h('div.kopf', null, leiste(), z.seite === 'show' && umschalter()), z.seite === 'show' ? showmatches() : z.seite === 'camp' ? bootcamp() : scrims()));
+      el.replaceChildren(h('div.innen', null, h('div.kopf', null, leiste(), z.seite === 'show' && umschalter()), seiten[z.seite] ? seiten[z.seite].seite() : z.seite === 'show' ? showmatches() : z.seite === 'camp' ? bootcamp() : scrims()));
     } catch (e) {
       console.error('[RL Hub Ultimate] Ultimate tab', e);
       el.replaceChildren(h('div.innen', null, karte('start', 'Ultimate', null, h('p', null, t('This page could not be shown. The rest of the hub is not affected.')))));
@@ -386,7 +406,7 @@
     zoomen(el); // again, in small windows there is now a scroll bar
     for (const x of el.querySelectorAll('[data-rolle]')) [x.scrollTop, x.scrollLeft] = merken.get(x.dataset.rolle) || [0, 0];
     el.scrollTop = oben;
-    if (fokus >= 0) { const ziel = el.querySelectorAll('button,select')[fokus]; if (ziel) ziel.focus({ preventScroll: true }); }
+    if (fokus >= 0) { const ziel = name ? el.querySelector(`[data-f="${name}"]`) : el.querySelectorAll('button,select')[fokus]; if (ziel) ziel.focus({ preventScroll: true }); }
   }
   addEventListener('resize', () => { const el = wurzel(); if (el) zoomen(el); });
 
@@ -404,16 +424,22 @@
         knopf.className = tab === TAB ? 'active' : '';
         nav.append(knopf);
       }
-      if (unserTab()) zeichne();
+      if (unserTab()) zeichne(); else if (seiten[z.seite]) seiten[z.seite].aus();
     } catch (e) { console.error('[RL Hub Ultimate] Ultimate tab', e); }
     return r;
   });
 
   const eintrag = (fx) => (fx && fx.rlhu != null && S && S.career && S.career.rlhu ? S.career.rlhu.plan.find((e) => e.id === fx.rlhu) : null) || null;
-  huelle('compOf', (alt, fx) => { const e = eintrag(fx); return e ? { name: e.art === 'show' ? `${R.GASTGEBER} Showmatch` : t('Scrim'), kind: 'duel' } : alt(); });
+  // The name of a match of ours, null if it is one of the hub's.
+  function partieName(fx) {
+    const e = eintrag(fx);
+    if (e) return e.art === 'show' ? `${R.GASTGEBER} Showmatch` : t('Scrim');
+    return fx && fx.rlhu != null ? Object.values(seiten).map((s) => s.partieName(fx)).find(Boolean) || null : null;
+  }
+  huelle('compOf', (alt, fx) => { const name = partieName(fx); return name ? { name, kind: 'duel' } : alt(); });
   // The hub assumes the club's starting three. In our matches the line-up is in the fixture.
   let gezeigt = null;
-  const waehrend = (name, welche) => huelle(name, (alt) => { const f = welche(); gezeigt = eintrag(f) ? f : null; try { return alt(); } finally { gezeigt = null; } });
+  const waehrend = (name, welche) => huelle(name, (alt) => { const f = welche(); gezeigt = partieName(f) ? f : null; try { return alt(); } finally { gezeigt = null; } });
   waehrend('nextMatchCardHtml', () => window.nextUserFixture());
   waehrend('matchPreviewHtml', () => window.previewFixture());
   huelle('squadStartingIds', (alt, team) => (gezeigt && team && gezeigt.lineups[team.id] ? gezeigt.lineups[team.id].slice() : alt()));

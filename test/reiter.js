@@ -1,0 +1,45 @@
+'use strict';
+// The tab "Ultimate" in a small stand-in for the hub's page, with the real ultimate.js behind it.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const vm = require('node:vm');
+const { fensterTeile } = require('../addon/main.js');
+const { start, ohnePartner } = require('./umgebung.js');
+const { El, pause } = require('./dom.js');
+
+async function reiter({ sprache = 'en', ruhig = true, aenderung } = {}) {
+  const x = start(aenderung);
+  x.rufe.sprache = sprache;
+  assert.deepEqual(x.tu({ art: 'start' }), { ok: true });
+  ohnePartner(x);
+  const fehler = [], meldungen = [], aktionen = [], wurzel = Object.assign(new El('div'), { clientWidth: 1868, clientHeight: 800 }), nav = new El('div');
+  const daten = () => ({ ok: true, version: '0.2.0', saveId: 'a', career: structuredClone(x.s) });
+  const alleVon = (wahl) => wurzel.alle().slice(1).filter((e) => (wahl === 'button,select' ? ['button', 'select'].includes(e.tag) : e.passt(wahl)));
+  wurzel.querySelectorAll = alleVon;
+  const simuliere = (id) => { const fx = x.s.fixtures.find((f) => f.id === id); x.engine.simulateFixture(x.s, fx, x.rand); };
+  const w = {
+    Intl, setTimeout, clearTimeout, console: { error: (...a) => fehler.push(a.map((e) => e.stack || e).join(' ')) }, S: daten(), tab: 'ultimate', previewSide: 'mine', addEventListener() {}, localStorage: { getItem: () => null, setItem() {} },
+    ...Object.fromEntries(['topbarHtml', 'previewPitchHtml', 'squadStartingIds', 'nextMatchCardHtml', 'matchPreviewHtml', 'nextUserFixture', 'previewFixture', 'tabInnerHtml', 'render'].map((name) => [name, () => ''])),
+    compOf: () => ({ name: 'Hub' }), isPlayerMode: () => true, showToast: (text) => meldungen.push(text), logoSrc: String, photoOf: () => null, matchMedia: () => ({ matches: ruhig }),
+    I18N: { getLanguage: () => sprache, localeOf: (l) => l, tl: (text, n) => text.replace(/\{(\w+)\}/g, (_, k) => (n || {})[k]), ordinal: String, dir: () => (sprache === 'ar' ? 'rtl' : 'ltr') },
+    hub: {
+      setDayNote: async ({ text }) => { aktionen.push(JSON.parse(text)); const r = x.tu(JSON.parse(text)); return r.ok ? daten() : r; },
+      simMyMatch: async (id, wie) => { assert.deepEqual({ ...wie }, { chain: false }); simuliere(id); return daten(); }, playMatch: async (id) => { x.s.pendingMatch = id; }, getState: async () => daten(),
+    },
+    DOMParser: class { parseFromString() { return { documentElement: new El('svg') }; } },
+    document: { get activeElement() { return El.fokus; }, createElement: (tag) => new El(tag), querySelector: (wahl) => (wahl === '.rlhu-u-ult' ? wurzel : wahl.startsWith('.topbar') ? nav : null) },
+  };
+  w.window = w;
+  El.fokus = null;
+  vm.createContext(w);
+  vm.runInContext(fensterTeile(path.join(__dirname, '..', 'addon'), {}).skripte.find((s) => s.includes('__rlhuUltimate')), w);
+  await pause();
+  const knopf = (text) => { const k = alleVon('button,select').find((e) => e.dataset.f === text || e.textContent.includes(text)); assert.ok(k, `button ${text} in ${wurzel.textContent.slice(0, 600)}`); return k; };
+  return {
+    ...x, w, fehler, meldungen, aktionen, wurzel, knopf, alleVon, text: () => wurzel.textContent, hat: (rolle) => alleVon(`[data-f="${rolle}"]`).length > 0,
+    klick: async (text) => { const k = knopf(text); El.fokus = k; k.klick(); await pause(); },
+    neu: async () => { w.S = daten(); w.render(); await pause(); },
+  };
+}
+
+module.exports = { reiter, pause };
