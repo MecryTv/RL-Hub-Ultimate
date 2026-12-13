@@ -151,7 +151,7 @@ function erstelle({ R, P, MARKEN, engine, post, t, geld, log }) {
     if (P.ohneTurnier(state, rl, v)) {
       Object.assign(v, { st: 'ohne', bis, neu: verlaengerung(state, rl, v, tag) });
       merke(rl, s, tag, 'The contract with {name} ended without a tournament, so there is no result.', { name: n });
-      if (meins) post(state, t('The contract with {name} is over', { name: n }), t('You played no tournament in that time, so there is no result. They would like to stay. You can answer under Partners in your profile.'));
+      if (meins) post(state, t('The contract with {name} is over', { name: n }), t('You played no tournament in that time, so there is no result. They would like to stay. You can answer under Sponsors in the agency.'));
       return meins;
     }
     v.ziel = P.zielJetzt(state, rl, v);
@@ -169,7 +169,7 @@ function erstelle({ R, P, MARKEN, engine, post, t, geld, log }) {
     if (!weiter) ruhe(rl, s, v.k, tag, P.PAUSE.nein);
     zahlen(state, s, betrag, v.k);
     merke(rl, s, tag, 'Goal of {name} reached, {m} bonus.', { name: n, m: betrag });
-    if (meins) post(state, t('Goal reached: {m} from {name}', { name: n, m: geld(betrag) }), weiter ? t('They would like to stay and pay more. You can answer under Partners in your profile within 14 days.') : t('That was the last extension. The place is free again.'));
+    if (meins) post(state, t('Goal reached: {m} from {name}', { name: n, m: geld(betrag) }), weiter ? t('They would like to stay and pay more. You can answer under Sponsors in the agency within 14 days.') : t('That was the last extension. The place is free again.'));
     else post(state, t('{club} reaches the goal of {name}', { club: verein, name: n }), t('The bonus of {m} goes to the club.', { m: geld(betrag) }));
     return meins;
   }
@@ -212,8 +212,8 @@ function erstelle({ R, P, MARKEN, engine, post, t, geld, log }) {
         if (!o) return false;
         const werte = { name: name(o.k), club: (club(state) || {}).name, m: geld(o.lohn) };
         merke(rl, s, heute, s === 'ich' ? '{name} would like to be your partner.' : '{name} would like to be a partner of the club.', { name: werte.name });
-        if (s === 'ich') post(state, t('{name} would like to be your partner', werte), t('They pay {m} a month. You can find the offer behind the click on your profile, under Partners.', werte));
-        else post(state, t('{name} would like to be a partner of {club}', werte), t('You can recommend them to your coach. Click on your profile and open Partners.'));
+        if (s === 'ich') post(state, t('{name} would like to be your partner', werte), t('They pay {m} a month. You can find the offer under Sponsors in the agency.', werte));
+        else post(state, t('{name} would like to be a partner of {club}', werte), t('You can recommend them to your coach under Sponsors in the agency.'));
         return s === 'ich';
       });
     }

@@ -6,7 +6,7 @@ Legend: **[user]** means the user decided this. **[proposal]** was added by Clau
 
 ## What this is about
 
-The user wants partners and sponsors for the player and the club. They should pay money, make things possible, and be found behind the click on the profile.
+The user wants partners and sponsors for the player and the club. They should pay money, make things possible, and be found behind the click on the profile. After seeing the first version the user noticed that the Hub already has a "Sponsors" window in the tab "Agency" and asked to extend that one instead. The rules stayed, only the place and the look changed.
 
 Money alone does little in this game. Measured with the Hub's real engine and a copy of the user's career: about $746,000 a year come in (wage, Y payout, prizes, goal bonuses) and nothing regular goes out. The best coach costs $150,000 more than the one he has, he could pay that with his next wage. So the feature has two halves:
 
@@ -24,14 +24,14 @@ Checked in the code of 0.2.0-beta.38. All of it stays untouched.
 | `platformPayout` | $45 per 1,000 followers, $15,222 | on the 1st of the month | Socials |
 | `payday` | wage x 52 / 12, $38,100, minus the agent's cut | on the 1st of the month | inbox |
 
-Partners are different from all of these: they run for months, have a goal, bring a benefit, and nobody is ever away for them. They are called "Partners" everywhere, never "Sponsors", so that the two pages are not mixed up.
+Partners are different from all of these: they run for months, have a goal, bring a benefit, and nobody is ever away for them. They share the Hub's "Sponsors" window, but are always called "Partners", and the Hub's own offers "Jobs", so that the two are not mixed up.
 
 ## Goals
 
-1. Partners and sponsors for the player and the club, found behind the profile click. [user]
+1. Partners and sponsors for the player and the club, found in the tab "Agency" under "Sponsors". [user]
 2. They give more money and make a lot possible. [user]
 3. Many different invented brands: 40, of which 24 for the player and 16 for the club. [user: "clearly more"; the number is a proposal]
-4. The page looks like draft A, the contract folder. [user]
+4. The pages look like the rest of the Hub's "Sponsors" window: cards on the left, the letter on the right. [user]
 5. Coaches cost more, so that they are not affordable too quickly. [user]
 6. The money stays reasonable, nobody becomes a millionaire right away. [user]
 7. A bootcamp, as a page of its own in the tab "Ultimate" next to scrims and showmatches. [user]
@@ -265,15 +265,16 @@ On 2028-02-22: wage $38,100 and Y $15,222 a month. A main partner pays $3,500 to
 
 ## Screens
 
-The drafts are the reference for look and content: `.superpowers/sponsoren/sponsoren.html` and the pictures in `bilder/` (local only, they contain the Hub's images).
+The drafts in `.superpowers/sponsoren/` (local only, they contain the Hub's images) still show the bootcamp page as it is. The partners were drawn there as a page of the profile, that part is replaced by the following.
 
-- **Profile window:** a fourth tab "Partners" after "Titles". A red number shows open offers and finished contracts that need an answer. The same number sits on the nameplate, because the offers are hidden behind it. [proposal]
-- **Partners page:** switch "My partners / club", the monthly sum next to the wage, the last event, three contracts on the left. On the right the offers or all brands.
-- **Offer:** opens as a light letter in place of the list, with the benefit, the three levels and a sentence on what is realistic. "Sign" and "Decline".
-- **All brands:** every brand of this side, partners first, then offers, then interested ones, then the others with a bar that shows how close the player is.
+- **Sponsors window:** three pages next to the title: "Jobs" (the Hub's own page, unchanged), "My partners" and the name of the club. A red number shows open offers and finished contracts that need an answer, on the page and on the tile in the agency.
+- **Locked tile:** the Hub opens "Sponsors" only from 50,000 followers. With partners it is always open and starts with "My partners", "Jobs" then says what the Hub's locked tile says.
+- **Left:** the main place across the whole width, two small places, up to three offers, and "All brands". Running contracts are green like an accepted job, with a bar for the goal. Free places are only outlined.
+- **Right:** plate, brand, pay, remaining time, the letter with the benefit and the three levels, a sentence on what is realistic, "Decline" and the big button "Sign". For a running contract the progress and "End it", which asks once more.
+- **All brands:** every brand of this side, partners first, then offers, then interested ones, then the others with what they look for and how close the player is.
 - **States:** new offer, running, ends within 14 days, goal reached with extension, goal missed, no offers yet, no club, getting ready, and the error from the first opening.
 - **Bootcamp:** third page in the tab "Ultimate". Five weeks as rows, a week is chosen as a whole. Planning panel with the three places, what it brings, and the money before and after. Below that the strength at the next tournament in four steps, and the chemistry before and after.
-- The profile window is dark in the light theme too, that stays as it is today. The bootcamp page follows the theme.
+- Colors, letters and the light theme come from the Hub. The Hub starts in a window of 1280 x 800, there the cards scroll.
 
 ## How it attaches
 
@@ -287,7 +288,7 @@ Checked on 2026-12-13 with Hub 0.2.0-beta.38, with the real engine and a copy of
 - **Absence:** `player.absence` with `cat` (injury, life) or `media: true` for the Hub's brand deals.
 - **Strength:** `R.bonus` already feeds `boostFor` and `talkBoostFor`. The bootcamp adds 1 there.
 - **Actions:** through `setDayNote` with the day `rlhu`, like the existing ones.
-- **In the window:** the page is built by a file of its own and handed to `profil.js`. If it fails, the profile window opens with three tabs as today.
+- **In the window:** `partner-fenster.js` wraps `mediaWindowHtml`, `agencySponsorsPanelHtml` and `render`. If one of the functions is missing, it says so in the console and the Hub's window stays as it is. The page "Jobs" is always drawn by the Hub itself.
 
 ## Options that were considered
 
@@ -302,9 +303,9 @@ Checked on 2026-12-13 with Hub 0.2.0-beta.38, with the real engine and a copy of
 - `addon/marken.js`: the 40 brands and 25 benefits, data only.
 - `addon/partner.js`: the rules, pure functions, used by the main process and the window.
 - `addon/partner-ablauf.js` (main process): signing, counting, paying, ending.
-- `addon/partner-fenster.js` and `addon/partner.css`: the page in the profile.
+- `addon/partner-fenster.js` and `addon/partner.css`: the two pages in the Sponsors window.
 - `addon/trainer.js`: coach prices, an independent feature in `main.js`.
-- Changed: `regeln.js` (benefits, bootcamp), `ultimate.js` (hooks, bootcamp, migration), `ultimate-fenster.js` and `ultimate.css` (bootcamp page), `profil.js` (tab, number on the nameplate), `main.js`, `sprachen.json`.
+- Changed: `regeln.js` (benefits, bootcamp), `ultimate.js` (hooks, bootcamp, migration), `ultimate-fenster.js` and `ultimate.css` (bootcamp page), `main.js`, `sprachen.json`.
 
 ## How it is tested
 

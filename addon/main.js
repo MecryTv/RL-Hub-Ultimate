@@ -49,15 +49,16 @@ function fensterTeile(ordner, daten, ultimate = true) {
   const modul = (name) => `(() => { const module = { exports: {} }; ${lies(name)}; return module.exports; })()`;
   // Every part has its own prefix for class names, otherwise their styles get in each other's way.
   const bausteine = (vorsilbe) => `(${lies('bausteine.js')})(${lies('sprachen.json')}, '${vorsilbe}')`;
-  // If this part fails, the profile window opens without it.
-  const partnerTeil = `const regeln = ${modul('regeln.js')}, { MARKEN, VORTEIL } = ${modul('marken.js')}; partner = (${lies('partner-fenster.js')})({ regeln, partner: ${modul('partner.js')}(regeln, MARKEN), marken: MARKEN, vorteil: VORTEIL, bausteine });`;
   return {
     css: ['ui', 'profil', 'ultimate', 'partner'].map((name) => lies(`${name}.css`)).join(''),
     skripte: [
       `(${lies('ui.js')})(${JSON.stringify(daten)})`,
-      // Partners, bootcamp, scrims and showmatches only together with their part in the main process.
-      `(() => { const bausteine = ${bausteine('rlhu-')}; let partner = null; ${ultimate ? `try { ${partnerTeil} } catch (e) { console.error('[RL Hub Ultimate] Partners', e); }` : ''} (${lies('profil.js')})({ karriere: ${modul('karriere.js')}, bausteine, partner }); })()`,
-      ...(ultimate ? [`(${lies('ultimate-fenster.js')})({ regeln: ${modul('regeln.js')}, bausteine: ${bausteine('rlhu-u-')} })`] : []),
+      `(${lies('profil.js')})({ karriere: ${modul('karriere.js')}, bausteine: ${bausteine('rlhu-')} })`,
+      // Only together with their part in the main process.
+      ...(ultimate ? [
+        `(${lies('ultimate-fenster.js')})({ regeln: ${modul('regeln.js')}, bausteine: ${bausteine('rlhu-u-')} })`,
+        `(() => { const regeln = ${modul('regeln.js')}, { MARKEN, VORTEIL } = ${modul('marken.js')}; (${lies('partner-fenster.js')})({ regeln, partner: ${modul('partner.js')}(regeln, MARKEN), marken: MARKEN, vorteil: VORTEIL, bausteine: ${bausteine('rlhu-')} }); })()`,
+      ] : []),
     ],
   };
 }

@@ -326,7 +326,7 @@
     });
     const warum = fest ? t('Booked') : w.grund === 'locked' ? w.turnier.name : w.grund ? t(WARUM[w.grund]) : t('Free');
     return h(`button.bc-wo${an ? '.bc-an' : ''}${fest ? '.bc-fest' : ''}`, { ...dran(an), disabled: !!w.grund || !!rl().camp, 'aria-label': `${spanne(w.montag)}, ${warum}`, onclick: () => { z.woche = w.montag; zeichne(); } }, tage,
-      h('span.bc-st', null, fest ? h('b.gut', null, warum) : w.grund ? h('small', null, warum) : [h('b', null, warum), h('small', null, t('{n} free', { n: zahl(R.abendeWoche(rl())) }))]));
+      h('span.bc-st', null, fest ? h('b.gut', null, warum) : w.grund ? h('small', null, warum) : h('b', null, warum)));
   }
   function bootcamp() {
     const s = C(), fest = rl().camp, wochen = R.campWochen(s, rl()), g = R.gruppe(s);

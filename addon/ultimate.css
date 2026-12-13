@@ -274,7 +274,7 @@ div.rlhu-u-ab:not(.rlhu-u-hi) { display: flex; flex-direction: column; justify-c
 .rlhu-u-bc-geld { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; border-top: 1px solid var(--li); padding-top: 12px !important; margin: auto 0 14px !important; font-size: 15px; }
 .rlhu-u-bc-geld span { color: var(--t2); }
 .rlhu-u-bc-geld b { text-align: end; }
-.rlhu-u-bc-plan .rlhu-u-bt:not(.rlhu-u-haupt) { background: var(--r4); }
+.rlhu-u-bc-plan .rlhu-u-bt:not(.rlhu-u-haupt) { background: var(--r3); border: 1px solid var(--li); }
 .rlhu-u-bc-sk { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 16px 0 12px !important; }
 .rlhu-u-bc-sk i { height: 58px; border-radius: 4px; display: grid; place-items: center; font: 800 24px/1 "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif; background: var(--r3); color: var(--t2); }
 .rlhu-u-bc-sk .rlhu-u-bc-da { background: var(--ak); color: var(--aki); }

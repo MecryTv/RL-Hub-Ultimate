@@ -94,13 +94,16 @@ module.exports = (R, MARKEN) => {
   function ziele(state, rl, k, tag, ende) {
     const m = marke(k), dauer = monate(k), n = sichere(state, tag, ende);
     const g = TURNIERZIELE.includes(m.g) && n < 2 ? { ich: 'follower', club: 'scrims' }[m.s] : m.g;
+    let zuvor = 0;
     return STUFEN.map(({ quote }, stufe) => {
       if (g === 'platz') { const [top, mal] = PLATZ.find(([bis]) => form(rl, m.s, 'platz') <= bis)[1][stufe]; return { g, n: mal, top }; }
       if (g === 'follower') return { g, n: Math.max(10 * (stufe + 1), gerundet((ich(state).followers || 0) * dauer * (stufe + 2) / 100)) };
       if (g === 'shows') return { g, n: (stufe + 2) * dauer / 3 };
       if (g === 'rivale') return { g, n: stufe + 1 };
       if (g === 'scrims') return { g, n: [4, 6, 9][stufe] * dauer / 3 };
-      return { g, n: Math.max(stufe + 1, Math.floor(form(rl, m.s, g) * n * quote)) };
+      // Small numbers round to the same goal, but a higher bonus has to ask for more.
+      zuvor = Math.max(zuvor + 1, Math.floor(form(rl, m.s, g) * n * quote));
+      return { g, n: zuvor };
     });
   }
   // How far a contract is. Counters only ever go up, "start" is where this one began.

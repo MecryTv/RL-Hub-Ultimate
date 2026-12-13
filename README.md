@@ -13,6 +13,9 @@ My own take on **RL Career Hub** for Rocket League. It starts the normal hub and
 - **Scrims:** The new "Ultimate" tab fills the weeks between tournaments. Pick a club, a day and a focus and ask for a scrim. Scrims make your three play better together and show you your next opponents. Careful, they get to know you too.
 - **Showmatches:** Challenge other pros to a 1v1 or 2v2 in front of an audience. Build up hype, win followers and money, and climb the ranking.
 - **Rivals:** Up to three rivals come from your own career: close series, lost finals, showmatches and how sharp you get at each other on social media.
+- **Partners:** Brands want to work with you and your club. You find them in the tab "Agency" under "Sponsors", next to the hub's own jobs. They pay every month, bring a benefit such as more XP or more viewers, and add a bonus if you reach the goal you promised. 40 invented brands, each looking for something else.
+- **Bootcamp:** Go away with your team for a week, right before a tournament or long before it. It costs money and all three evenings, and makes you play better together.
+- **Coach prices:** Better coaches cost more, so saving up for them is worth something.
 - **Profile:** Click your nameplate to see your best placements, stats, awards and former clubs, plus everything about your team.
 - **Pick your title:** Choose which of your earned titles shows under your name in game. There are new titles for RLCS 1v1 and 2v2, from Contender to World Champion. Titles you earned before installing count too, as long as the tournament is in your save.
 - **Blue or orange (still switched off):** Before every series it draws which side you play on, so you get to see the other car presets too. I will switch it on once a real match on orange has been counted correctly.
@@ -24,7 +27,7 @@ My own take on **RL Career Hub** for Rocket League. It starts the normal hub and
 
 Every week has three free evenings. A scrim takes one, a showmatch two. The other side answers the next day and can say no or suggest another day. Accepted dates show up in the hub's calendar, and on the day you play or simulate them like any other match. Nothing can be planned on RLCS tournament days. The results never touch your RLCS ranking, statistics, form or the trust of your coach.
 
-The tab is available in player careers. It is the only part that writes to your save, so it stores a copy of your career in the `backups` folder of the installation first. To go back, close the hub and put that file into `%APPDATA%\rl-career-hub\saves`.
+The tab and the partners are available in player careers. They are the only parts that write to your save, so the first time you open one of them it stores a copy of your career in the `backups` folder of the installation first. To go back, close the hub and put that file into `%APPDATA%\rl-career-hub\saves`.
 
 ## Install
 

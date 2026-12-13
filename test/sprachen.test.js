@@ -25,12 +25,12 @@ test('the scripts for the hub window are valid, even with special characters in 
   const { css, skripte } = fensterTeile(addon, { marke: '+ "Ultimate" </script>' });
   assert.ok(css.includes('.rlhu-marke') && css.includes('.rlhu-profil'));
   for (const s of skripte) assert.doesNotThrow(() => new Function(`${s};0`));
-  assert.deepEqual(fensterTeile(addon, {}, false).skripte.length, skripte.length - 1, 'without its part in the main process there is no Ultimate tab');
+  assert.deepEqual(fensterTeile(addon, {}, false).skripte.length, skripte.length - 2, 'without their part in the main process there is no Ultimate tab and there are no partners');
 });
 
 test('every text of the Ultimate tab is translated, by us or by the hub', () => {
   // These are in the hub's own dictionary. The main process has no access to it.
-  const vomHub = new Set(['Today', 'Opponent', 'Best of {n}', '{n} followers', 'Wins', 'Goals', 'Matches', 'Rating', 'Followers', 'Waiting', 'Kickoffs', 'Europe', 'North America', 'South America']);
+  const vomHub = new Set(['Today', 'Opponent', 'Best of {n}', '{n} followers', 'Wins', 'Goals', 'Matches', 'Rating', 'Followers', 'Waiting', 'Kickoffs', 'Europe', 'North America', 'South America', 'Sponsors', 'Brands only come to players with {n} followers on Y.']);
   const { TEXT } = require('../addon/regeln.js');
   const lies = (datei) => fs.readFileSync(path.join(addon, datei), 'utf8');
   const texte = (code) => [...code.matchAll(/(?<![\w.])(?:t|nein)\((?:[^()]*?\? )?'((?:[^'\\]|\\.)+)'(?: : '((?:[^'\\]|\\.)+)')?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean);

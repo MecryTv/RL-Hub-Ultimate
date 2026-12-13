@@ -87,6 +87,10 @@ test('the three levels are never the same', () => {
   assert.deepEqual(P.ziele(s, daten({ form: { ich: [{ siege: 0.5 }], club: [] } }), 'nappalo', HEUTE, '2028-05-31').map((x) => x.n), [1, 2, 3]);
   ich(s).followers = 50;
   assert.deepEqual(P.ziele(s, daten(), 'loopadoo', HEUTE, '2028-05-31').map((x) => x.n), [10, 20, 30]);
+  for (let schnitt = 0; schnitt < 6; schnitt += 0.1) {
+    const [a, b, c] = P.ziele(mitOpen5(laufend()), daten({ form: { ich: [{ tore: schnitt }], club: [] } }), 'thumblewick', HEUTE, '2028-05-31').map((x) => x.n);
+    assert.ok(a >= 1 && a < b && b < c, `${a}, ${b}, ${c} at ${schnitt.toFixed(1)} goals per tournament`);
+  }
 });
 
 test('how far a contract is', () => {
