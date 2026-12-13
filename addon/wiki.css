@@ -237,7 +237,7 @@ li.rlhu-w-h .rlhu-w-st i:first-child, li.rlhu-w-a .rlhu-w-st i:last-child { colo
 .rlhu-w-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
 .rlhu-w-karte { border-radius: 5px; background: var(--r3); overflow: hidden; border: var(--rand); }
 .rlhu-w-karte.rlhu-w-ich { border-color: var(--ak); }
-.rlhu-w-karte header { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--bk); }
+.rlhu-w-karte header { display: flex; align-items: center; gap: 8px; padding: 8px; background: var(--bk); }
 .rlhu-w-karte header .rlhu-w-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t1); }
 .rlhu-w-karte .rlhu-w-rang { margin-inline-start: auto; flex: none; }
 .rlhu-w-karte ul { list-style: none; padding: 6px 12px 8px; }
@@ -269,6 +269,8 @@ li.rlhu-w-h .rlhu-w-st i:first-child, li.rlhu-w-a .rlhu-w-st i:last-child { colo
 
 /* Main page */
 .rlhu-w-haupt { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px; overflow-y: auto; align-content: start; grid-auto-rows: max-content; }
+/* The same width as in wiki-fenster.js, where the box moves */
+@media (max-width: 1172px) { .rlhu-w-haupt { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .rlhu-w-haupt > div { display: grid; gap: 14px; align-content: start; }
 .rlhu-w-blatt { padding: 0 16px 16px; }
 .rlhu-w-blatt > h3 { margin: 0 -16px 10px; padding: 8px 16px; background: var(--bk); border-radius: 4px 4px 0 0; font-size: 18px; font-weight: 800; line-height: 1.2; }
