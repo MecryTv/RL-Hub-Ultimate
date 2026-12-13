@@ -229,6 +229,20 @@ test('answers are fixed and follow the chance', () => {
   assert.ok(mit.every((a) => a.ersatz > '2028-03-01' && a.ersatz <= '2028-03-08' && !R.sperre(s, a.ersatz)));
 });
 
+test('another day is only suggested if the match is possible then', () => {
+  const s = laufend(), rl = leer();
+  spieler(s, 5).absence = spieler(s, 8).absence = { until: '2028-03-20' };
+  const viele = Array.from({ length: 60 }, (_, i) => R.antwort(s, rl, eintrag({ id: i, st: 'waiting', chance: 0 })));
+  assert.ok(viele.every((a) => !a.zu && !a.ersatz));
+});
+
+test('a tournament without a date does not end the season', () => {
+  const s = laufend();
+  s.events.push({ id: 299, kind: 'open', name: 'Later' });
+  assert.equal(R.pruefe(s, eintrag()), null);
+  assert.equal(R.saisonEnde(s), '2028-09-18');
+});
+
 test('daily check', () => {
   const s = laufend();
   const show = (mehr) => eintrag({ art: 'show', gegner: [31], partner: null, ...mehr });

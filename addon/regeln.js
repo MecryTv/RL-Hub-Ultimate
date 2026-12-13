@@ -85,7 +85,7 @@ function freiAb(state, tag) {
   while ((s = sperre(state, tag))) tag = plusTage(s.bis, 1);
   return tag;
 }
-const saisonEnde = (state) => (state.events || []).map((e) => e.endDate || e.startDate).sort().pop() || state.currentDate;
+const saisonEnde = (state) => (state.events || []).map((e) => e.endDate || e.startDate).filter(Boolean).sort().pop() || state.currentDate;
 const letzterTag = (state) => [plusTage(montag(state.currentDate), WOCHEN * 7 - 1), saisonEnde(state)].sort()[0];
 
 const belegt = (e) => OFFEN.includes(e.st) || e.st === 'played';
@@ -306,7 +306,7 @@ function antwort(state, rl, e) {
   if (wurf(state, 'ersatz', e.id, e.tag) < 0.6) {
     for (let i = 1; i <= 7; i++) {
       const tag = plusTage(e.tag, i);
-      if (planbar(state, rl, tag, ABENDE[e.art], e.id) === null) return { zu: false, grund: aus(TERMIN), ersatz: tag };
+      if (planbar(state, rl, tag, ABENDE[e.art], e.id) === null && pruefe(state, { ...e, tag }) === null) return { zu: false, grund: aus(TERMIN), ersatz: tag };
     }
   }
   const zuletzt = e.art === 'scrim' ? gespielt(rl, 'scrim', e.tag, 14, (x) => x.gegner === e.gegner) : gespielt(rl, 'show', e.tag, 30, (x) => x.gegner.some((id) => e.gegner.includes(id)));

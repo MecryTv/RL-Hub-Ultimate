@@ -45,7 +45,10 @@
     let a;
     try { a = await window.hub.setDayNote({ day: 'rlhu', text: JSON.stringify(aktion) }); } catch (e) { a = { ok: false, error: String(e.message || e) }; }
     laeuft = false;
-    if (a && a.ok) { S = a; fehler = null; } else { fehler = (a && a.error) || '?'; if (aktion.art !== 'start') window.showToast(fehler, 'error'); }
+    const start = aktion.art === 'start';
+    // Without our part in the main process the hub itself answers, with ok but without our data.
+    if (start && a && a.ok && !(a.career && a.career.rlhu && a.career.rlhu.hub === a.version)) a = { ok: false, error: t('This page could not be shown. The rest of the hub is not affected.') };
+    if (a && a.ok) { S = a; fehler = null; } else { fehler = start ? (a && a.error) || '?' : null; if (!start) window.showToast((a && a.error) || '?', 'error'); }
     window.render();
   }
 
@@ -256,7 +259,7 @@
           h('div.lb', null, t('Your last matches')), b.letzte.length ? h('div.li.du', { 'data-rolle': 'duelle' }, b.letzte.map((d) => h('div', null, h('span', null, d.name), h('small', null, datum(d.tag, { day: 'numeric', month: 'short', year: 'numeric' })), h(`b.${d.wir > d.sie ? 'gut' : 'ab'}`, null, `${d.wir}:${d.sie}`)))) : h('p.leer', null, t('You have not met yet.')))) : karte('ri', t('Your rival'), null, h('p.leer', null, t('You have not met yet.'))),
       h('div.mi', null, planKarte(x, () => h('section.k.spl', null, h('h3', null, h('span', null, t('Plan a showmatch')), modusWahl()),
         h('div.zw', null, h('div', null, beschriftet(t('Opponent'), h('div.li', { 'data-rolle': 'gegner' }, auswahl(modus()).map((a) => h('button.ze', { ...dran(gleich(a.ids, z.geg)), onclick: () => { z.geg = a.ids; zeichne(); } }, a.ids.map((id) => foto(id, 'fm')),
-          h('span', null, h('b', null, namen(a.ids)), h('small', null, reihe(club(a.club).name, t('{n} followers', { n: kurz(a.ids.reduce((n, id) => n + (spieler(id).followers || 0), 0)) })))), a.ids.includes(rl().rivale) && h('span.ch.riv', null, t('Rival')),
+          h('span', null, h('b', null, namen(a.ids)), h('small', null, reihe(club(a.club).name, t('{n} followers', { n: kurz(a.ids.reduce((n, id) => n + ((spieler(id) || {}).followers || 0), 0)) })))), a.ids.includes(rl().rivale) && h('span.ch.riv', null, t('Rival')),
           h('span.r', null, h('b', null, prozent(R.showChance(C(), rl(), a.ids, modus() === 2 ? z.partner : null, z.stag || heute()))), h('small', null, t('chance'))))))), h('p.hi.li2', null, t('Whoever has many more followers than you declines more often. Rivals like to accept.'))),
           h('div', null, h('p.ge', null, namen([C().userPlayerId, ...(x.entwurf.partner != null ? [x.entwurf.partner] : [])]), h('br'), t('against {name}', { name: namen(z.geg) })), beschriftet(t('Length'), wahl([5, 7].map((n) => [n, t('Best of {n}', { n })]), x.e ? x.e.bo : z.sbo, (n) => { z.sbo = n; }, !!x.e)), tagUndPartner(x), h('div.ux', null, anfrageKnopf(x)))))), hypeKarte(x, '')),
       h('div.re', null, ertragKarte(x), rangKarte(11)));

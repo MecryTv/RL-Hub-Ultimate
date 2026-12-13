@@ -4,20 +4,43 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { merken, waechter, HINTERGRUND, NACHFASSEN, RUHE } = require('../addon/sparsam.js');
 
-test('values are worked out once per day, squad and player', () => {
-  let n = 0;
-  const engine = { sponsorIncome: (s, team) => { n++; return team.playerIds.length * s.faktor; }, squadPull: (s, team, id) => { n++; return { discount: id }; } };
+// Like the hub: the value of a squad comes from the followers of its players.
+function hubEngine() {
+  const z = { rufe: 0 };
+  const kader = (s, team, ohne) => team.playerIds.filter((id) => id !== ohne).map((id) => s.players.find((p) => p.id === id)).filter((p) => p && !p.retired);
+  const engine = {
+    sponsorIncome: (s, team) => { z.rufe++; return kader(s, team).reduce((n, p) => n + p.followers, 0) + (team.id === s.userTeamId ? s.creators.length : 0); },
+    squadPull: (s, team, ohne) => { z.rufe++; const k = kader(s, team, ohne); return { discount: k.length, star: k.sort((a, b) => b.followers - a.followers)[0] || null }; },
+  };
   merken(engine);
-  const s = { startDate: 'a', userPlayerId: 1, currentDate: '2028-01-01', faktor: 2 }, team = { id: 5, playerIds: [1, 2, 3] };
-  assert.deepEqual([engine.sponsorIncome(s, team), engine.sponsorIncome(s, { ...team }), n], [6, 6, 1]);
-  assert.equal(engine.sponsorIncome(s, { id: 5, playerIds: [1, 2] }), 4, 'another squad');
-  assert.deepEqual([engine.squadPull(s, team, -1).discount, engine.squadPull(s, team, 2).discount, engine.squadPull(s, team, -1).discount], [-1, 2, -1]);
-  n = 0;
-  s.currentDate = '2028-01-02';
-  s.faktor = 3;
-  assert.deepEqual([engine.sponsorIncome(s, team), n], [9, 1], 'new day');
-  assert.equal(engine.sponsorIncome({ ...s, startDate: 'b', faktor: 4 }, team), 12, 'another career');
+  return { engine, z };
+}
+const karriere = () => ({ economy: 'real', userTeamId: 9, creators: [], players: [1, 2, 3, 4].map((id) => ({ id, followers: id * 100, retired: false })) });
+
+test('values are kept until something they depend on changes', () => {
+  const { engine, z } = hubEngine(), s = karriere(), team = { id: 5, playerIds: [1, 2, 3] };
+  assert.deepEqual([engine.sponsorIncome(s, team), engine.sponsorIncome(s, { ...team }), z.rufe], [600, 600, 1]);
+  assert.equal(engine.sponsorIncome(s, { id: 5, playerIds: [1, 2] }), 300, 'another squad');
+  s.players[0].followers = 50000;
+  assert.equal(engine.sponsorIncome(s, team), 50500, 'more followers on the same day');
+  s.players[2].retired = true;
+  assert.equal(engine.sponsorIncome(s, team), 50200, 'a player retires');
+  s.players = [{ id: 7, followers: 1 }, ...s.players.slice(1), { id: 1, followers: 8 }];
+  assert.equal(engine.sponsorIncome(s, team), 208, 'the list of players has been rebuilt');
+  assert.equal(engine.sponsorIncome(s, { id: 5, playerIds: [2, 999] }), 200, 'unknown player');
+  assert.equal(engine.sponsorIncome(s, { id: 9, playerIds: [2] }), 200);
+  s.creators.push({});
+  assert.equal(engine.sponsorIncome(s, { id: 9, playerIds: [2] }), 201, 'the own club is always worked out again');
   assert.throws(() => merken({ sponsorIncome() {} }), /squadPull/);
+});
+
+test('careers do not share values, and nobody can change a kept one', () => {
+  const { engine } = hubEngine(), a = karriere(), b = karriere(), team = { id: 5, playerIds: [1, 2, 3] };
+  engine.squadPull(a, team, -1).discount = 99;
+  assert.equal(engine.squadPull(a, team, -1).discount, 3);
+  assert.equal(engine.squadPull(a, team, 3).discount, 2);
+  assert.equal(engine.squadPull(a, team, -1).star, a.players[2]);
+  assert.equal(engine.squadPull(b, team, -1).star, b.players[2]);
 });
 
 // A clock that is moved by hand.

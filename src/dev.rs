@@ -91,6 +91,10 @@ fn vorbereiten(echt: &Path, daten: &Path, fragen: impl Fn() -> Wahl) -> io::Resu
             if !von.exists() {
                 continue;
             }
+            // Left over from an interrupted copy.
+            if neu.is_dir() {
+                fs::remove_dir_all(&neu)?;
+            }
             // The old copy only goes once the new one is complete.
             kopieren(&von, &neu)?;
             if nach.is_dir() {

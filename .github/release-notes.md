@@ -3,6 +3,7 @@ The free weeks between two tournaments finally have something to do: a new tab c
 - **Scrims:** ask other clubs for practice matches, get stronger as a team and learn about your next opponents
 - **Showmatches:** challenge your rival to a 1v1 or 2v2, build up hype and win followers and money
 - **In your calendar:** accepted dates are played or simulated like any other match, without touching your RLCS results
+- **Lighter hub:** less memory while you use it, and almost none while it waits in the background during a match
 
 The other side can say no, every week only has three free evenings, and nothing can be planned on RLCS tournament days. More about it in the [README](https://github.com/MecryTv/RL-Hub-Ultimate#planning-scrims-and-showmatches).
 

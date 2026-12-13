@@ -20,7 +20,12 @@ function umgebung() {
     for (const id of ids.flat()) { const p = spieler(s, id); p.intl = p.intl || { caps: 0, stats: { games: 0 } }; p.intl.stats.games++; }
     if (Math.max(fx.homeWins, fx.awayWins) <= fx.bestOf / 2) return;
     fx.played = true;
-    for (const id of ids.flat()) { const p = spieler(s, id); p.form++; p.followers += 500; p.strengthProgress += 0.1; p.rating += 1; }
+    for (const id of ids.flat()) {
+      const p = spieler(s, id);
+      p.form++; p.followers += 500; p.strengthProgress += 0.1; p.rating += 1; p.potential += 1; p.morale += 5; p.season.games++;
+      p.ratingExact = p.rating + 0.5; p.formLossCarry = 1; p.benchedRun = 2; p.duels = { wins: 1 };
+    }
+    s.news.unshift({ headline: 'hub' });
     s.social.posts.unshift({ id: s.nextId++, text: 'gg' });
     s.social.prompt = { fixtureId: fx.id };
   };
@@ -362,6 +367,94 @@ test('days the hub skips on its own are caught up', () => {
   assert.equal(x.s.rlhu.heute, '2028-02-26');
 });
 
+test('a new hub version: a copy before the first write, even if the tab stays closed', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  sicher(x, { art: 'scrim', club: 13, tag: '2028-03-01', bo: 5, fokus: 'team' });
+  x.s.rlhu.hub = '0.1.0';
+  x.weiter();
+  assert.equal(x.gesichert.length, 2);
+  assert.equal(x.gesichert[1].fixtures.some((f) => f.rlhu), false, 'the copy is from before the answer');
+  assert.equal(x.s.rlhu.hub, '0.2.0');
+  x.weiter();
+  assert.equal(x.gesichert.length, 2);
+});
+
+test('a new hub version without a copy: nothing of ours is written until it works', () => {
+  let voll = false, versuche = 0;
+  const x = start((s, u) => { u.sichern = () => { versuche++; if (voll) throw new Error('disk full'); }; });
+  x.tu({ art: 'start' });
+  const a = sicher(x, { art: 'scrim', club: 13, tag: '2028-03-01', bo: 5, fokus: 'team' });
+  x.s.rlhu.hub = '0.1.0';
+  voll = true;
+  versuche = 0;
+  const vorher = JSON.stringify(x.s.rlhu);
+  assert.deepEqual([x.weiter(), x.weiter()], [{ stopped: 'day' }, { stopped: 'day' }]);
+  assert.equal(JSON.stringify(x.s.rlhu), vorher);
+  assert.equal(versuche, 1, 'does not try again on every call');
+  assert.equal(x.tu({ art: 'weg', id: a.id }).ok, false);
+  assert.equal(x.tu({ art: 'start' }).ok, false);
+  voll = false;
+  assert.deepEqual(x.tu({ art: 'start' }), { ok: true });
+  x.weiter();
+  assert.notEqual(a.st, 'waiting');
+});
+
+test('after changing clubs the new team mates are known', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  Object.assign(x.s, { userTeamId: 14 });
+  spieler(x.s, ICH).teamId = 14;
+  x.s.teams.find((t) => t.id === MEIN).playerIds = [5, 6, 8];
+  x.s.teams.find((t) => t.id === 14).playerIds = [23, 24, 25, ICH];
+  x.weiter();
+  assert.deepEqual([x.s.rlhu.abst, x.s.rlhu.bekannt], [30, [23, 24]]);
+});
+
+test('a match left halfway is dropped when the club changes', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  const a = sicher(x, { art: 'scrim', club: 13, tag: '2028-03-01', bo: 5, fokus: 'team' });
+  x.weiter('next'); x.weiter('next');
+  x.engine.applyUserResult(x.s, x.s.fixtures.find((f) => f.rlhu), { wir: true }, x.rand);
+  x.weiter();
+  assert.equal(a.st, 'accepted', 'stays open in the same club');
+  Object.assign(x.s, { userTeamId: 14 });
+  spieler(x.s, ICH).teamId = 14;
+  x.s.teams.find((t) => t.id === 14).playerIds = [23, 24, 25, ICH];
+  x.weiter();
+  assert.deepEqual([a.st, a.grund], ['cancelled', 'club']);
+  assert.equal(x.s.fixtures.some((f) => f.rlhu), false);
+});
+
+test('rewards are booked once, even if the hub simulates game by game through its own exports', () => {
+  const x = start((s, u) => { u.engine.simulateFixture = (st, fx, rand) => { while (!fx.played) u.engine.simulateNextGame(st, fx, rand); }; });
+  x.tu({ art: 'start' });
+  sicher(x, { art: 'show', ids: [31], partner: null, tag: '2028-03-02', bo: 5 });
+  x.weiter('next'); x.weiter('next');
+  const e = x.plan()[0], geld = x.s.wallet.balance;
+  x.engine.simulateFixture(x.s, x.s.fixtures.find((f) => f.rlhu), x.rand);
+  assert.equal(e.st, 'played');
+  assert.equal(x.s.wallet.balance - geld, e.ertrag.geld);
+  assert.equal(x.s.rlhu.shows.length, 1);
+});
+
+test('other ways of advancing reach the hub unchanged', () => {
+  const arten = [];
+  const x = start((s, u) => { const { advance } = u.engine; u.engine.advance = (st, rand, wie) => { arten.push(wie); return advance(st, rand, wie); }; });
+  x.tu({ art: 'start' });
+  x.weiter('week'); x.weiter('day');
+  assert.deepEqual(arten, ['week', 'day']);
+});
+
+test('no requests on a tournament day', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  x.s.currentDate = '2028-03-04';
+  assert.equal(x.tu({ art: 'scrim', club: 13, tag: '2028-03-15', bo: 5, fokus: 'team' }).ok, false);
+  assert.equal(x.plan().length, 0);
+});
+
 test('weekly work: chemistry, knowledge, ranking', () => {
   const x = start();
   x.tu({ art: 'start' });
@@ -380,6 +473,17 @@ test('weekly work: chemistry, knowledge, ranking', () => {
   bis('2028-03-20');
   assert.equal(x.s.rlhu.abst, 40, 'two full free weeks without a scrim');
   assert.equal(spiele() - vorher, 8);
+});
+
+test('the week the tab was opened in is not a full week and costs nothing', () => {
+  const x = start();
+  x.s.duels.events = [];
+  x.s.currentDate = '2028-03-05';
+  x.tu({ art: 'start' });
+  x.weiter();
+  assert.equal(x.s.rlhu.abst, 30);
+  while (x.s.currentDate < '2028-03-13') x.weiter();
+  assert.equal(x.s.rlhu.abst, 25);
 });
 
 test('a new starter in an RLCS match costs chemistry once', () => {

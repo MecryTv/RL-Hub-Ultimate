@@ -32,8 +32,18 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   // ---- The career the hub is working with right now ----
   let echt = null;
   const merke = (state) => { if (state && state.players) echt = state; return state; };
-  const aktiv = (state) => !!(state && state.rlhu && !state.kickoff);
+  // There is a copy of the career from before our first write under each hub version. Without one we leave it alone.
+  const ohneKopie = new WeakSet();
+  function gesichert(state) {
+    if (state.rlhu && state.rlhu.hub === version) return true;
+    if (ohneKopie.has(state)) return false;
+    try { sichern(state); } catch (e) { ohneKopie.add(state); log(`Ultimate, backup: ${e.message}`); return false; }
+    if (state.rlhu) state.rlhu.hub = version;
+    return true;
+  }
+  const aktiv = (state) => !!(state && state.rlhu && !state.kickoff && gesichert(state));
   const ich = (state) => R.spieler(state, state.userPlayerId);
+  const stamm = (state) => (R.aufstellung(state, state.currentDate) || []).filter((id) => id !== state.userPlayerId);
   const eintrag = (state, id) => state.rlhu.plan.find((e) => e.id === id) || null;
   const partie = (state, e) => state.fixtures.find((f) => f.rlhu === e.id) || null;
   const unsere = (state, fx) => !!fx && fx.rlhu != null && aktiv(state) && !!eintrag(state, fx.rlhu);
@@ -90,7 +100,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   function woche(state, rl, montag) {
     const tage = [-7, -6, -5, -4, -3, -2, -1].map((n) => R.plusTage(montag, n));
     const scrim = rl.plan.some((e) => e.art === 'scrim' && e.st === 'played' && tage.includes(e.tag));
-    if (!scrim && !tage.some((tag) => R.sperre(state, tag))) rl.abst = begrenzt(rl.abst - 5);
+    if (!scrim && !(rl.seit > tage[0]) && !tage.some((tag) => R.sperre(state, tag))) rl.abst = begrenzt(rl.abst - 5);
     for (const w of Object.values(rl.wissen)) if (R.tageBis(w.zuletzt, montag) > 21) Object.assign(w, { wir: begrenzt(w.wir - 10), sie: begrenzt(w.sie - 10) });
     rl.rang = R.rangWoche(state, rl.rang, montag);
     rivalen(state, rl);
@@ -103,11 +113,11 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   // Checks everything that is still open against today. true: the player should have a look.
   function pruefen(state, rl) {
     let neu = false;
-    if (rl.clubId !== state.userTeamId) Object.assign(rl, { clubId: state.userTeamId, abst: R.ABST_START, wissen: {}, bekannt: [] });
+    if (rl.clubId !== state.userTeamId) Object.assign(rl, { clubId: state.userTeamId, abst: R.ABST_START, wissen: {}, bekannt: stamm(state) });
     for (const e of rl.plan) {
       if (!R.OFFEN.includes(e.st)) continue;
       const fx = partie(state, e);
-      if (fx && fx.games.length) continue; // already started, it can be finished
+      if (fx && fx.games.length && fx.homeId === state.userTeamId) continue; // already started, it can be finished
       const grund = e.tag < state.currentDate ? 'missed' : R.pruefe(state, e);
       if (grund) { absagen(state, e, grund); neu = true; } else if (fx) Object.assign(fx, aufstellen(state, e));
     }
@@ -139,7 +149,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     // "next" jumps up to 200 days inside the hub. Answers arrive in between, so walk day by day.
     let r;
     for (let i = 0; i < (wie === 'next' ? 200 : 1); i++) {
-      r = alt.advance.call(this, state, rand, 'day', ...rest);
+      r = alt.advance.call(this, state, rand, wie === 'next' ? 'day' : wie, ...rest);
       const neu = nachholen(state);
       if (r.stopped !== 'day') return r;
       if (neu) return { stopped: 'rlhu' };
@@ -221,12 +231,14 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   }
   // Own random numbers, so that our matches do not shift the ones of the hub.
   const eigene = (state, fx, wofuer) => { let i = 0; return () => R.zufall([state.startDate, wofuer, fx.id, fx.games.length, i++].join('|')); };
+  let dabei = null; // one of the hub's functions may use another one, the outer one does the accounting
   for (const [fn, stelle] of [['simulateFixture', 0], ['simulateNextGame', 0], ['applyUserResult', 1], ['forfeitUserSeries', 0]]) {
     engine[fn] = function (state, fx, ...rest) {
       merke(state);
-      if (!unsere(state, fx) || fx.played) return alt[fn].call(this, state, fx, ...rest);
+      if (dabei === fx || !unsere(state, fx) || fx.played) return alt[fn].call(this, state, fx, ...rest);
       rest[stelle] = eigene(state, fx, fn);
-      return ohneSpuren(state, fx, () => alt[fn].call(this, state, fx, ...rest));
+      dabei = fx;
+      try { return ohneSpuren(state, fx, () => alt[fn].call(this, state, fx, ...rest)); } finally { dabei = null; }
     };
   }
 
@@ -256,16 +268,16 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     const start = { 1: R.rangStart(state, 1), 2: R.rangStart(state, 2) };
     let rang = start;
     for (let i = VORGESCHICHTE; i > 0; i--) rang = R.rangWoche(state, rang, R.plusTage(R.montag(state.currentDate), -7 * i));
-    const rl = { v: 1, naechste: 1, heute: state.currentDate, clubId: state.userTeamId, plan: [], abst: R.ABST_START, bekannt: [], wissen: {}, strafe: {}, rang, rivalen: {}, bilanz: {}, shows: [], extra: {}, rivale: null };
+    const rl = { v: 1, naechste: 1, seit: state.currentDate, heute: state.currentDate, clubId: state.userTeamId, plan: [], abst: R.ABST_START, bekannt: [], wissen: {}, strafe: {}, rang, rivalen: {}, bilanz: {}, shows: [], extra: {}, rivale: null };
     rivalen(state, rl);
     const daheim = (f) => (f.homeId === state.userTeamId ? 'homeLines' : 'awayLines');
     const gespielt = state.fixtures.filter((f) => f.played && f.eventId != null && (f.homeId === state.userTeamId || f.awayId === state.userTeamId));
-    rl.bekannt = [...new Set([...gespielt.flatMap((f) => (f.games || []).flatMap((g) => (g[daheim(f)] || []).map((z) => z.id))), ...(R.aufstellung(state, state.currentDate) || [])])].filter((id) => id !== state.userPlayerId);
+    rl.bekannt = [...new Set([...gespielt.flatMap((f) => (f.games || []).flatMap((g) => (g[daheim(f)] || []).map((z) => z.id))), ...stamm(state)])].filter((id) => id !== state.userPlayerId);
     return rl;
   }
   function anfrage(state, rl, neu) {
     const e = { id: rl.naechste, st: 'waiting', angefragt: state.currentDate, meinClub: state.userTeamId, ...neu };
-    if (R.planbar(state, rl, e.tag, R.ABENDE[e.art]) || R.pruefe(state, e)) return nein('This day is no longer free.');
+    if (R.sperre(state, state.currentDate) || R.planbar(state, rl, e.tag, R.ABENDE[e.art]) || R.pruefe(state, e)) return nein('This day is no longer free.');
     rl.naechste++;
     rl.plan.push(e);
     return { ok: true };
@@ -274,8 +286,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
 
   const aktionen = {
     start(state) {
-      if (state.rlhu && state.rlhu.hub === version) return { ok: true };
-      try { sichern(state); } catch (e) { log(`Ultimate, backup: ${e.message}`); return nein('The career could not be backed up, so nothing was changed.'); }
+      ohneKopie.delete(state);
+      if (!gesichert(state)) return nein('The career could not be backed up, so nothing was changed.');
       state.rlhu = state.rlhu || anlegen(state);
       state.rlhu.hub = version;
       return { ok: true };
@@ -327,7 +339,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     try {
       const { art, ...daten } = JSON.parse(text);
       if (!Object.hasOwn(aktionen, art) || state.mode !== 'player' || state.kickoff) return nein(GEHT_NICHT);
-      if (art !== 'start' && !state.rlhu) return nein(GEHT_NICHT);
+      if (art !== 'start' && !aktiv(state)) return nein(GEHT_NICHT);
       return aktionen[art](state, state.rlhu, daten);
     } catch (e) {
       log(`Ultimate, action: ${e.stack}`);

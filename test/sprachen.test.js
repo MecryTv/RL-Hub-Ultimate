@@ -25,6 +25,7 @@ test('the scripts for the hub window are valid, even with special characters in 
   const { css, skripte } = fensterTeile(addon, { marke: '+ "Ultimate" </script>' });
   assert.ok(css.includes('.rlhu-marke') && css.includes('.rlhu-profil'));
   for (const s of skripte) assert.doesNotThrow(() => new Function(`${s};0`));
+  assert.deepEqual(fensterTeile(addon, {}, false).skripte.length, skripte.length - 1, 'without its part in the main process there is no Ultimate tab');
 });
 
 test('every text of the Ultimate tab is translated, by us or by the hub', () => {

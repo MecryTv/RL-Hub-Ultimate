@@ -44,7 +44,7 @@ function hubModul(name) {
 const istHauptfenster = (wc) => !wc.isDestroyed() && /renderer[\\/]index\.html\?.*\bversion=/.test(wc.getURL());
 
 // ui.js, profil.js and ultimate-fenster.js each contain one function that is called in the hub window.
-function fensterTeile(ordner, daten) {
+function fensterTeile(ordner, daten, ultimate = true) {
   const lies = (name) => fs.readFileSync(path.join(ordner, name), 'utf8');
   const modul = (name) => `(() => { const module = { exports: {} }; ${lies(name)}; return module.exports; })()`;
   // Every part has its own prefix for class names, otherwise their styles get in each other's way.
@@ -54,7 +54,8 @@ function fensterTeile(ordner, daten) {
     skripte: [
       `(${lies('ui.js')})(${JSON.stringify(daten)})`,
       `(${lies('profil.js')})({ karriere: ${modul('karriere.js')}, bausteine: ${bausteine('rlhu-')} })`,
-      `(${lies('ultimate-fenster.js')})({ regeln: ${modul('regeln.js')}, bausteine: ${bausteine('rlhu-u-')} })`,
+      // Only together with its part in the main process.
+      ...(ultimate ? [`(${lies('ultimate-fenster.js')})({ regeln: ${modul('regeln.js')}, bausteine: ${bausteine('rlhu-u-')} })`] : []),
     ],
   };
 }
@@ -71,9 +72,9 @@ function eigenerName(ordner, installation, exe, dev) {
   return installation?.art === 'voll' ? { name: 'RL Hub Ultimate', id: 'MecryTv.RLHubUltimate', symbol: path.join(ordner, 'icon.ico'), exe } : null;
 }
 
-function fensterErweitern(ordner, daten, name, log) {
+function fensterErweitern(ordner, daten, ultimate, name, log) {
   const { app, BrowserWindow } = require('electron');
-  const { css, skripte } = fensterTeile(ordner, daten);
+  const { css, skripte } = fensterTeile(ordner, daten, ultimate);
   const einhaengen = (win) => {
     const wc = win.webContents;
     const laden = () => {
@@ -99,21 +100,28 @@ function mitHauptfenster(f) {
   app.on('browser-window-created', (_e, win) => einhaengen(win));
 }
 
-function sparsamStarten(exe, engine, log) {
+function sparsamStarten(exe, engine, { getestet, messen }, log) {
   const { app } = require('electron');
+  const stand = () => { const m = app.getAppMetrics(); return `${Math.round(m.reduce((n, p) => n + p.memory.workingSetSize, 0) / 1024)} MB in ${m.length} processes`; };
   const { merken, waechter } = require('./sparsam.js');
-  merken(engine);
+  // What these values depend on has only been checked for this version.
+  if (getestet) merken(engine);
   require('v8').setFlagsFromString('--expose-gc');
   const gc = require('vm').runInNewContext('gc');
+  // Thorough, takes about 15 ms in the main process and 30 ms in the window. The normal one hardly gives anything back to Windows.
+  const ALLES = { type: 'major', execution: 'sync', flavor: 'last-resort' };
   mitHauptfenster((win) => {
     const w = waechter({
       fenster: win, log,
       // Only the hub's own processes, not the game, the bots or BakkesMod.
       pids: () => [process.pid, ...app.getAppMetrics().map((m) => m.pid).filter((pid) => pid !== process.pid)],
       // In the project folder there is no EXE, then the hub only tidies up by itself.
-      zurueck: (an, pids) => { if (fs.existsSync(exe)) require('child_process').spawn(exe, ['--sparen', an ? 'an' : 'aus', ...pids.map(String)], { stdio: 'ignore', windowsHide: true }).on('error', (e) => log(`Saving memory: ${e.message}`)); },
+      zurueck: (an, pids) => {
+        if (messen) { log(`Hub ${an ? 'in the background' : 'back in front'}: ${stand()}`); setTimeout(() => log(`Three seconds later: ${stand()}`), 3000).unref(); }
+        if (fs.existsSync(exe)) require('child_process').spawn(exe, ['--sparen', an ? 'an' : 'aus', ...pids.map(String)], { stdio: 'ignore', windowsHide: true }).on('error', (e) => log(`Saving memory: ${e.message}`));
+      },
       // The window only has a gc function if the EXE has started the hub (src/anhaengen.rs).
-      aufraeumen: () => { gc(); if (!win.isDestroyed()) win.webContents.executeJavaScript('typeof gc === "function" && gc();0').catch(() => {}); },
+      aufraeumen: () => { gc(ALLES); if (!win.isDestroyed()) win.webContents.executeJavaScript(`typeof gc === 'function' && gc(${JSON.stringify(ALLES)});0`).catch(() => {}); },
     });
     // The hub answers every click with a complete set of fresh data. That is when memory piles up.
     const { duelsView } = engine;
@@ -148,17 +156,21 @@ function start(ordner, log) {
   const erzwungen = process.env.RLHU_FARBE;
   const dev = process.env.RLHU_DEV; // path of the dev EXE (src/dev.rs)
   log(`Hub ${version}, tested with ${stand.getestet}`);
+  let ultimate = false;
   funktionen([
-    ['Profile and label', () => fensterErweitern(ordner, { marke: marke(installation, dev) }, eigenerName(ordner, installation, exe, dev), log)],
+    ['Ultimate tab', () => {
+      require('./ultimate.js').aktivieren({
+        engine: hubModul('engine/league.js'), talk: hubModul('engine/team-talk.js'), kickoffCalls: hubModul('engine/kickoff-calls.js'), scorebug: hubModul('setup/scorebug.js'), i18n: hubModul('renderer/i18n.js'),
+        worte: jsonLesen(path.join(ordner, 'sprachen.json')) || {}, version, log,
+        sichern: (state) => sicherung(path.join(dev ? path.dirname(dev) : wurzel, 'backups'), state),
+      });
+      ultimate = true;
+    }],
+    ['Profile and label', () => fensterErweitern(ordner, { marke: marke(installation, dev) }, ultimate, eigenerName(ordner, installation, exe, dev), log)],
     // During development there is no installation and so nothing to update.
     ...(installation ? [['Updater', () => updaterStarten(installation.version, exe, log)]] : []),
-    ['Saving memory', () => sparsamStarten(dev || exe, hubModul('engine/league.js'), log)],
+    ['Saving memory', () => sparsamStarten(dev || exe, hubModul('engine/league.js'), { getestet: version === stand.getestet, messen: !!dev }, log)],
     ['Titles', () => require('./titel.js').aktivieren({ engine: hubModul('engine/league.js'), titles: hubModul('engine/titles.js'), log })],
-    ['Ultimate tab', () => require('./ultimate.js').aktivieren({
-      engine: hubModul('engine/league.js'), talk: hubModul('engine/team-talk.js'), kickoffCalls: hubModul('engine/kickoff-calls.js'), scorebug: hubModul('setup/scorebug.js'), i18n: hubModul('renderer/i18n.js'),
-      worte: jsonLesen(path.join(ordner, 'sprachen.json')) || {}, version, log,
-      sichern: (state) => sicherung(path.join(dev ? path.dirname(dev) : wurzel, 'backups'), state),
-    })],
     ['Team color', () => {
       if (!darfTeamfarbe(version, stand, erzwungen)) throw new Error(version === stand.getestet ? 'waiting for the test match' : 'this hub version has not been tested yet');
       const bakkes = hubModul('setup/discover.js').bakkesModDir();
