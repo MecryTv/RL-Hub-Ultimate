@@ -33,7 +33,7 @@ const TON = { callout: 2, cocky: 1, respect: -1 };
 const TON_ANDERE = 0.75;
 const ZOFF_MAX = 10;
 const ZOFF_WOCHE = 0.9;
-const STAND = 3; // version of state.rlhu
+const STAND = 4; // version of state.rlhu
 // Bootcamps: price, chemistry, knowledge about every club of the group, XP, tournaments with extra strength
 const CAMPS = [{ preis: 5000, abst: 20, wissen: 0, xp: 200, st: 0 }, { preis: 30000, abst: 40, wissen: 20, xp: 500, st: 1 }, { preis: 60000, abst: 60, wissen: 40, xp: 1000, st: 2 }];
 const CAMP_PAUSE = 28; // days between two of them

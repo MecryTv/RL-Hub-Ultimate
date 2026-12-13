@@ -403,10 +403,10 @@ test('a save from the first dev version gets the new fields', () => {
   Object.assign(rl, { v: 1, rivale: 30, abst: 77 });
   delete rl.zoff; delete rl.postBis; delete rl.rivalenListe;
   x.weiter();
-  assert.deepEqual([rl.v, rl.rivale, rl.abst, rl.rivalenListe, rl.zoff], [3, undefined, 77, [30, 31], {}]);
+  assert.deepEqual([rl.v, rl.rivale, rl.abst, rl.rivalenListe, rl.zoff], [R.STAND, undefined, 77, [30, 31], {}]);
   rl.v = 1;
   assert.deepEqual(x.tu({ art: 'start' }), { ok: true });
-  assert.equal(rl.v, 3, 'opening the tab is enough as well');
+  assert.equal(rl.v, R.STAND, 'opening the tab is enough as well');
 });
 
 test('a new hub version: a copy before the first write, even if the tab stays closed', () => {
@@ -621,8 +621,8 @@ test('every missing function turns the feature off without touching the others',
 });
 
 // ---- Data of earlier versions, the new season ----
-// What 0.2.0 has written: everything without partners and bootcamps.
-const alt020 = (x) => { const rl = x.s.rlhu; Object.assign(rl, { v: 2 }); for (const k of ['partner', 'camp', 'campBonus', 'campEnde', 'camps', 'kopie']) delete rl[k]; return rl; };
+// What 0.2.0 has written: everything without partners, bootcamps, channel and staff.
+const alt020 = (x) => { const rl = x.s.rlhu; Object.assign(rl, { v: 2 }); for (const k of ['partner', 'camp', 'campBonus', 'campEnde', 'camps', 'kopie', 'kanal', 'team']) delete rl[k]; return rl; };
 
 test('a save from 0.2.0 keeps its dates, rivals and points and gets partners', () => {
   const x = start();
@@ -632,9 +632,9 @@ test('a save from 0.2.0 keeps its dates, rivals and points and gets partners', (
   Object.assign(rl, { zoff: { 33: 4 }, abst: 71 });
   const { v: _v, heute: _h, ...vorher } = structuredClone(rl);
   assert.deepEqual(x.tu({ art: 'start' }), { ok: true });
-  const { v, heute, partner, camp, campBonus, campEnde, camps, kopie, ...nachher } = rl;
+  const { v, heute, partner, camp, campBonus, campEnde, camps, kopie, kanal, team, ...nachher } = rl;
   assert.deepEqual(nachher, vorher);
-  assert.deepEqual([v, kopie, camp, campBonus, campEnde, camps], [3, 3, null, { rest: 0, events: [] }, null, 0]);
+  assert.deepEqual([v, kopie, camp, campBonus, campEnde, camps], [R.STAND, R.STAND, null, { rest: 0, events: [] }, null, 0]);
   assert.deepEqual([partner.ich.angebote.length, partner.club.angebote.length], [3, 3]);
 });
 
@@ -687,7 +687,7 @@ test('a fault during the first setup of the partners heals by itself', () => {
   assert.deepEqual([rl.v, rl.partner], [2, undefined]);
   assert.match(x.logs.join(), /once/);
   x.weiter();
-  assert.deepEqual([rl.v, rl.partner.ich.angebote.length], [3, 3]);
+  assert.deepEqual([rl.v, rl.partner.ich.angebote.length], [R.STAND, 3]);
 });
 
 test('after a day with an older version contracts and a paid bootcamp are still there', () => {
@@ -698,7 +698,7 @@ test('after a day with an older version contracts and a paid bootcamp are still 
   x.tu({ art: 'camp', montag: '2028-03-06', ort: 1 });
   rl.v = 2; // what 0.2.0 does with data it does not know
   x.weiter();
-  assert.deepEqual([rl.v, rl.camp && rl.camp.montag, rl.partner.ich.plaetze.some((v) => v && v.k === o.k)], [3, '2028-03-06', true]);
+  assert.deepEqual([rl.v, rl.camp && rl.camp.montag, rl.partner.ich.plaetze.some((v) => v && v.k === o.k)], [R.STAND, '2028-03-06', true]);
 });
 
 test('joining a club between two days: the next action already knows it', () => {
@@ -745,7 +745,7 @@ test('a fault in our part does not keep the season from starting', () => {
   y.tu({ art: 'start' });
   alt020(y);
   y.engine.startNextSeason(y.s);
-  assert.deepEqual([y.s.season, y.s.rlhu.v, y.logs], [3, 3, []], 'an old save on the last day of the season');
+  assert.deepEqual([y.s.season, y.s.rlhu.v, y.logs], [3, R.STAND, []], 'an old save on the last day of the season');
 });
 
 test('a manager career and a career without our data stay untouched', () => {

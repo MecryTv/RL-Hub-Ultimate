@@ -6,6 +6,9 @@ const R = require('./regeln.js');
 const { MARKEN } = require('./marken.js');
 const P = require('./partner.js')(R, MARKEN);
 const { erstelle } = require('./partner-ablauf.js');
+const { LEUTE } = require('./leute.js');
+const K = require('./kanal.js')(R, LEUTE);
+const kanalAblauf = require('./kanal-ablauf.js');
 
 const ENGINE = ['advance', 'nextUserSeries', 'startNextSeason', 'setDayNote', 'applyUserResult', 'simulateFixture', 'simulateNextGame', 'forfeitUserSeries', 'talkBoostFor', 'userSideId', 'grantXp', 'postTweet', 'pushNews', 'handleFor'];
 const BLEIBT = 50; // ended entries
@@ -167,14 +170,21 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       if (!rl.partner) try { ablauf.anlegen(state, rl); } catch (e) { delete rl.partner; throw e; }
       rl.v = 3;
     }
+    if (rl.v < 4) {
+      kanal.anlegen(state, rl);
+      rl.v = 4;
+    }
   }
   // Without the add-on time went on. Partners wait for it.
   function luecke(state, rl) { if (rl.partner) ablauf.luecke(state, rl, R.tageBis(rl.partner.heute || rl.heute, state.currentDate)); }
   // Before anything else uses our data: a time without the add-on, an older version, a new club.
-  const ABGLEICH = [luecke, anpassen, clubWechsel];
+  const ABGLEICH = [luecke, (state, rl) => { if (rl.team) kanal.luecke(state, rl); }, anpassen, clubWechsel];
 
   // ---- Partners ----
   const ablauf = erstelle({ R, P, MARKEN, engine, post, satz, t, log });
+
+  // ---- Video channel and own staff ----
+  const kanal = kanalAblauf.erstelle({ R, K, LEUTE, post, satz, log });
 
   // ---- Bootcamp ----
   const geldDazu = (state, n) => { if (state.wallet) state.wallet.balance += n; };
@@ -244,6 +254,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       if (R.montag(rl.heute) === rl.heute) versuch(() => woche(state, rl, rl.heute));
       versuch(() => camp(state, rl, rl.heute));
       versuch(() => ablauf.tag(state, rl, rl.heute));
+      versuch(() => kanal.tag(state, rl, rl.heute));
     }
     versuch(() => posts(state, rl));
     versuch(() => pruefen(state, rl));
@@ -292,6 +303,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       rl.partner.serien = [];
       rl.campBonus.events = [];
     });
+    versuch(() => { if (aktiv(state)) kanal.sprung(state, state.rlhu); });
     return r;
   };
   engine.userSideId = function (state, ...rest) { return alt.userSideId.call(this, merke(state), ...rest); };
@@ -485,6 +497,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       return { ok: true };
     },
     ...Object.fromEntries(Object.entries(ablauf.aktionen).map(([art, f]) => [art, (state, rl, daten) => (f(state, rl, daten) ? { ok: true } : nein(GEHT_NICHT))])),
+    ...Object.fromEntries(Object.entries(kanal.aktionen).map(([art, f]) => [art, (state, rl, daten) => { const a = f(state, rl, daten); return a === true ? { ok: true } : nein(a || GEHT_NICHT); }])),
   };
   engine.setDayNote = function (state, tag, text, ...rest) {
     merke(state);
