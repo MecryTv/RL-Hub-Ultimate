@@ -253,7 +253,11 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     merke(state);
     const versuch = (f) => { try { f(); } catch (e) { log(`Ultimate, new season: ${e.stack}`); } };
     // The hub clears the matches and jumps to the preseason. Whatever happens here, the season has to start.
-    if (aktiv(state)) { for (const f of ABGLEICH) versuch(() => f(state, state.rlhu)); versuch(() => ablauf.ergebnisse(state, state.rlhu, state.currentDate)); }
+    versuch(() => {
+      if (!aktiv(state)) return;
+      for (const f of ABGLEICH) versuch(() => f(state, state.rlhu));
+      ablauf.ergebnisse(state, state.rlhu, state.currentDate);
+    });
     const r = alt.startNextSeason.call(this, state, ...rest);
     versuch(() => {
       if (!aktiv(state)) return;

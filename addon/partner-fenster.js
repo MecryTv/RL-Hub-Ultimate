@@ -267,10 +267,10 @@
     try {
       if (!fenster()) Object.assign(ui, { stufe: 1, weg: false });
       zeichne();
-      merke = null;
       const titel = document.querySelector('.agency-panel[data-key="media"] .panel-title');
       if (titel && window.isPlayerMode() && !titel.querySelector('.rlhu-sp-zahl')) { const n = rot(offen()); if (n) titel.append(n); }
     } catch (e) { console.error('[RL Hub Ultimate] Partners', e); }
+    merke = null;
     return r;
   });
   if (typeof S !== 'undefined' && S && S.career) window.render();
