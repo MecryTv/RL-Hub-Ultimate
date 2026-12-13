@@ -6,7 +6,7 @@ const R = require('./regeln.js');
 const { MARKEN } = require('./marken.js');
 const P = require('./partner.js')(R, MARKEN);
 const { erstelle } = require('./partner-ablauf.js');
-const { LEUTE } = require('./leute.js');
+const { LEUTE, POSTS } = require('./leute.js');
 const K = require('./kanal.js')(R, LEUTE);
 const kanalAblauf = require('./kanal-ablauf.js');
 
@@ -184,7 +184,9 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   const ablauf = erstelle({ R, P, MARKEN, engine, post, satz, t, log });
 
   // ---- Video channel and own staff ----
-  const kanal = kanalAblauf.erstelle({ R, K, LEUTE, post, satz, log });
+  const kanal = kanalAblauf.erstelle({ R, K, LEUTE, POSTS, post, satz, t, tweet: alt.postTweet, hype: hypen, log });
+  // Is the date going to change with the next step? Not while a match of the player is open or the season is over.
+  const tagEndet = (state) => !state.sacked && !state.freeAgency && state.currentDate < R.saisonEnde(state) && !state.fixtures.some((f) => !f.played && f.date <= state.currentDate && alt.userSideId(state, f) != null);
 
   // ---- Bootcamp ----
   const geldDazu = (state, n) => { if (state.wallet) state.wallet.balance += n; };
@@ -223,6 +225,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     Object.assign(rl, { clubId: state.userTeamId, abst: R.ABST_START, wissen: {}, bekannt: stamm(state), campBonus: { rest: 0, events: [] } });
     if (rl.camp) campAbsagen(state, rl, 1, R.TEXT.weg.club);
     ablauf.clubWechsel(rl);
+    if (rl.team) kanal.clubWechsel(rl);
   }
   // Checks everything that is still open against today. true: the player should have a look.
   function pruefen(state, rl) {
@@ -271,6 +274,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     // "next" jumps up to 200 days inside the hub. Answers arrive in between, so walk day by day.
     let r;
     for (let i = 0; i < (wie === 'next' ? 200 : 1); i++) {
+      try { if (tagEndet(state)) kanal.abend(state, state.rlhu); } catch (e) { log(`Ultimate, evening: ${e.stack}`); }
       r = alt.advance.call(this, state, rand, wie === 'next' ? 'day' : wie, ...rest);
       const neu = nachholen(state);
       if (r.stopped !== 'day') return r;
@@ -432,6 +436,15 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     rl.plan.push(e);
     return { ok: true };
   }
+  // One action before a showmatch, by the player or by their social media manager.
+  function hypen(state, rl, e, was) {
+    e.aktionen[was] = state.currentDate;
+    if (was === 'clip' && R.hat(rl, 'clip')) e.extra = 10;
+    const werte = { name: name(state, e), date: datum(e.tag), n: e.bo, host: R.GASTGEBER };
+    if (was === 'stream') alt.grantXp(state, XP_STREAM * (R.hat(rl, 'stream') ? 3 : 1));
+    else alt.postTweet(state, t({ ank: 'Showmatch against {name} on {date}. Best of {n}, hosted by {host}. Be there!', wort: 'I heard you, {name}. We settle it on the pitch.', clip: 'Found a clip from our last match, {name}. Ready for the next one?' }[was], werte));
+    if (was === 'wort') for (const g of e.gegner) rl.extra[g] = (rl.extra[g] || 0) + R.RIVALE_WORT;
+  }
   const istTag = (x) => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x));
 
   const aktionen = {
@@ -476,12 +489,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       const e = eintrag(state, id), heute = state.currentDate;
       if (!e || e.art !== 'show' || e.st !== 'accepted' || e.tag <= heute || !R.HYPE[was] || e.aktionen[was]) return nein(GEHT_NICHT);
       if (Object.values(e.aktionen).filter((tag) => tag === heute).length >= (R.hat(rl, 'aktion') ? 2 : 1)) return nein('You can only do one of these per day.');
-      e.aktionen[was] = heute;
-      if (was === 'clip' && R.hat(rl, 'clip')) e.extra = 10;
-      const werte = { name: name(state, e), date: datum(e.tag), n: e.bo, host: R.GASTGEBER };
-      if (was === 'stream') alt.grantXp(state, XP_STREAM * (R.hat(rl, 'stream') ? 3 : 1));
-      else alt.postTweet(state, t({ ank: 'Showmatch against {name} on {date}. Best of {n}, hosted by {host}. Be there!', wort: 'I heard you, {name}. We settle it on the pitch.', clip: 'Found a clip from our last match, {name}. Ready for the next one?' }[was], werte));
-      if (was === 'wort') for (const g of e.gegner) rl.extra[g] = (rl.extra[g] || 0) + R.RIVALE_WORT;
+      hypen(state, rl, e, was);
       return { ok: true };
     },
     camp(state, rl, { montag, ort: wohin }) {

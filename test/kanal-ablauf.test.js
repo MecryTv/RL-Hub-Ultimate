@@ -606,3 +606,212 @@ test('40 videos stay in the save, the counters go on', () => {
   assert.deepEqual([x.kanal.videos.length, x.kanal.summe.videos], [40, 45]);
   assert.ok(x.kanal.benutzt.length <= 60);
 });
+
+// ---- The social media manager ----
+const meine = (x) => (x.s.social.mine || []).map((p) => [p.date, p.text]);
+const tage = (x) => meine(x).map(([tag]) => tag).reverse();
+// A showmatch that has been accepted, in three weeks, so that nothing else happens in between.
+function zugesagt(x, tag = '2028-03-15') {
+  const e = { id: x.s.rlhu.naechste++, art: 'show', st: 'accepted', tag, bo: 5, gegner: [30], partner: null, aktionen: {}, meinClub: MEIN, chance: 100, angefragt: '2028-02-20' };
+  x.s.rlhu.plan.push(e);
+  return e;
+}
+
+test('new followers come on Mondays, a quarter of the monthly share', () => {
+  const x = bereit();
+  x.leute(1, 'social');
+  x.bis('2028-02-27');
+  assert.equal(x.ich.followers, 300000);
+  x.weiter();
+  assert.equal(x.ich.followers, 300300);
+  x.team.pause = true;
+  x.s.wallet.balance = 0;
+  x.bis('2028-03-06');
+  assert.equal(x.ich.followers, 300300, 'not during a break');
+});
+
+test('one post a week on Wednesday, and never two on one day', () => {
+  const x = bereit();
+  x.leute(0, 'social');
+  x.bis('2028-03-14');
+  assert.deepEqual(tage(x), ['2028-02-23', '2028-03-01', '2028-03-08']);
+  assert.equal(new Set(meine(x).map(([, text]) => text)).size, 3, 'not the same one again at once');
+  x.leute(null);
+  x.bis('2028-03-20');
+  assert.equal(meine(x).length, 3);
+});
+
+test('the player comes first: after a post of their own the weekly one comes on the next free day', () => {
+  const x = bereit();
+  x.leute(0, 'social');
+  for (let i = 0; i < 2; i++) { x.ur.postTweet(x.s, 'hi'); x.weiter(); }
+  x.weiter(); x.weiter();
+  assert.deepEqual(meine(x).reverse().map(([tag, text]) => [tag, text === 'hi']), [['2028-02-23', true], ['2028-02-24', true], ['2028-02-25', false]]);
+});
+
+test('nothing is posted for days that are only caught up, and nothing on a day that does not end', () => {
+  const x = bereit();
+  x.leute(2, 'social');
+  zugesagt(x);
+  x.rufe.springen = 5;
+  x.engine.nextUserSeries(x.s);
+  assert.deepEqual([x.s.currentDate, meine(x)], ['2028-02-28', []]);
+  const y = bereit();
+  y.leute(2, 'social');
+  y.s.fixtures.push({ id: 1, date: y.s.currentDate, homeId: MEIN, awayId: 13, eventId: 204, played: false, games: [] });
+  assert.equal(y.weiter().stopped, 'matchday');
+  assert.deepEqual(meine(y), []);
+});
+
+test('the post about a video comes on the day it goes online and replaces the one of that week', () => {
+  const x = bereit();
+  x.leute(2, 'cutter', 'social');
+  x.bis('2028-02-28');
+  turnier(x, [[[5]]]);
+  x.bis('2028-03-06');
+  assert.deepEqual(tage(x), ['2028-02-23', '2028-02-29']);
+  assert.match(meine(x)[0][1], /5 Tore gegen Dachse \| Open 9/);
+  const y = bereit();
+  y.leute(2, 'cutter', 'social');
+  turnier(y, [[[5]]]);
+  y.weiter();
+  y.ur.postTweet(y.s, 'hi');
+  y.bis('2028-02-28');
+  assert.deepEqual(tage(y), ['2028-02-23', '2028-02-24'], 'the player has already posted that day');
+});
+
+test('two posts on one day never happen', () => {
+  const x = bereit();
+  x.leute(2);
+  zugesagt(x); zugesagt(x, '2028-03-18');
+  for (let i = 0; i < 25; i++) {
+    if (i % 4 === 0) turnier(x, [[[3]]]);
+    const e = x.kanal.stapel.find((z) => z.st === 'wahl');
+    if (e) x.tu({ art: 'k-hoch', id: e.id, bild: 'rival' });
+    if (i % 5 === 0) x.ur.postTweet(x.s, 'hi');
+    x.s.fixtures = x.s.fixtures.filter((f) => f.played);
+    x.weiter();
+  }
+  assert.ok(tage(x).length > 10);
+  assert.equal(new Set(tage(x)).size, tage(x).length, tage(x).join());
+});
+
+test('a cheeky week brings 0.5 points with the strongest rival and stays within the limit for posts', () => {
+  const x = bereit(), rl = x.s.rlhu;
+  x.leute(0, 'social');
+  x.team.ton = 'frech';
+  const id = rl.rivalenListe[0];
+  x.weiter();
+  assert.equal(rl.zoff[id], 0.5);
+  x.bis('2028-02-27');
+  assert.equal(rl.zoff[id], 0.5, 'once a week');
+  rl.zoff[id] = 11;
+  x.bis('2028-03-02');
+  assert.equal(rl.zoff[id], 10);
+  const y = bereit();
+  y.leute(0, 'social');
+  y.weiter();
+  assert.deepEqual(y.s.rlhu.zoff, {}, 'not with the respectful tone');
+});
+
+test('the posts of the manager are not counted a second time by the rules for posts', () => {
+  const { POSTS } = require('../addon/leute.js'), worte = require('../addon/sprachen.json');
+  for (const ton of ['respekt', 'frech']) {
+    assert.ok(POSTS[ton].length >= 8);
+    for (const text of POSTS[ton]) {
+      for (const t of [text, ...Object.values(worte[text])]) {
+        assert.ok(!t.includes('@'), t);
+        // Even with a handle in it, no word of it would be taken as sharp or nice.
+        const s = { userPlayerId: ICH, currentDate: '2028-02-23', social: { posts: [{ id: 1, kind: 'player', mine: true, authorId: ICH, date: '2028-02-23', text: `@x ${t}` }] } };
+        assert.deepEqual(R.postPunkte(s, 0, () => 30).punkte, {}, t);
+      }
+    }
+  }
+});
+
+test('before a showmatch level 1 announces, level 2 also posts a clip, level 3 also replies, one a day', () => {
+  for (const [stufe, was] of [[0, ['ank']], [1, ['ank', 'clip']], [2, ['ank', 'clip', 'wort']]]) {
+    const x = bereit(), e = zugesagt(x);
+    x.leute(stufe, 'social');
+    x.bis('2028-03-01');
+    assert.deepEqual(Object.entries(e.aktionen), was.map((w, i) => [w, R.plusTage('2028-02-23', i)]), String(stufe));
+  }
+});
+
+test('what the player has already done is left out, and their own action of the day comes first', () => {
+  const x = bereit(), e = zugesagt(x), hype = (was) => x.tu({ art: 'hype', id: e.id, was });
+  x.leute(1, 'social');
+  assert.deepEqual(hype('ank'), { ok: true });
+  x.weiter();
+  assert.deepEqual(Object.keys(e.aktionen), ['ank']);
+  assert.deepEqual(hype('stream'), { ok: true }, 'the stream stays with the player, the manager acts at the end of the day');
+  x.weiter();
+  assert.deepEqual(Object.keys(e.aktionen), ['ank', 'stream']);
+  x.weiter();
+  assert.deepEqual(e.aktionen, { ank: '2028-02-23', stream: '2028-02-24', clip: '2028-02-25' });
+});
+
+// ---- The analyst ----
+test('the strongest clubs of the group are set when the group is known, as many as the level allows', () => {
+  const x = bereit();
+  assert.deepEqual(x.nimm('analyst', 0), { ok: true });
+  assert.deepEqual(x.team.ziel, { event: 204, clubs: [15] }, 'right when hiring');
+  x.nimm('analyst', 1);
+  assert.deepEqual(x.team.ziel.clubs, [15, 13], 'one more place is filled');
+  const y = bereit(), open = y.s.events.find((e) => e.id === 204), { groups } = open;
+  open.groups = [];
+  y.leute(1, 'analyst');
+  y.weiter();
+  assert.deepEqual(y.team.ziel, { event: null, clubs: [] }, 'without a group there is nothing to prepare');
+  open.groups = groups;
+  y.weiter();
+  assert.deepEqual(y.team.ziel, { event: 204, clubs: [15, 13] });
+});
+
+test('the choice can be changed until the day before the tournament', () => {
+  const x = bereit(), ziel = (...clubs) => x.tu({ art: 'k-ziel', clubs }).ok;
+  x.leute(0, 'analyst');
+  x.weiter();
+  for (const falsch of [[], [14], [13, 15], [MEIN], ['13'], [null]]) assert.equal(ziel(...falsch), false, JSON.stringify(falsch));
+  assert.equal(x.tu({ art: 'k-ziel', clubs: 13 }).ok, false);
+  assert.equal(ziel(13), true);
+  x.weiter();
+  assert.deepEqual(x.team.ziel.clubs, [13], 'and it stays');
+  x.s.fixtures = [];
+  x.bis('2028-03-24');
+  assert.equal(ziel(15), true);
+  x.weiter();
+  assert.deepEqual([ziel(13), x.team.ziel.clubs], [false, [15]]);
+  x.leute(1, 'analyst');
+  assert.equal(ziel(13, 13), false);
+});
+
+test('an analyst hired during the tournament starts with the next one', () => {
+  const x = bereit();
+  x.s.fixtures = [];
+  x.bis('2028-03-26');
+  x.nimm('analyst', 2);
+  x.weiter();
+  assert.deepEqual(x.team.ziel, { event: null, clubs: [] });
+  const open5 = x.s.events.find((e) => e.id === 205);
+  x.s.events.find((e) => e.id === 204).stage = 'done';
+  open5.groups = [{ prefix: 'A', seeds: [MEIN, 14, 13, 15] }];
+  x.weiter();
+  assert.deepEqual(x.team.ziel, { event: 205, clubs: [15, 13, 14] });
+});
+
+test('a new club resets the choice, a break keeps it', () => {
+  const x = bereit();
+  x.leute(1, 'analyst');
+  x.weiter();
+  x.tu({ art: 'k-ziel', clubs: [13, 15] });
+  x.team.pause = true;
+  assert.equal(x.tu({ art: 'k-ziel', clubs: [15, 13] }).ok, false);
+  x.s.wallet.balance = 0;
+  x.weiter();
+  assert.deepEqual(x.team.ziel.clubs, [13, 15]);
+  x.s.wallet.balance = 100000;
+  x.s.userTeamId = 14; x.ich.teamId = 14; x.s.teams.find((c) => c.id === 14).playerIds.push(ICH);
+  x.weiter();
+  assert.deepEqual([x.team.leute.analyst, x.team.ziel], [1, { event: 204, clubs: [16] }], 'the staff stays with the player');
+});

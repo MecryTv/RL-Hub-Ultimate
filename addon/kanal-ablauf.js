@@ -3,9 +3,11 @@
 // Everything is in rl.kanal and rl.team. Money is only touched after the entry has been changed, so nothing is ever booked twice.
 // "letztes" is the last event: a text key with raw values (m money, n number, date), the window translates it.
 
-function erstelle({ R, K, LEUTE, post, satz, log }) {
+// tweet(state, text) posts in the name of the player, hype(state, rl, e, was) does one of the actions before a showmatch.
+function erstelle({ R, K, LEUTE, POSTS, post, satz, t, tweet, hype, log }) {
   const VIDEOS = 40; // in the save
   const BENUTZT = 60; // tournaments that have been looked at
+  const FRECH = 0.5; // points with the strongest rival, per week
   const name = (r, stufe) => LEUTE[r][stufe].n;
   const konto = (state) => (state.wallet ? state.wallet.balance : 0);
   const geldDazu = (state, n) => { if (state.wallet) state.wallet.balance += n; };
@@ -124,6 +126,47 @@ function erstelle({ R, K, LEUTE, post, satz, log }) {
     }
   }
 
+  // ---- Social media manager ----
+  const wochenstart = (state, rl, tag) => {
+    const p = K.person(rl, 'social'), ich = R.spieler(state, state.userPlayerId);
+    if (p && R.montag(tag) === tag) ich.followers = (ich.followers || 0) + Math.round((ich.followers || 0) * p.fol / 400);
+  };
+  // The end of a day, before the date changes: the player has had all day and always comes first. At most one post a day, the hub punishes a second one.
+  function abend(state, rl) {
+    const heute = state.currentDate, montag = R.montag(heute), { team } = rl;
+    if (!K.person(rl, 'social') || ((state.social || {}).mine || []).some((p) => p.date === heute)) return;
+    const neu = rl.kanal.videos.find((v) => v.hoch === heute);
+    if (neu) {
+      const [text, werte] = K.titel(neu.stoff, neu.art, neu.rivale);
+      tweet(state, t('New video: {title}', { title: t(text, werte) }));
+    } else {
+      const shows = rl.plan.filter((e) => e.art === 'show' && e.st === 'accepted' && e.tag > heute), frei = !shows.some((e) => Object.values(e.aktionen).includes(heute));
+      for (const e of frei ? shows.sort((a, b) => a.tag.localeCompare(b.tag)) : []) {
+        const was = ['ank', 'clip', 'wort'].slice(0, team.leute.social + 1).find((w) => !e.aktionen[w]);
+        if (was) { hype(state, rl, e, was); return; }
+      }
+      if (team.post === montag || heute < R.plusTage(montag, 2)) return;
+      const auswahl = POSTS[team.ton];
+      tweet(state, t(auswahl[Math.floor(R.tageBis('2020-01-06', montag) / 7) % auswahl.length]));
+    }
+    if (team.post === montag) return;
+    team.post = montag;
+    const [id] = rl.rivalenListe;
+    if (team.ton !== 'frech' || id == null) return;
+    rl.zoff[id] = Math.min(R.ZOFF_MAX, (rl.zoff[id] || 0) + FRECH);
+    rl.rivalenListe = R.rivalenListe(state, rl);
+  }
+
+  // ---- Analyst ----
+  // Fills free places with the strongest clubs of the group, until the first day of the tournament.
+  function vorbereiten(state, rl, tag) {
+    const p = K.person(rl, 'analyst'), g = R.gruppe(state), { ziel } = rl.team;
+    if (!p || !g || tag > g.event.startDate) return;
+    const schon = ziel.event === g.event.id ? ziel.clubs : [];
+    const stark = g.clubs.filter((id) => !schon.includes(id)).sort((a, b) => R.staerke(state, b) - R.staerke(state, a) || a - b);
+    rl.team.ziel = { event: g.event.id, clubs: [...schon, ...stark.slice(0, Math.max(0, p.gegner - schon.length))] };
+  }
+
   // ---- One day ----
   // true: the player should have a look
   function tag(state, rl, heute) {
@@ -139,6 +182,8 @@ function erstelle({ R, K, LEUTE, post, satz, log }) {
     if (team.pause) { verschieben(rl, 1); return neu; }
     schritt('editor', () => schnitt(state, rl, heute));
     schritt('pictures', () => ohneWahl(state, rl, heute));
+    schritt('manager', () => wochenstart(state, rl, heute));
+    schritt('analyst', () => vorbereiten(state, rl, heute));
     return neu;
   }
 
@@ -146,6 +191,8 @@ function erstelle({ R, K, LEUTE, post, satz, log }) {
   const verschieben = (rl, tage) => { for (const e of rl.kanal.stapel) for (const was of ['fertig', 'bis']) if (e[was]) e[was] = R.plusTage(e[was], tage); };
 
   // ---- Special cases ----
+  // The staff belongs to the player and stays, only the opponents are others now.
+  const clubWechsel = (rl) => { rl.team.ziel = { event: null, clubs: [] }; };
   // The hub jumps to the preseason: running videos go on, choosing and editing wait for the player.
   // The payday of a month in between comes on the next day, when the hub has booked its own income.
   function sprung(state, rl) {
@@ -154,6 +201,7 @@ function erstelle({ R, K, LEUTE, post, satz, log }) {
     while (team.heute < state.currentDate) {
       team.heute = R.plusTage(team.heute, 1);
       laufende(state, rl, team.heute);
+      versuch('manager', () => wochenstart(state, rl, team.heute));
     }
   }
   // The add-on was gone for more than a month: nothing is paid for that time.
@@ -177,6 +225,7 @@ function erstelle({ R, K, LEUTE, post, satz, log }) {
       team.leute[rolle] = stufe;
       geldDazu(state, -preis);
       merke(rl, heute, '{name} is on your team now. You paid {m} for the rest of the month.', { name: name(rolle, stufe), m: preis });
+      if (rolle === 'analyst') vorbereiten(state, rl, heute);
       const erster = rolle === 'cutter' && rl.kanal.erster && K.ersterStoff(state, heute);
       if (rolle === 'cutter') rl.kanal.erster = false;
       if (erster) {
@@ -207,9 +256,15 @@ function erstelle({ R, K, LEUTE, post, satz, log }) {
       rl.team.ton = ton;
       return true;
     },
+    'k-ziel'(state, rl, { clubs }) {
+      const p = K.person(rl, 'analyst'), g = R.gruppe(state);
+      if (!p || !g || state.currentDate >= g.event.startDate || !Array.isArray(clubs) || clubs.length !== Math.min(p.gegner, g.clubs.length) || new Set(clubs).size !== clubs.length || !clubs.every((id) => g.clubs.includes(id))) return false;
+      rl.team.ziel = { event: g.event.id, clubs: [...clubs] };
+      return true;
+    },
   };
 
-  return { anlegen, sammeln, show, tag, sprung, luecke, aktionen };
+  return { anlegen, sammeln, show, tag, abend, clubWechsel, sprung, luecke, aktionen };
 }
 
 module.exports = { erstelle };

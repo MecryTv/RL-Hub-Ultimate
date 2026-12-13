@@ -48,7 +48,7 @@ function umgebung() {
     forfeitUserSeries: (s, fx) => { fx.played = fx.forfeited = true; fx.awayWins = 3; return true; },
     handleFor: (name) => name.toLowerCase(), talkBoostFor: () => 2, userLineup: () => [ICH, 5, 6], userSideId: (s) => s.userTeamId,
     grantXp: (s, n) => { spieler(s, ICH).strengthProgress += n / 1000; },
-    postTweet: (s, text) => { s.social.posts.unshift({ id: s.nextId++, text, mine: true }); return { ok: true }; },
+    postTweet: (s, text) => { const p = { id: s.nextId++, date: s.currentDate, kind: 'player', authorId: ICH, text, mine: true }; s.social.posts.unshift(p); (s.social.mine ||= []).unshift(p); return { ok: true }; },
     pushNews: (s, rand, n) => { s.news.unshift(n); },
   };
   const talk = { boostFor: () => 2 };
