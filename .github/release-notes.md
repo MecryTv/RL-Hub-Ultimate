@@ -17,4 +17,5 @@ Already using RL Hub Ultimate? The hub offers this update by itself. Otherwise d
 - Tested with RL Career Hub 0.2.0-beta.38. The tab is available in player careers.
 - The tab writes to your save. Before the first time, it stores a copy of your career in the `backups` folder of the installation.
 - 1v1 and 2v2 need the community bots, which the hub installs under "Setup".
+- Scrims and showmatches are brand new. If a result you played in Rocket League is not counted correctly, please tell me.
 - Found a bug? Please open an [issue](https://github.com/MecryTv/RL-Hub-Ultimate/issues) and attach `log.txt` from the installation folder.
