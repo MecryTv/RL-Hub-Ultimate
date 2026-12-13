@@ -17,6 +17,21 @@ const OFFEN = ['waiting', 'accepted'];
 // Reasons for declining. The first three also come with another day.
 const TERMIN = ['termin', 'reise', 'training'];
 const GRUENDE = [...TERMIN, 'pause', 'turnier', 'zuletzt', 'reichweite'];
+const ABST_START = 30;
+// Extra points for the rival: every showmatch, and answering them during the hype.
+const RIVALE_SHOW = 2.5;
+const RIVALE_WORT = 1.25;
+// English texts, translated where they are shown.
+const TEXT = {
+  grund: {
+    termin: 'They already have an appointment that day.', reise: 'They are travelling that day.', training: 'They have their own training that day.', pause: 'They are taking a break that week.',
+    turnier: 'They are preparing for the next tournament.', zuletzt: 'You have only just played each other.', reichweite: 'They want an opponent with more followers.',
+  },
+  weg: {
+    club: 'You have changed clubs.', opponent: 'The opponent can no longer play.', lineup: 'You do not have three available players.', away: 'You are away that day.', partner: 'Your partner can no longer play.',
+    locked: 'There is an RLCS tournament on that day.', season: 'The season is over.', missed: 'The day has passed.',
+  },
+};
 
 const begrenzt = (n, von, bis) => Math.max(von, Math.min(bis, n));
 const summe = (liste) => liste.reduce((a, b) => a + b, 0);
@@ -78,8 +93,8 @@ const abende = (rl, tag, ohneId) => summe(rl.plan.filter((e) => e.id !== ohneId 
 const abwesend = (state, tag) => !verfuegbar(spieler(state, state.userPlayerId), tag);
 
 // Can something be planned on this day? null means yes, otherwise the reason.
-function planbar(state, rl, tag, kosten, ohneId) {
-  if (tag < plusTage(state.currentDate, 2)) return 'soon';
+function planbar(state, rl, tag, kosten, ohneId, vorlauf = 2) {
+  if (tag < plusTage(state.currentDate, vorlauf)) return 'soon';
   if (tag > letzterTag(state)) return 'late';
   if (sperre(state, tag)) return 'locked';
   if (rl.plan.some((e) => e.id !== ohneId && e.tag === tag && belegt(e))) return 'taken';
@@ -307,7 +322,7 @@ function pruefe(state, e) {
 }
 
 module.exports = {
-  GASTGEBER, LAENGE, FOKUS, STUFEN, HYPE, ABENDE, ABENDE_WOCHE, WOCHEN, OFFEN, GRUENDE,
+  GASTGEBER, ABST_START, RIVALE_SHOW, RIVALE_WORT, TEXT, LAENGE, FOKUS, STUFEN, HYPE, ABENDE, ABENDE_WOCHE, WOCHEN, OFFEN, GRUENDE,
   plusTage, tageBis, montag, zufall, spieler, club, meinClub, kader, staerke, partner, aufstellung, verfuegbar,
   turniere, sperre, freiAb, saisonEnde, letzterTag, abende, planbar,
   gruppe, scrimClubs, laune, scrimChance, scrimErtrag, bonusStufe, bonus,

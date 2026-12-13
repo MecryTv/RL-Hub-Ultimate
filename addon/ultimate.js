@@ -1,0 +1,333 @@
+'use strict';
+// Scrims and showmatches in the hub's main process. Everything of our own is in state.rlhu, the rules are in regeln.js.
+// An accepted date becomes a Kick Off match in state.fixtures: the hub shows it in the calendar, launches, counts and simulates it.
+// The tab talks to us through the hub's "set-day-note" call, with the day 'rlhu'. The hub saves afterwards and returns fresh data.
+const R = require('./regeln.js');
+
+const ENGINE = ['advance', 'nextUserSeries', 'startNextSeason', 'setDayNote', 'applyUserResult', 'simulateFixture', 'simulateNextGame', 'forfeitUserSeries', 'talkBoostFor', 'userSideId', 'grantXp', 'postTweet', 'pushNews'];
+const BLEIBT = 50; // ended entries
+const VORGESCHICHTE = 12; // weeks the ranking has already been running
+const XP_STREAM = 50;
+// What the hub changes in the players of a series. These matches are not supposed to touch any of it.
+const FELDER = ['intl', 'duels', 'season', 'form', 'formLossCarry', 'followers', 'strengthProgress', 'rating', 'ratingExact', 'potential', 'morale', 'benchedRun'];
+const begrenzt = (n) => Math.max(0, Math.min(100, n));
+
+function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version, sichern, log }) {
+  const noetig = [['engine', engine, ENGINE], ['talk', talk, ['boostFor']], ['kickoffCalls', kickoffCalls, ['learn', 'isLearned']], ['scorebug', scorebug, ['specFor']], ['i18n', i18n, ['getLanguage']]];
+  for (const [teil, modul, namen] of noetig) for (const name of namen) if (!modul || typeof modul[name] !== 'function') throw new Error(`${teil}.${name} is missing in this hub version`);
+  const alt = Object.fromEntries(ENGINE.map((name) => [name, engine[name]]));
+
+  // ---- Language ----
+  const t = (text, werte = {}) => ((worte[text] || {})[i18n.getLanguage()] || text).replace(/\{(\w+)\}/g, (_, k) => werte[k] ?? '');
+  const ort = () => (i18n.localeOf ? i18n.localeOf(i18n.getLanguage()) : 'en');
+  const datum = (tag) => new Intl.DateTimeFormat(ort(), { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${tag}T12:00Z`));
+  const zahl = (n) => new Intl.NumberFormat(ort()).format(n);
+  const name = (state, e) => (e.art === 'scrim' ? (R.club(state, e.gegner) || {}).name : e.gegner.map((id) => (R.spieler(state, id) || {}).name).join(' & ')) || '?';
+
+  function post(state, title, body) {
+    (state.inbox ||= []).push({ id: state.nextId++, date: state.currentDate, unread: true, resolved: false, type: 'news', title, body });
+    if (state.inbox.length > 120) state.inbox.splice(0, state.inbox.length - 120);
+  }
+
+  // ---- The career the hub is working with right now ----
+  let echt = null;
+  const merke = (state) => { if (state && state.players) echt = state; return state; };
+  const aktiv = (state) => !!(state && state.rlhu && !state.kickoff);
+  const ich = (state) => R.spieler(state, state.userPlayerId);
+  const eintrag = (state, id) => state.rlhu.plan.find((e) => e.id === id) || null;
+  const partie = (state, e) => state.fixtures.find((f) => f.rlhu === e.id) || null;
+  const unsere = (state, fx) => !!fx && fx.rlhu != null && aktiv(state) && !!eintrag(state, fx.rlhu);
+
+  // ---- Entries and their matches ----
+  function aufstellen(state, e) {
+    const mein = state.userTeamId;
+    if (e.art === 'scrim') return { homeId: mein, awayId: e.gegner, teamSize: 3, lineups: { [mein]: R.aufstellung(state, e.tag), [e.gegner]: R.kader(state, e.gegner).filter((p) => R.verfuegbar(p, e.tag)).concat(R.kader(state, e.gegner)).map((p) => p.id).filter((id, i, a) => a.indexOf(id) === i).slice(0, 3) } };
+    const sein = R.spieler(state, e.gegner[0]).teamId;
+    return { homeId: mein, awayId: sein, teamSize: e.gegner.length, lineups: { [mein]: [state.userPlayerId, ...(e.partner == null ? [] : [e.partner])], [sein]: e.gegner.slice() } };
+  }
+  function zusagen(state, e) {
+    e.st = 'accepted';
+    state.fixtures.push({
+      id: state.nextId++, rlhu: e.id, kickoff: true, date: e.tag, bestOf: e.bo, stage: e.art === 'scrim' ? 'scrim' : 'showmatch', ...aufstellen(state, e),
+      played: false, overtime: false, userPlayed: false, homeWins: 0, awayWins: 0, homeGoals: 0, awayGoals: 0, games: [], scorerIds: [], assistIds: [], mvpId: -1,
+    });
+  }
+  function streichen(state, e, grund) {
+    const fx = partie(state, e);
+    if (fx) state.fixtures.splice(state.fixtures.indexOf(fx), 1);
+    e.st = 'cancelled';
+    if (grund) e.grund = grund;
+  }
+  function absagen(state, e, grund) {
+    streichen(state, e, grund);
+    post(state, t(e.art === 'scrim' ? 'Scrim against {name} cancelled' : 'Showmatch against {name} cancelled', { name: name(state, e) }), t(R.TEXT.weg[grund]));
+  }
+
+  // ---- Day by day ----
+  function antworten(state, rl, e) {
+    const a = R.antwort(state, rl, e), werte = { name: name(state, e), date: datum(e.tag), n: e.bo };
+    if (a.zu) {
+      zusagen(state, e);
+      post(state, t(e.art === 'scrim' ? 'Scrim: {name} accepts' : 'Showmatch: {name} accepts', werte), t('{date}, best of {n}. It is in your calendar.', werte));
+      return;
+    }
+    Object.assign(e, { st: 'declined', grund: a.grund, ersatz: a.ersatz });
+    post(state, t(e.art === 'scrim' ? 'Scrim: {name} declines' : 'Showmatch: {name} declines', werte),
+      [t(R.TEXT.grund[a.grund]), a.ersatz && t('{date} would work. You can accept that under Ultimate.', { date: datum(a.ersatz) })].filter(Boolean).join(' '));
+  }
+  // Whoever starts an RLCS series for the first time still has to find their place.
+  function neueStarter(state, rl, tag) {
+    for (const f of state.fixtures) {
+      if (!f.played || f.date !== tag || f.eventId == null || f.kickoff || f.duelId != null || f.wcId != null) continue;
+      const seite = f.homeId === state.userTeamId ? 'homeLines' : f.awayId === state.userTeamId ? 'awayLines' : null;
+      for (const id of new Set(seite ? (f.games || []).flatMap((g) => (g[seite] || []).map((z) => z.id)) : [])) {
+        if (id === state.userPlayerId || rl.bekannt.includes(id)) continue;
+        rl.bekannt.push(id);
+        rl.abst = begrenzt(rl.abst - 15);
+      }
+    }
+  }
+  function woche(state, rl, montag) {
+    const tage = [-7, -6, -5, -4, -3, -2, -1].map((n) => R.plusTage(montag, n));
+    const scrim = rl.plan.some((e) => e.art === 'scrim' && e.st === 'played' && tage.includes(e.tag));
+    if (!scrim && !tage.some((tag) => R.sperre(state, tag))) rl.abst = begrenzt(rl.abst - 5);
+    for (const w of Object.values(rl.wissen)) if (R.tageBis(w.zuletzt, montag) > 21) Object.assign(w, { wir: begrenzt(w.wir - 10), sie: begrenzt(w.sie - 10) });
+    rl.rang = R.rangWoche(state, rl.rang, montag);
+    rl.rivalen = R.rivalenPunkte(state, state.seasonHistory);
+    rl.rivale = R.rivale(state, rl);
+  }
+  // Checks everything that is still open against today. true: the player should have a look.
+  function pruefen(state, rl) {
+    let neu = false;
+    if (rl.clubId !== state.userTeamId) Object.assign(rl, { clubId: state.userTeamId, abst: R.ABST_START, wissen: {}, bekannt: [] });
+    for (const e of rl.plan) {
+      if (!R.OFFEN.includes(e.st)) continue;
+      const fx = partie(state, e);
+      if (fx && fx.games.length) continue; // already started, it can be finished
+      const grund = e.tag < state.currentDate ? 'missed' : R.pruefe(state, e);
+      if (grund) { absagen(state, e, grund); neu = true; } else if (fx) Object.assign(fx, aufstellen(state, e));
+    }
+    const vorbei = rl.plan.filter((e) => !R.OFFEN.includes(e.st));
+    if (vorbei.length > BLEIBT) { const weg = new Set(vorbei.slice(0, vorbei.length - BLEIBT)); rl.plan = rl.plan.filter((e) => !weg.has(e)); }
+    return neu;
+  }
+  // The hub sometimes lets several days pass by itself, so everything is caught up by date.
+  function nachholen(state) {
+    const rl = state.rlhu;
+    let neu = false;
+    const versuch = (f) => { try { if (f()) neu = true; } catch (e) { log(`Ultimate, ${rl.heute}: ${e.stack}`); } };
+    while (rl.heute < state.currentDate) {
+      rl.heute = R.plusTage(rl.heute, 1);
+      versuch(() => neueStarter(state, rl, R.plusTage(rl.heute, -1)));
+      versuch(() => { for (const e of rl.plan) if (e.st === 'waiting' && e.angefragt < rl.heute) { antworten(state, rl, e); neu = true; } });
+      if (R.montag(rl.heute) === rl.heute) versuch(() => woche(state, rl, rl.heute));
+    }
+    versuch(() => pruefen(state, rl));
+    return neu;
+  }
+
+  engine.advance = function (state, rand, wie, ...rest) {
+    merke(state);
+    if (!aktiv(state)) return alt.advance.call(this, state, rand, wie, ...rest);
+    // The result window needed them until now. From here on they would count in the hub's table.
+    state.fixtures = state.fixtures.filter((f) => f.rlhu == null || !f.played);
+    if (nachholen(state)) return { stopped: 'rlhu' };
+    // "next" jumps up to 200 days inside the hub. Answers arrive in between, so walk day by day.
+    let r;
+    for (let i = 0; i < (wie === 'next' ? 200 : 1); i++) {
+      r = alt.advance.call(this, state, rand, 'day', ...rest);
+      const neu = nachholen(state);
+      if (r.stopped !== 'day') return r;
+      if (neu) return { stopped: 'rlhu' };
+    }
+    return r;
+  };
+  engine.nextUserSeries = function (state, ...rest) {
+    const r = alt.nextUserSeries.call(this, merke(state), ...rest);
+    if (aktiv(state)) nachholen(state);
+    return r;
+  };
+  engine.startNextSeason = function (state, ...rest) {
+    const r = alt.startNextSeason.call(this, merke(state), ...rest);
+    if (!aktiv(state)) return r;
+    for (const e of state.rlhu.plan) if (R.OFFEN.includes(e.st)) absagen(state, e, 'season');
+    state.rlhu.heute = state.currentDate;
+    return r;
+  };
+  engine.userSideId = function (state, ...rest) { return alt.userSideId.call(this, merke(state), ...rest); };
+
+  // ---- Results ----
+  const kopie = (x) => (x === undefined ? undefined : structuredClone(x));
+  // Runs one of the hub's functions and takes back everything it changes besides the match itself.
+  function ohneSpuren(state, fx, f) {
+    const e = eintrag(state, fx.rlhu), geheim = e.art === 'scrim', vorher = fx.played;
+    const spieler = Object.values(fx.lineups).flat().map((id) => R.spieler(state, id)).filter(Boolean).map((p) => [p, Object.fromEntries(FELDER.map((k) => [k, kopie(p[k])]))]);
+    const { social, news, headlines } = state;
+    const still = geheim && { posts: social && social.posts.slice(), prompt: social && social.prompt, news: news && news.slice(), headlines: headlines && headlines.slice() };
+    // The tab has promised these numbers. The match changes the followers they are based on.
+    const ertrag = e.art === 'show' && { selbst: R.showErtrag(state, state.rlhu, e, true), simuliert: R.showErtrag(state, state.rlhu, e, false) };
+    const ergebnis = f();
+    for (const [p, werte] of spieler) {
+      for (const k of FELDER) {
+        // After a showmatch the others keep what the hub gives them.
+        if (k === 'followers' && !geheim && p.id !== state.userPlayerId) continue;
+        if (werte[k] === undefined) delete p[k]; else p[k] = werte[k];
+      }
+    }
+    if (still) {
+      if (social) Object.assign(social, { posts: still.posts, prompt: still.prompt });
+      if (news) state.news = still.news;
+      if (headlines) state.headlines = still.headlines;
+    }
+    if (fx.played && !vorher) {
+      if (fx.forfeited) e.st = 'cancelled';
+      else try { werten(state, e, fx, ertrag); } catch (fehler) { log(`Ultimate, result: ${fehler.stack}`); }
+    }
+    return ergebnis;
+  }
+  function werten(state, e, fx, ertrag) {
+    const rl = state.rlhu, selbst = !!fx.userPlayed, [wir, sie] = fx.homeId === state.userTeamId ? [fx.homeWins, fx.awayWins] : [fx.awayWins, fx.homeWins];
+    const gewonnen = wir > sie, werte = { name: name(state, e), a: wir, b: sie };
+    Object.assign(e, { st: 'played', ergebnis: { wir, sie, selbst, gewonnen } });
+    if (e.art === 'scrim') {
+      const x = R.scrimErtrag(e.bo, e.fokus, selbst), w = (rl.wissen[e.gegner] ||= { wir: 0, sie: 0 });
+      rl.abst = begrenzt(rl.abst + x.abst);
+      Object.assign(w, { wir: begrenzt(w.wir + x.wir), sie: begrenzt(w.sie + x.sie), zuletzt: e.tag });
+      for (const id of fx.lineups[fx.homeId]) if (id !== state.userPlayerId && !rl.bekannt.includes(id)) rl.bekannt.push(id);
+      const strat = x.kickoff && kickoffCalls.STRATS.find((s) => !kickoffCalls.isLearned(state, s));
+      if (strat) kickoffCalls.learn(state, strat);
+      alt.grantXp(state, x.xp);
+      e.ertrag = { abst: x.abst, wissen: x.wir, xp: x.xp };
+      post(state, t('Scrim against {name}: {a}-{b}', werte), t('Team chemistry is now {n} of 100. You know {p} % about them.', { n: rl.abst, p: w.wir }));
+      return;
+    }
+    const alle = selbst ? ertrag.selbst : ertrag.simuliert, x = gewonnen ? alle.sieg : alle.niederlage;
+    ich(state).followers += x.follower;
+    if (state.wallet) state.wallet.balance += x.geld;
+    const modus = e.gegner.length;
+    rl.rang = { ...rl.rang, [modus]: R.rangNachShow(rl.rang[modus], modus === 1 ? e.gegner[0] : R.spieler(state, e.gegner[0]).teamId, gewonnen) };
+    for (const id of e.gegner) rl.extra[id] = (rl.extra[id] || 0) + R.RIVALE_SHOW;
+    rl.rivale = R.rivale(state, rl);
+    e.ertrag = { ...x, zuschauer: alle.zuschauer };
+    post(state, t('Showmatch against {name}: {a}-{b}', werte), t('{n} viewers, {f} new followers and ${m}.', { n: zahl(alle.zuschauer), f: zahl(x.follower), m: zahl(x.geld) }));
+    const schlagzeile = { me: ich(state).name, name: werte.name, a: Math.max(wir, sie), b: Math.min(wir, sie), host: R.GASTGEBER, n: zahl(alle.zuschauer), bo: e.bo };
+    alt.pushNews(state, eigene(state, fx, 'news'), { category: 'result', playerId: state.userPlayerId, teamId: state.userTeamId, headline: t(gewonnen ? '{me} wins the {host} showmatch against {name} {a}-{b}' : '{me} loses the {host} showmatch against {name} {b}-{a}', schlagzeile), body: t('{n} people watched the best of {bo}.', schlagzeile) });
+  }
+  // Own random numbers, so that our matches do not shift the ones of the hub.
+  const eigene = (state, fx, wofuer) => { let i = 0; return () => R.zufall([state.startDate, wofuer, fx.id, fx.games.length, i++].join('|')); };
+  for (const [fn, stelle] of [['simulateFixture', 0], ['simulateNextGame', 0], ['applyUserResult', 1], ['forfeitUserSeries', 0]]) {
+    engine[fn] = function (state, fx, ...rest) {
+      merke(state);
+      if (!unsere(state, fx) || fx.played) return alt[fn].call(this, state, fx, ...rest);
+      rest[stelle] = eigene(state, fx, fn);
+      return ohneSpuren(state, fx, () => alt[fn].call(this, state, fx, ...rest));
+    };
+  }
+
+  // ---- Strength bonus in RLCS matches. The hub asks here for simulated and for played ones. ----
+  const mehr = (fx, id) => {
+    if (!aktiv(echt)) return 0;
+    const n = R.bonus(echt, echt.rlhu, fx, id);
+    return n && echt.fixtures.includes(fx) ? n : 0;
+  };
+  const { boostFor } = talk;
+  talk.boostFor = function (fx, id, ...rest) { return boostFor.call(this, fx, id, ...rest) + mehr(fx, id); };
+  engine.talkBoostFor = function (fx, id, ...rest) { return alt.talkBoostFor.call(this, fx, id, ...rest) + mehr(fx, id); };
+
+  const { specFor } = scorebug;
+  scorebug.specFor = function (a, ...rest) {
+    const spec = specFor.call(this, a, ...rest);
+    if (!spec || !Array.isArray(spec.header) || !a || !unsere(a.state, a.fx)) return spec;
+    const titel = eintrag(a.state, a.fx.rlhu).art === 'scrim' ? 'SCRIM' : `${R.GASTGEBER} SHOWMATCH`.toUpperCase();
+    return { ...spec, header: spec.header.map((z) => (z === 'KICK OFF' ? titel : z)) };
+  };
+
+  // ---- What the player does in the tab ----
+  const nein = (text) => ({ ok: false, error: t(text) });
+  const GEHT_NICHT = 'This is not possible anymore.';
+
+  function anlegen(state) {
+    const start = { 1: R.rangStart(state, 1), 2: R.rangStart(state, 2) };
+    let rang = start;
+    for (let i = VORGESCHICHTE; i > 0; i--) rang = R.rangWoche(state, rang, R.plusTage(R.montag(state.currentDate), -7 * i));
+    const rl = { v: 1, naechste: 1, heute: state.currentDate, clubId: state.userTeamId, plan: [], abst: R.ABST_START, bekannt: [], wissen: {}, strafe: {}, rang, rivalen: R.rivalenPunkte(state, state.seasonHistory), extra: {}, rivale: null };
+    rl.rivale = R.rivale(state, rl);
+    const daheim = (f) => (f.homeId === state.userTeamId ? 'homeLines' : 'awayLines');
+    const gespielt = state.fixtures.filter((f) => f.played && f.eventId != null && (f.homeId === state.userTeamId || f.awayId === state.userTeamId));
+    rl.bekannt = [...new Set([...gespielt.flatMap((f) => (f.games || []).flatMap((g) => (g[daheim(f)] || []).map((z) => z.id))), ...(R.aufstellung(state, state.currentDate) || [])])].filter((id) => id !== state.userPlayerId);
+    return rl;
+  }
+  function anfrage(state, rl, neu) {
+    const e = { id: rl.naechste, st: 'waiting', angefragt: state.currentDate, meinClub: state.userTeamId, ...neu };
+    if (R.planbar(state, rl, e.tag, R.ABENDE[e.art]) || R.pruefe(state, e)) return nein('This day is no longer free.');
+    rl.naechste++;
+    rl.plan.push(e);
+    return { ok: true };
+  }
+  const istTag = (x) => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x));
+
+  const aktionen = {
+    start(state) {
+      if (state.rlhu && state.rlhu.hub === version) return { ok: true };
+      try { sichern(state); } catch (e) { log(`Ultimate, backup: ${e.message}`); return nein('The career could not be backed up, so nothing was changed.'); }
+      state.rlhu = state.rlhu || anlegen(state);
+      state.rlhu.hub = version;
+      return { ok: true };
+    },
+    scrim(state, rl, { club, tag, bo, fokus }) {
+      if (!istTag(tag) || !R.LAENGE[bo] || !R.FOKUS.includes(fokus) || !R.scrimClubs(state).includes(club)) return nein(GEHT_NICHT);
+      if (fokus === 'kick' && kickoffCalls.STRATS.every((s) => kickoffCalls.isLearned(state, s))) return nein(GEHT_NICHT);
+      return anfrage(state, rl, { art: 'scrim', gegner: club, tag, bo, fokus, chance: R.scrimChance(state, rl, club, tag) });
+    },
+    show(state, rl, { ids, partner, tag, bo }) {
+      const passt = Array.isArray(ids) && ids.every((id) => R.gegnerMoeglich(state, id))
+        && (ids.length === 1 ? partner == null : ids.length === 2 && R.duo(state, R.spieler(state, ids[0]).teamId).join() === ids.join() && R.partner(state, tag).includes(partner));
+      if (!istTag(tag) || ![5, 7].includes(bo) || !passt) return nein(GEHT_NICHT);
+      return anfrage(state, rl, { art: 'show', gegner: ids, partner: partner ?? null, tag, bo, aktionen: {}, chance: R.showChance(state, rl, ids, partner ?? null, tag) });
+    },
+    weg(state, rl, { id }) {
+      const e = eintrag(state, id);
+      if (!e || !R.OFFEN.includes(e.st) || e.tag <= state.currentDate) return nein(GEHT_NICHT);
+      if (e.st === 'accepted' && e.art === 'scrim') rl.strafe[e.gegner] = R.plusTage(state.currentDate, 30);
+      if (e.st === 'accepted' && e.art === 'show') ich(state).followers = Math.round(ich(state).followers * 0.99);
+      streichen(state, e, null);
+      return { ok: true };
+    },
+    ersatz(state, rl, { id }) {
+      const e = eintrag(state, id);
+      if (!e || e.st !== 'declined' || !e.ersatz || R.sperre(state, state.currentDate)) return nein(GEHT_NICHT);
+      const neu = { ...e, tag: e.ersatz };
+      // The earliest day for a request is the day after tomorrow, here the opponent has already agreed.
+      if (R.planbar(state, rl, neu.tag, R.ABENDE[e.art], e.id, 1) || R.pruefe(state, neu)) return nein('This day is no longer free.');
+      Object.assign(e, { tag: e.ersatz, ersatz: null, grund: null });
+      zusagen(state, e);
+      return { ok: true };
+    },
+    hype(state, rl, { id, was }) {
+      const e = eintrag(state, id), heute = state.currentDate;
+      if (!e || e.art !== 'show' || e.st !== 'accepted' || e.tag <= heute || !R.HYPE[was] || e.aktionen[was]) return nein(GEHT_NICHT);
+      if (Object.values(e.aktionen).includes(heute)) return nein('You can only do one of these per day.');
+      e.aktionen[was] = heute;
+      const werte = { name: name(state, e), date: datum(e.tag), n: e.bo, host: R.GASTGEBER };
+      if (was === 'stream') alt.grantXp(state, XP_STREAM);
+      else alt.postTweet(state, t({ ank: 'Showmatch against {name} on {date}. Best of {n}, hosted by {host}. Be there!', wort: 'I heard you, {name}. We settle it on the pitch.', clip: 'Found a clip from our last match, {name}. Ready for the next one?' }[was], werte));
+      if (was === 'wort') for (const g of e.gegner) rl.extra[g] = (rl.extra[g] || 0) + R.RIVALE_WORT;
+      return { ok: true };
+    },
+  };
+  engine.setDayNote = function (state, tag, text, ...rest) {
+    merke(state);
+    if (tag !== 'rlhu') return alt.setDayNote.call(this, state, tag, text, ...rest);
+    try {
+      const { art, ...daten } = JSON.parse(text);
+      if (!Object.hasOwn(aktionen, art) || state.mode !== 'player' || state.kickoff) return nein(GEHT_NICHT);
+      if (art !== 'start' && !state.rlhu) return nein(GEHT_NICHT);
+      return aktionen[art](state, state.rlhu, daten);
+    } catch (e) {
+      log(`Ultimate, action: ${e.stack}`);
+      return nein(GEHT_NICHT);
+    }
+  };
+}
+
+module.exports = { aktivieren };

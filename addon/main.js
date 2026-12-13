@@ -20,6 +20,15 @@ function funktionen(liste, log) {
   }
 }
 
+// One copy of the career in the hub's own format. To restore it, put it into the hub's "saves" folder.
+function sicherung(ordner, state) {
+  fs.mkdirSync(ordner, { recursive: true });
+  const name = [(state.players.find((p) => p.id === state.userPlayerId) || {}).name, state.currentDate, new Date().toISOString().slice(0, 19)].join(' ').replace(/[^\p{L}\p{N} -]/gu, '-');
+  const datei = path.join(ordner, `${name}.json`);
+  fs.writeFileSync(`${datei}.neu`, JSON.stringify({ name: 'RL Hub Ultimate backup', state, savedAt: new Date().toISOString() }));
+  fs.renameSync(`${datei}.neu`, datei);
+}
+
 // "teamfarbe" (team color) in hub-version.json becomes true once a real match on orange has been counted correctly.
 // Until then it only runs in test matches, which set the color through RLHU_FARBE.
 const darfTeamfarbe = (version, { getestet, teamfarbe }, erzwungen) => !!version && version === getestet && !!(teamfarbe || erzwungen);
@@ -108,6 +117,11 @@ function start(ordner, log) {
     // During development there is no installation and so nothing to update.
     ...(installation ? [['Updater', () => updaterStarten(installation.version, exe, log)]] : []),
     ['Titles', () => require('./titel.js').aktivieren({ engine: hubModul('engine/league.js'), titles: hubModul('engine/titles.js'), log })],
+    ['Ultimate tab', () => require('./ultimate.js').aktivieren({
+      engine: hubModul('engine/league.js'), talk: hubModul('engine/team-talk.js'), kickoffCalls: hubModul('engine/kickoff-calls.js'), scorebug: hubModul('setup/scorebug.js'), i18n: hubModul('renderer/i18n.js'),
+      worte: jsonLesen(path.join(ordner, 'sprachen.json')) || {}, version, log,
+      sichern: (state) => sicherung(path.join(dev ? path.dirname(dev) : wurzel, 'backups'), state),
+    })],
     ['Team color', () => {
       if (!darfTeamfarbe(version, stand, erzwungen)) throw new Error(version === stand.getestet ? 'waiting for the test match' : 'this hub version has not been tested yet');
       const bakkes = hubModul('setup/discover.js').bakkesModDir();
@@ -140,4 +154,4 @@ function attach({ ordner }) {
   return 'ok';
 }
 
-module.exports = { attach, funktionen, darfTeamfarbe, protokoll, marke, eigenerName, fensterTeile };
+module.exports = { attach, funktionen, darfTeamfarbe, protokoll, marke, eigenerName, sicherung, fensterTeile };

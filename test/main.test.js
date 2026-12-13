@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { attach, funktionen, darfTeamfarbe, protokoll, marke, eigenerName } = require('../addon/main.js');
+const { attach, funktionen, darfTeamfarbe, protokoll, marke, eigenerName, sicherung } = require('../addon/main.js');
 
 const temp = (t) => {
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'rlhu-'));
@@ -61,4 +61,14 @@ test('own window name only with the full installation and in the dev app', () =>
   assert.equal(eigenerName('C:\\x\\addon', { art: 'voll' }, 'C:\\x\\a.exe').name, 'RL Hub Ultimate');
   const dev = eigenerName('C:\\x\\addon', null, 'C:\\x\\a.exe', 'D:\\dev.exe');
   assert.deepEqual([dev.name, dev.exe, path.basename(dev.symbol)], ['RL Hub Ultimate (Dev)', 'D:\\dev.exe', 'dev.ico']);
+});
+
+test('the backup has the format of a hub save and a valid file name', (t) => {
+  const ordner = path.join(temp(t), 'backups');
+  const state = { userPlayerId: 1, currentDate: '2028-02-23', players: [{ id: 1, name: 'A/B:ü' }] };
+  sicherung(ordner, state);
+  const [datei, ...mehr] = fs.readdirSync(ordner);
+  assert.deepEqual(mehr, []);
+  assert.match(datei, /^A-B-ü 2028-02-23 .*\.json$/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(ordner, datei), 'utf8')).state, state);
 });
