@@ -308,7 +308,7 @@
       kachel.addEventListener('click', auf);
       kachel.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); auf(); } });
       const da = fertig(S), pause = da && team().pause;
-      kachel.querySelector('.panel-body').replaceChildren(mini(true), h(`div.ka-su${pause ? '.ka-warn' : ''}`, { dir: window.I18N.dir() }, h('span', null, pause ? t('Your team takes a break') : t('Wages a month')), h('b', null, geld(da ? K.gehaelter(C(), rl()) : 0))));
+      kachel.querySelector('.panel-body').replaceChildren(mini(true), h(`div.ka-su${pause ? '.ka-warn' : ''}`, null, h('span', null, pause ? t('Your team takes a break') : t('Wages a month')), h('b', null, geld(da ? K.gehaelter(C(), rl()) : 0))));
     }
     const nav = document.querySelector('.nav [data-tab="socials"]');
     if (nav && fertig(S) && !team().pause && kanal().stapel.some((e) => e.st === 'wahl')) {

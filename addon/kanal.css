@@ -1,6 +1,8 @@
 /* The video channel in "Socials" and the staff in "Agency". Same frame, zoom and color variables as the tab "Ultimate" (ultimate.css). */
 .rlhu-u-ka .rlhu-u-innen { --r1: var(--panel-2); grid-template-rows: minmax(0, 1fr); }
 .rlhu-u-ka small { line-height: 1.3; }
+/* The fonts have no Arabic letters in the heaviest weight, the browser would take one with serifs. */
+.rlhu-u-ka[dir="rtl"] :is(b, q, h4, .rlhu-u-ka-gr) { font-weight: 700; }
 .rlhu-u-ka-pa { background: var(--r1); border-radius: 4px; padding: 16px 20px !important; min-width: 0; min-height: 0; overflow: hidden; }
 .rlhu-u-ka-pa h3 { font: 700 28px/1.1 "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif; text-transform: uppercase; color: var(--ko); display: flex; align-items: center; gap: 12px; }
 .rlhu-u-ka-leise { color: var(--t2) !important; }
@@ -143,6 +145,14 @@
 .rlhu-u-ka-kachel > .panel-body { display: flex; flex-direction: column; color: var(--text); font: 16px/1.35 "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif; }
 .rlhu-u-ka-kachel .rlhu-u-ka-mini { margin: 0 !important; overflow: hidden; }
 .rlhu-u-ka-kachel:focus-visible { outline: 3px solid var(--gold, #ffd257); outline-offset: -3px; }
+/* In a small window four people have to fit, and three titles next to each other need the room of the hub's hint "open full screen". */
+@media (max-width: 1500px), (max-height: 900px) {
+  .agency-page:has(> .panel:nth-child(6)) .panel-head::after { display: none; }
+  .rlhu-u-ka-kachel .rlhu-u-ka-mini { gap: 4px; font-size: 14px; }
+  .rlhu-u-ka-kachel .rlhu-u-ka-mini small { font-size: 12px; }
+  .rlhu-u-ka-kachel .rlhu-u-ka-kb { width: 32px; height: 32px; font-size: 13px; }
+  .rlhu-u-ka-kachel .rlhu-u-ka-su { padding-top: 6px; }
+}
 .rlhu-u-ka-su { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--rule); padding-top: 10px; margin-top: auto; }
 .rlhu-u-ka-su:not(.rlhu-u-ka-warn) span { color: var(--text-dim); }
 .rlhu-u-ka-su.rlhu-u-ka-warn { --rot: var(--red, #ff8d95); --t1: var(--text); }

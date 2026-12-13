@@ -139,6 +139,25 @@ test('the break ends on the first day with enough money, and that day is paid on
   assert.equal(x.geld(), 11800);
 });
 
+test('a fault half way never books anything twice', () => {
+  for (const tag of ['2028-02-27', '2028-02-29']) {
+    const x = bereit();
+    x.leute(1);
+    const v = x.kanal.videos[0] = K.video(x.s, x.s.rlhu, 1, { art: 'rlcs', name: 'A', gegner: 'B', clubId: 13, mein: MEIN, t: 3, v: 0, p: 0, modus: 3, punkte: 80 }, 'ehrlich', '2028-02-23');
+    x.bis(tag);
+    const { balance } = x.s.wallet;
+    let kaputt = true;
+    x.s.wallet = { get balance() { return balance; }, set balance(n) { if (kaputt) throw new Error('disk'); Object.defineProperty(this, 'balance', { value: n, writable: true, enumerable: true }); } };
+    x.weiter();
+    kaputt = false;
+    x.bis('2028-03-12');
+    assert.match(x.logs.join(), /disk/);
+    const voll = 100000 + v.ganz.geld - 8200;
+    assert.ok(x.geld() <= voll + (tag === '2028-02-29' ? 8200 : 0) && x.geld() >= voll - v.ganz.geld, `${tag}: ${x.geld()} of ${voll}`);
+    assert.deepEqual([v.tage, x.team.monat], [7, '2028-03']);
+  }
+});
+
 test('somebody hired stays when the followers drop below the limit', () => {
   const x = bereit();
   x.leute(2);
