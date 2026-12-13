@@ -10,11 +10,19 @@ My own take on **RL Career Hub** for Rocket League. It starts the normal hub and
 
 ## What it adds
 
+- **Scrims:** The new "Ultimate" tab fills the weeks between tournaments. Pick a club, a day and a focus and ask for a scrim. Scrims make your three play better together and show you your next opponents. Careful, they get to know you too.
+- **Showmatches:** Challenge your rival to a 1v1 or 2v2 in front of an audience. Build up hype, win followers and money, and climb the ranking. Your rival comes from your own career.
 - **Profile:** Click your nameplate to see your best placements, stats, awards and former clubs, plus everything about your team.
 - **Pick your title:** Choose which of your earned titles shows under your name in game. There are new titles for RLCS 1v1 and 2v2, from Contender to World Champion. Titles you earned before installing count too, as long as the tournament is in your save.
 - **Blue or orange (still switched off):** Before every series it draws which side you play on, so you get to see the other car presets too. I will switch it on once a real match on orange has been counted correctly.
 - **Updates:** The hub tells you when a new version is out. One click installs it.
 - **Six languages:** English, Spanish, Portuguese (Brazil), French, German and Arabic. It follows the language you set in the hub.
+
+### Planning scrims and showmatches
+
+Every week has three free evenings. A scrim takes one, a showmatch two. The other side answers the next day and can say no or suggest another day. Accepted dates show up in the hub's calendar, and on the day you play or simulate them like any other match. Nothing can be planned on RLCS tournament days. The results never touch your RLCS ranking, statistics, form or the trust of your coach.
+
+The tab is available in player careers. It is the only part that writes to your save, so it stores a copy of your career in the `backups` folder of the installation first. To go back, close the hub and put that file into `%APPDATA%\rl-career-hub\saves`.
 
 ## Install
 
@@ -54,9 +62,11 @@ You need [Rust](https://rustup.rs) with the Visual Studio C++ build tools, and [
 
 ```powershell
 cargo build --release
-cargo test
+cargo test --features dev
 node --test "test/*.test.js"
 ```
+
+There is also a dev app that loads the addon straight from this folder and plays with its own copy of your careers. Build it with `cargo build --release --features dev --bin rl-hub-ultimate-dev` and put a `dev.json` next to it, see `src/dev.rs`.
 
 The program ends up in `target\release\rl-hub-ultimate.exe`. It is setup, launcher and updater in one, with the addon from `addon/` built in. Names in the code are German, comments and docs are English.
 

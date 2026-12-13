@@ -1,17 +1,18 @@
-First public version of RL Hub Ultimate, an unofficial add-on for RL Career Hub.
+The free weeks between two tournaments finally have something to do: a new tab called "Ultimate".
 
-- **Profile:** click your nameplate to see your best placements, stats, awards, former clubs and your team
-- **Titles:** choose which of your earned titles shows in game, with new ones for RLCS 1v1 and 2v2. Wins from before you installed it count too
-- **Setup:** installs everything you need, or just extends the RL Career Hub you already have
-- **Updates:** the hub tells you when a new version is out
-- **Languages:** English, Spanish, Portuguese (Brazil), French, German and Arabic
+- **Scrims:** ask other clubs for practice matches, get stronger as a team and learn about your next opponents
+- **Showmatches:** challenge your rival to a 1v1 or 2v2, build up hype and win followers and money
+- **In your calendar:** accepted dates are played or simulated like any other match, without touching your RLCS results
+
+The other side can say no, every week only has three free evenings, and nothing can be planned on RLCS tournament days. More about it in the [README](https://github.com/MecryTv/RL-Hub-Ultimate#planning-scrims-and-showmatches).
 
 ## Install
 
-Download `RL-Hub-Ultimate-Setup.exe` below and run it. Windows warns you because the file is not signed: click "More info", then "Run anyway".
+Already using RL Hub Ultimate? The hub offers this update by itself. Otherwise download `RL-Hub-Ultimate-Setup.exe` below and run it. Windows warns you because the file is not signed: click "More info", then "Run anyway".
 
 ## Good to know
 
-- This is an early version, tested with RL Career Hub 0.2.0-beta.38.
-- Playing on orange is built in but still switched off until it has been tested in a real match.
+- Tested with RL Career Hub 0.2.0-beta.38. The tab is available in player careers.
+- The tab writes to your save. Before the first time, it stores a copy of your career in the `backups` folder of the installation.
+- 1v1 and 2v2 need the community bots, which the hub installs under "Setup".
 - Found a bug? Please open an [issue](https://github.com/MecryTv/RL-Hub-Ultimate/issues) and attach `log.txt` from the installation folder.

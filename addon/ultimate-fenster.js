@@ -60,7 +60,7 @@
   const balken = (n, klasse = '', extra = 0) => h(`div.ba${klasse}`, null, h('i', { style: { width: `${n}%` } }), extra > 0 && h('u', { style: { 'inset-inline-start': `${n}%`, width: `${Math.min(extra, 100 - n)}%` } }));
   const wahl = (liste, jetzt, waehle, aus) => h('div.seg', null, liste.map(([wert, text]) => h('button', { ...dran(wert === jetzt), disabled: !!aus, onclick: () => { waehle(wert); zeichne(); } }, text)));
   const beschriftet = (text, ...inhalt) => [h('div.lb', null, text), ...inhalt];
-  const paar = (a, b, klasse = '') => [h('span', null, a), h(`b${klasse}`, null, b)];
+  const paar = (a, b, klasse = '') => [h('span', null, a), h(`b${klasse}`, { dir: 'ltr' }, b)];
   const STAND = { waiting: ['Waiting', 'wart'], accepted: ['Accepted', 'gut'], declined: ['Declined', 'ab'], cancelled: ['Cancelled', 'ab'], played: ['Played', 'neu'] };
   const stand = (e) => h(`span.ch.${STAND[e.st][1]}`, null, e.st === 'played' && e.ergebnis ? `${e.ergebnis.wir}:${e.ergebnis.sie}` : t(STAND[e.st][0]));
   const gesperrt = () => R.sperre(C(), heute());
@@ -106,7 +106,7 @@
           h('span', null, gegnerName(e), h(`i.${(KAL[e.st] || ['', 'gut'])[1]}`, null, e.st === 'played' ? `${e.ergebnis.wir}:${e.ergebnis.sie}` : e.st === 'accepted' ? `${t(e.art === 'show' ? 'Showmatch' : 'Scrim')}, ${t('Bo{n}', { n: e.bo })}` : t(KAL[e.st][0])))));
         const klasse = `${tag === heute() ? '.heut' : ''}${vorbei ? '.weg' : ''}`;
         if (zu) zellen.push(h(`div.tag.rl${klasse}`, null, nummer, h('b', null, zu.name)));
-        else if (vorbei || tag === heute()) zellen.push(h(`div.tag${klasse}`, null, nummer, inhalt));
+        else if (tag < R.plusTage(heute(), 2)) zellen.push(h(`div.tag${klasse}`, null, nummer, inhalt));
         else zellen.push(h(`button.tag${tag === z.tag ? '.wahl' : ''}`, { 'aria-label': datum(tag), ...dran(tag === z.tag), onclick: () => { z.tag = tag; zeichne(); } }, nummer, inhalt));
       }
       const teile = rl().plan.filter((e) => [...R.OFFEN, 'played'].includes(e.st) && R.montag(e.tag) === anfang).flatMap((e) => Array(R.ABENDE[e.art]).fill(e.art)), uebrig = R.ABENDE_WOCHE - teile.length;
@@ -151,7 +151,7 @@
   }
   // Withdraw, cancel or accept the other day.
   function knoepfe(e) {
-    if (e.st === 'declined' && e.ersatz && e.ersatz > heute() && !gesperrt()) return h('button.kl', { onclick: () => tu({ art: 'ersatz', id: e.id }) }, t('Take {date}', { date: datum(e.ersatz) }));
+    if (e.st === 'declined' && e.ersatz && !gesperrt() && R.planbar(C(), rl(), e.ersatz, R.ABENDE[e.art], e.id, 1) === null) return h('button.kl', { onclick: () => tu({ art: 'ersatz', id: e.id }) }, t('Take {date}', { date: datum(e.ersatz) }));
     if (!R.OFFEN.includes(e.st) || e.tag <= heute()) return null;
     return h('button.kl.leise', { title: e.st === 'waiting' ? '' : e.art === 'scrim' ? t('The club will accept less often for 30 days.') : t('Costs you 1 % of your followers.'), onclick: () => tu({ art: 'weg', id: e.id }) }, e.st === 'waiting' ? t('Withdraw') : t('Call off'));
   }
@@ -164,7 +164,7 @@
       scrimPlaner(),
       h('div.drei', null,
         karte('', t('Chemistry'), t('your three starters'), h('div.gr', null, h('b', null, zahl(a)), h('span', null, t('of 100')), h(`span.ch.${stufe ? 'gut' : 'neu'}`, null, stufe ? t('Strength +{n}', { n: zahl(stufe) }) : t('No bonus yet'))),
-          balken(a, '', gesperrt() ? 0 : plus), h('div.sk', null, R.STUFEN.map((n, i) => h('span', { style: { 'inset-inline-start': `${n}%` } }, `+${i + 1}`))),
+          balken(a, '', gesperrt() ? 0 : plus), h('div.sk', null, R.STUFEN.map((n, i) => h('span', { dir: 'ltr', style: { 'inset-inline-start': `${n}%` } }, `+${i + 1}`))),
           h('p.hi.li2', null, t('The bonus makes your team stronger in RLCS matches. A free week without a scrim costs 5, a new starter 15.')), zuletzt && zuletzt.ertrag && h('div.er', null, paar(t('Last scrim: {name}', { name: club(zuletzt.gegner).name }), `+${zuletzt.ertrag.abst}`, '.gut'))),
         karte('', t('What you know'), g ? t('Your group, {event}', { event: g.event.name }) : null, !g ? h('p.leer', null, t('Your club is not in the draw of the next tournament.'))
           : [h('div.gw.li', { 'data-rolle': 'gruppe' }, g.clubs.map((id) => [logo(id, 'ls'), h('span.nm', null, club(id).name), balken((rl().wissen[id] || { wir: 0 }).wir), h('b', null, prozent((rl().wissen[id] || { wir: 0 }).wir))])), h('p.hi.li2', null, t('From 80 % your team gets strength +1 against them. The same goes for them.'))]),
@@ -225,7 +225,7 @@
   function ertragKarte(x) {
     const platz = R.rangPlatz(rl().rang[modus()]);
     const nach = (sieg) => R.rangPlatz(R.rangNachShow(rl().rang[modus()], modus() === 1 ? z.geg[0] : (spieler(z.geg[0]) || {}).teamId, sieg));
-    const zeile = (a, b, c) => h('tr', null, h('th', { scope: 'row' }, a), h('td.gut', null, b), h('td', null, c)), rang = (n) => (n === platz ? t('stays {n}', { n: zahl(n) }) : t('{a} to {b}', { a: zahl(platz), b: zahl(n) }));
+    const zeile = (a, b, c) => h('tr', null, h('th', { scope: 'row' }, a), h('td.gut', null, h('bdi', null, b)), h('td', null, h('bdi', null, c))), rang = (n) => (n === platz ? t('stays {n}', { n: zahl(n) }) : t('{a} to {b}', { a: zahl(platz), b: zahl(n) }));
     return karte('', t('What it brings'), null, h('table.ta', null, h('thead', null, h('tr', null, h('td'), h('th', { scope: 'col' }, t('Win')), h('th', { scope: 'col' }, t('Loss')))), h('tbody', null,
       zeile(t('New followers'), `+${kurz(x.ertrag.sieg.follower)}`, `+${kurz(x.ertrag.niederlage.follower)}`), zeile(t('Fee and bonus'), geldKurz(x.ertrag.sieg.geld), geldKurz(x.ertrag.niederlage.geld)),
       zeile(t('Place in the ranking'), rang(nach(true)), rang(nach(false))), zeile(t('Rivalry'), `+${R.RIVALE_SHOW * 4}`, `+${R.RIVALE_SHOW * 4}`))),
@@ -290,8 +290,8 @@
   // ---- Drawing ----
   const wurzel = () => document.querySelector(`.${VOR}ult`);
   function zoomen(el) {
-    // Drawn for 1868 by 800. Below 0.78 the text gets too small, then the page scrolls instead.
-    const faktor = Math.max(0.78, Math.min(1.8, el.clientWidth / 1868, el.clientHeight / 800));
+    // Drawn for 1868 by 800. Below 0.7 the text gets too small, then the page scrolls instead.
+    const faktor = Math.max(0.7, Math.min(1.8, el.clientWidth / 1868, el.clientHeight / 800));
     el.style.setProperty('--rlhu-zoom', faktor);
     el.style.setProperty('--rlhu-w', `${el.clientWidth / faktor}px`);
     el.style.setProperty('--rlhu-h', `${el.clientHeight / faktor}px`);
@@ -309,7 +309,7 @@
         if (!fehler && !laeuft && !imMatch()) tu({ art: 'start' });
         return;
       }
-      if (!z.tag || z.tag <= heute() || z.tag > R.plusTage(R.montag(heute()), R.WOCHEN * 7 - 1)) z.tag = Array.from({ length: R.WOCHEN * 7 }, (_, i) => R.plusTage(heute(), i + 2)).find((tag) => R.planbar(C(), rl(), tag, 1) === null) || R.plusTage(heute(), 2);
+      if (!z.tag || z.tag < R.plusTage(heute(), 2) || z.tag > R.plusTage(R.montag(heute()), R.WOCHEN * 7 - 1)) z.tag = Array.from({ length: R.WOCHEN * 7 }, (_, i) => R.plusTage(heute(), i + 2)).find((tag) => R.planbar(C(), rl(), tag, 1) === null) || R.plusTage(heute(), 2);
       el.replaceChildren(h('div.innen', null, h('div.kopf', null, leiste(), z.seite === 'show' && umschalter()), z.seite === 'show' ? showmatches() : scrims()));
     } catch (e) {
       console.error('[RL Hub Ultimate] Ultimate tab', e);

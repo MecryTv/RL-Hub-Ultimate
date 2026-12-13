@@ -26,3 +26,15 @@ test('the scripts for the hub window are valid, even with special characters in 
   assert.ok(css.includes('.rlhu-marke') && css.includes('.rlhu-profil'));
   for (const s of skripte) assert.doesNotThrow(() => new Function(`${s};0`));
 });
+
+test('every text of the Ultimate tab is translated, by us or by the hub', () => {
+  // These are in the hub's own dictionary. The main process has no access to it.
+  const vomHub = new Set(['Today', 'Opponent', 'Best of {n}', '{n} followers', 'Wins', 'Goals', 'Matches', 'Rating', 'Followers', 'Waiting', 'Kickoffs']);
+  const { TEXT } = require('../addon/regeln.js');
+  const lies = (datei) => fs.readFileSync(path.join(addon, datei), 'utf8');
+  const texte = (code) => [...code.matchAll(/(?<![\w.])(?:t|nein)\((?:[^()]*?\? )?'((?:[^'\\]|\\.)+)'(?: : '((?:[^'\\]|\\.)+)')?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean);
+  const main = texte(lies('ultimate.js')), fenster = texte(lies('ultimate-fenster.js'));
+  assert.ok(main.length > 15 && fenster.length > 80, `${main.length} ${fenster.length}`);
+  for (const text of [...main, ...Object.values(TEXT.grund), ...Object.values(TEXT.weg)]) assert.ok(worte[text], text);
+  for (const text of fenster) assert.ok(worte[text] || vomHub.has(text), text);
+});
