@@ -106,11 +106,13 @@ test('strength bonus: only in 3v3 RLCS matches of the own club, three at most', 
 });
 
 test('rival: points across the whole career', () => {
-  const s = laufend(), p = R.rivalenPunkte(s, s.seasonHistory);
+  const s = laufend(), alle = R.begegnungen(s, s.seasonHistory), p = R.rivalenPunkte(alle);
   assert.equal(p[20], 1, 'group');
   assert.equal(p[30].toFixed(2), (2 + 2 + 1 + 3 * 0.7).toFixed(2), 'semifinal lost in the decider, final in an earlier season');
   assert.equal(p[33].toFixed(2), ((2 * 2 + 2) * 0.7).toFixed(2), 'lost 1v1 semifinal in an earlier season');
   assert.equal(p[5], undefined, 'teammates do not count');
+  assert.deepEqual(alle[30], { p: p[30], s: 1, n: 1, a: 4, b: 2, l: [['2028-02-21', 'Lyon Major', 1, 2], ['2027-02-01', '', 1, 0]] });
+  assert.deepEqual(R.bilanzen(alle)[30], { s: 1, n: 1, a: 4, b: 2, l: alle[30].l });
 });
 
 test('rival: own club excluded, changes only when somebody is 15 % ahead', () => {

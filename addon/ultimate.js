@@ -93,7 +93,11 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     if (!scrim && !tage.some((tag) => R.sperre(state, tag))) rl.abst = begrenzt(rl.abst - 5);
     for (const w of Object.values(rl.wissen)) if (R.tageBis(w.zuletzt, montag) > 21) Object.assign(w, { wir: begrenzt(w.wir - 10), sie: begrenzt(w.sie - 10) });
     rl.rang = R.rangWoche(state, rl.rang, montag);
-    rl.rivalen = R.rivalenPunkte(state, state.seasonHistory);
+    rivalen(state, rl);
+  }
+  function rivalen(state, rl) {
+    const alle = R.begegnungen(state, state.seasonHistory);
+    Object.assign(rl, { rivalen: R.rivalenPunkte(alle), bilanz: R.bilanzen(alle) });
     rl.rivale = R.rivale(state, rl);
   }
   // Checks everything that is still open against today. true: the player should have a look.
@@ -207,6 +211,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     const modus = e.gegner.length;
     rl.rang = { ...rl.rang, [modus]: R.rangNachShow(rl.rang[modus], modus === 1 ? e.gegner[0] : R.spieler(state, e.gegner[0]).teamId, gewonnen) };
     for (const id of e.gegner) rl.extra[id] = (rl.extra[id] || 0) + R.RIVALE_SHOW;
+    const tore = (seite) => fx.games.flatMap((g) => g[seite] || []).reduce((n, l) => n + (l.goals || 0), 0);
+    rl.shows = [...rl.shows, { ids: e.gegner, tag: e.tag, wir, sie, a: tore(fx.homeId === state.userTeamId ? 'homeLines' : 'awayLines'), b: tore(fx.homeId === state.userTeamId ? 'awayLines' : 'homeLines') }].slice(-200);
     rl.rivale = R.rivale(state, rl);
     e.ertrag = { ...x, zuschauer: alle.zuschauer };
     post(state, t('Showmatch against {name}: {a}-{b}', werte), t('{n} viewers, {f} new followers and ${m}.', { n: zahl(alle.zuschauer), f: zahl(x.follower), m: zahl(x.geld) }));
@@ -250,8 +256,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     const start = { 1: R.rangStart(state, 1), 2: R.rangStart(state, 2) };
     let rang = start;
     for (let i = VORGESCHICHTE; i > 0; i--) rang = R.rangWoche(state, rang, R.plusTage(R.montag(state.currentDate), -7 * i));
-    const rl = { v: 1, naechste: 1, heute: state.currentDate, clubId: state.userTeamId, plan: [], abst: R.ABST_START, bekannt: [], wissen: {}, strafe: {}, rang, rivalen: R.rivalenPunkte(state, state.seasonHistory), extra: {}, rivale: null };
-    rl.rivale = R.rivale(state, rl);
+    const rl = { v: 1, naechste: 1, heute: state.currentDate, clubId: state.userTeamId, plan: [], abst: R.ABST_START, bekannt: [], wissen: {}, strafe: {}, rang, rivalen: {}, bilanz: {}, shows: [], extra: {}, rivale: null };
+    rivalen(state, rl);
     const daheim = (f) => (f.homeId === state.userTeamId ? 'homeLines' : 'awayLines');
     const gespielt = state.fixtures.filter((f) => f.played && f.eventId != null && (f.homeId === state.userTeamId || f.awayId === state.userTeamId));
     rl.bekannt = [...new Set([...gespielt.flatMap((f) => (f.games || []).flatMap((g) => (g[daheim(f)] || []).map((z) => z.id))), ...(R.aufstellung(state, state.currentDate) || [])])].filter((id) => id !== state.userPlayerId);

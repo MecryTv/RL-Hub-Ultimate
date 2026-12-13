@@ -219,6 +219,7 @@ test('after a won showmatch: followers, money, ranking, rivalry, posts and news'
   assert.deepEqual([ich.form, ich.rating, ich.strengthProgress, ich.intl], [alt.form, alt.rating, alt.strengthProgress, undefined]);
   assert.equal(spieler(x.s, 31).followers, spieler(x.vorher, 31).followers + 500, 'the opponent keeps what the hub gives');
   assert.equal(x.s.rlhu.extra[31], 2.5);
+  assert.deepEqual(x.s.rlhu.shows, [{ ids: [31], tag: '2028-03-01', wir: 3, sie: 0, a: 3, b: 0 }]);
   assert.ok(R.rangPlatz(x.s.rlhu.rang[1]) <= R.rangPlatz(x.vorher.rlhu.rang[1]));
   assert.equal(x.s.social.posts.length, 1);
   assert.ok(x.s.social.prompt);

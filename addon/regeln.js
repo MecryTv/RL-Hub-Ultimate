@@ -147,8 +147,9 @@ function bonus(state, rl, fx, playerId) {
 }
 
 // ---- Rival ----
-function rivalenPunkte(state, archiv) {
-  const ich = state.userPlayerId, punkte = {};
+// Every series against another player across the whole career: points for the rivalry (p), wins (s), defeats (n), my goals (a), theirs (b), the latest matches (l).
+function begegnungen(state, archiv) {
+  const ich = state.userPlayerId, alle = {};
   const saisons = [...(archiv || []).filter((h) => h && h.season < state.season), state];
   for (const s of saisons) {
     for (const f of s.fixtures || []) {
@@ -162,12 +163,25 @@ function rivalenPunkte(state, archiv) {
       if (sie > wir) p += 2;
       if (f.bestOf > 1 && wir + sie === f.bestOf) p += 1;
       if (s.season < state.season) p *= 0.7;
-      const gegner = new Set(f.games.flatMap((g) => (g[daheim ? 'awayLines' : 'homeLines'] || []).map((z) => z.id)));
-      for (const id of gegner) punkte[id] = (punkte[id] || 0) + p;
+      const seine = daheim ? 'awayLines' : 'homeLines', meine = daheim ? 'homeLines' : 'awayLines', zeilen = (seite) => f.games.flatMap((g) => g[seite] || []).filter(Boolean);
+      const tore = (seite, id) => summe(zeilen(seite).filter((z) => z.id === id).map((z) => z.goals || 0));
+      const turnier = [...(s.events || []), ...((s.duels && s.duels.events) || [])].find((e) => e.id === (f.duelId ?? f.eventId));
+      for (const id of new Set(zeilen(seine).map((z) => z.id))) {
+        const b = (alle[id] ||= { p: 0, s: 0, n: 0, a: 0, b: 0, l: [] });
+        b.p += p;
+        b[wir > sie ? 's' : 'n']++;
+        b.a += tore(meine, ich);
+        b.b += tore(seine, id);
+        b.l.push([f.date, turnier ? turnier.name : '', wir, sie]);
+      }
     }
   }
-  return punkte;
+  for (const b of Object.values(alle)) b.l = b.l.sort((x, y) => String(y[0]).localeCompare(String(x[0]))).slice(0, 6);
+  return alle;
 }
+const rivalenPunkte = (alle) => Object.fromEntries(Object.entries(alle).map(([id, b]) => [id, b.p]));
+// Only the most important ones go into the save.
+const bilanzen = (alle) => Object.fromEntries(Object.entries(alle).sort((x, y) => y[1].p - x[1].p).slice(0, 40).map(([id, { p, ...b }]) => [id, b]));
 const punkteGegen = (rl, id) => (rl.rivalen[id] || 0) + (rl.extra[id] || 0);
 const rivalitaet = (rl, ids) => Math.min(100, Math.round(Math.max(0, ...ids.map((id) => punkteGegen(rl, id))) * 4));
 const gegnerMoeglich = (state, id) => { const p = spieler(state, id); return aktiv(p) && !!club(state, p.teamId) && p.teamId !== state.userTeamId && p.id !== state.userPlayerId; };
@@ -326,6 +340,6 @@ module.exports = {
   plusTage, tageBis, montag, zufall, spieler, club, meinClub, kader, staerke, partner, aufstellung, verfuegbar,
   turniere, sperre, freiAb, saisonEnde, letzterTag, abende, planbar,
   gruppe, scrimClubs, laune, scrimChance, scrimErtrag, bonusStufe, bonus,
-  rivalenPunkte, rivalitaet, rivale, gegnerMoeglich, rangStart, rangPflegen, rangWoche, rangNachShow, rangPlatz, duo,
+  begegnungen, rivalenPunkte, bilanzen, rivalitaet, rivale, gegnerMoeglich, rangStart, rangPflegen, rangWoche, rangNachShow, rangPlatz, duo,
   angebote, showChance, hype, showErtrag, antwort, pruefe,
 };

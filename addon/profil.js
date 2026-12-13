@@ -1,63 +1,16 @@
-({ karriere, worte }) => {
+({ karriere, bausteine }) => {
   // Profile window and update message. Runs in the hub's main window and uses its data (S), images (logoSrc, photoOf) and dictionary (I18N).
   // Names come from the save, so text only enters the page through textContent.
   if (window.__rlhuProfil) return;
   window.__rlhuProfil = true;
 
-  const VOR = 'rlhu-';
-  const sprache = () => window.I18N.getLanguage();
-  const fuelle = (text, werte) => text.replace(/\{(\w+)\}/g, (_, k) => werte[k] ?? '');
-  const t = (text, werte = {}) => (worte[text] ? fuelle(worte[text][sprache()] || text, werte) : window.I18N.tl(text, werte));
-  const ort = () => window.I18N.localeOf(sprache());
-  const zahl = (n) => new Intl.NumberFormat(ort()).format(n || 0);
-  const geld = (n) => new Intl.NumberFormat(sprache() === 'ar' ? 'en-US' : ort(), { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 }).format(n || 0);
-  const platz = (n) => window.I18N.ordinal(n);
-  const reihe = (...teile) => teile.filter(Boolean).join(sprache() === 'ar' ? '، ' : ', ');
-
-  // h('div.box.gross', { title: 'x', onclick: f }, kind, 'Text')
-  function h(wahl, attr, ...kinder) {
-    const [tag, ...klassen] = wahl.split('.');
-    const el = document.createElement(tag);
-    el.className = klassen.map((k) => VOR + k).join(' ');
-    if (tag === 'button') el.type = 'button';
-    for (const [k, v] of Object.entries(attr || {})) {
-      if (v == null || v === false) continue;
-      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-      else if (k === 'style') Object.entries(v).forEach(([n, w]) => el.style.setProperty(n, w));
-      else el.setAttribute(k, v === true ? '' : v);
-    }
-    el.append(...kinder.flat(Infinity).filter((k) => k != null && k !== false));
-    return el;
-  }
-  const englisch = (text) => h('span.en', { dir: 'ltr' }, text);
-  const bild = (src, klasse) => h(`img.${klasse}`, { src, alt: '' });
-
-  const svg = (inhalt, box = '0 0 48 48') => new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" aria-hidden="true">${inhalt}</svg>`, 'image/svg+xml').documentElement;
+  const { VOR, sprache, t, zahl, geld, platz, reihe, h, englisch, bild, svg, gesicht, wappen, kasten, paare } = bausteine;
   const WAPPEN = '<path fill="currentColor" opacity=".35" d="M24 3l17 6v13c0 11-7 19-17 23C14 41 7 33 7 22V9z"/><path fill="currentColor" d="M24 12l3.500 7.400 8 1-5.900 5.600 1.500 8L24 30l-7.100 4 1.500-8-5.900-5.600 8-1z"/>';
   const POKAL = '<path fill="currentColor" d="M13 5h22v13c0 7-4.500 12-11 12s-11-5-11-12z"/><path fill="none" stroke="currentColor" stroke-width="3" d="M13 9H6v4c0 5 3 8 8 9M35 9h7v4c0 5-3 8-8 9"/><path fill="currentColor" d="M21.500 29h5v7h-5zM14 36h20v6H14z"/>';
   const WELTPOKAL = '<path fill="currentColor" d="M11 18h26c0 9-5 14-13 14s-13-5-13-14z"/><circle cx="24" cy="11" r="9" fill="#eef4fb"/><path d="M24 7.200l3.400 2v3.800L24 15l-3.400-2V9.200z" fill="none" stroke="#7e93b0" stroke-width="1.200"/><path fill="none" stroke="currentColor" stroke-width="3" d="M12 20H5c0 5 4 9 10 9M36 20h7c0 5-4 9-10 9"/><path fill="currentColor" d="M21.500 31h5v6h-5zM12 37h24v7H12z"/>';
   const BALL = '<defs><radialGradient id="rlhu-ball" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#e3ecf9"/><stop offset="1" stop-color="#a9bcd8"/></radialGradient></defs><circle cx="72" cy="72" r="72" fill="url(#rlhu-ball)"/><g fill="none" stroke="#8ea4c4" stroke-width="5.400"><path d="M72 38.900V2.200M100.700 55.400L132.500 37.100M100.700 88.600L132.500 106.900M72 105.100V141.800M43.300 88.600L11.500 106.900M43.300 55.400L11.500 37.100"/><path fill="#dfe9f8" d="M72 38.900l28.700 16.500v33.200L72 105.100 43.300 88.600V55.400z"/></g>';
   const FARBE = [0, 1, 1, 2, 2, 3];
   const symbol = (stufe) => svg([WAPPEN, POKAL, WAPPEN, POKAL, WAPPEN, WELTPOKAL][stufe]);
-
-  const initialen = (name) => String(name || '?').trim().slice(0, 1).toUpperCase();
-  function gesicht(id, name, ich, klasse) {
-    const eigenes = ich && S.social && S.social.profile && S.social.profile.avatar;
-    const foto = !ich && photoOf(id);
-    const src = eigenes || (foto && (foto.src || 'players/' + encodeURIComponent(foto.file)));
-    if (!src) return h(`span.${klasse}.ohne`, null, initialen(name));
-    const el = bild(src, klasse);
-    if (foto) el.style.objectPosition = `${foto.x}% ${foto.y}%`;
-    return el;
-  }
-  function wappen(logo, name, klasse) {
-    if (!logo) return h(`span.${klasse}.ohne`, null, initialen(name));
-    const hell = (S.logoLums || {})[logo];
-    return bild(logoSrc(logo), hell != null && hell < 0.34 ? `${klasse}.aufhell` : klasse);
-  }
-
-  const kasten = (titel, ...inhalt) => h('section.bx', null, titel && h('h4', null, titel), ...inhalt);
-  const paare = (zeilen) => h('dl.kv', null, zeilen.filter(Boolean).flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]));
 
   const ART = { worlds1v1: '1v1 World Championship', worlds2v2: '2v2 World Championship', worlds: '3v3 World Championship', open: 'Regional Open', major: 'Major', lcq: 'Last Chance Qualifier' };
   function platzZeile(p, mitClub) {

@@ -1,0 +1,52 @@
+(worte, VOR) => {
+  // Building blocks for our parts of the hub window: elements, language, pictures. Uses the hub's data (S), images (logoSrc, photoOf) and dictionary (I18N).
+  const sprache = () => window.I18N.getLanguage();
+  const fuelle = (text, werte) => text.replace(/\{(\w+)\}/g, (_, k) => werte[k] ?? '');
+  const t = (text, werte = {}) => (worte[text] ? fuelle(worte[text][sprache()] || text, werte) : window.I18N.tl(text, werte));
+  const ort = () => window.I18N.localeOf(sprache());
+  const zahl = (n) => new Intl.NumberFormat(ort()).format(n || 0);
+  const geld = (n) => new Intl.NumberFormat(sprache() === 'ar' ? 'en-US' : ort(), { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 }).format(n || 0);
+  const platz = (n) => window.I18N.ordinal(n);
+  const reihe = (...teile) => teile.filter(Boolean).join(sprache() === 'ar' ? '، ' : ', ');
+
+  // h('div.box.gross', { title: 'x', onclick: f }, kind, 'Text')
+  function h(wahl, attr, ...kinder) {
+    const [tag, ...klassen] = wahl.split('.');
+    const el = document.createElement(tag);
+    el.className = klassen.map((k) => VOR + k).join(' ');
+    if (tag === 'button') el.type = 'button';
+    for (const [k, v] of Object.entries(attr || {})) {
+      if (v == null || v === false) continue;
+      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (k === 'style') Object.entries(v).forEach(([n, w]) => el.style.setProperty(n, w));
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    el.append(...kinder.flat(Infinity).filter((k) => k != null && k !== false));
+    return el;
+  }
+  const englisch = (text) => h('span.en', { dir: 'ltr' }, text);
+  const bild = (src, klasse) => h(`img.${klasse}`, { src, alt: '' });
+
+  const svg = (inhalt, box = '0 0 48 48') => new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" aria-hidden="true">${inhalt}</svg>`, 'image/svg+xml').documentElement;
+
+  const initialen = (name) => String(name || '?').trim().slice(0, 1).toUpperCase();
+  function gesicht(id, name, ich, klasse) {
+    const eigenes = ich && S.social && S.social.profile && S.social.profile.avatar;
+    const foto = !ich && photoOf(id);
+    const src = eigenes || (foto && (foto.src || 'players/' + encodeURIComponent(foto.file)));
+    if (!src) return h(`span.${klasse}.ohne`, null, initialen(name));
+    const el = bild(src, klasse);
+    if (foto) el.style.objectPosition = `${foto.x}% ${foto.y}%`;
+    return el;
+  }
+  function wappen(logo, name, klasse) {
+    if (!logo) return h(`span.${klasse}.ohne`, null, initialen(name));
+    const hell = (S.logoLums || {})[logo];
+    return bild(logoSrc(logo), hell != null && hell < 0.34 ? `${klasse}.aufhell` : klasse);
+  }
+
+  const kasten = (titel, ...inhalt) => h('section.bx', null, titel && h('h4', null, titel), ...inhalt);
+  const paare = (zeilen) => h('dl.kv', null, zeilen.filter(Boolean).flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]));
+
+  return { VOR, sprache, t, ort, zahl, geld, platz, reihe, h, englisch, bild, svg, gesicht, wappen, kasten, paare };
+}

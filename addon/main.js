@@ -43,14 +43,18 @@ function hubModul(name) {
 // The hub also loads the same page invisibly for its match cards. Only the main window has "version".
 const istHauptfenster = (wc) => !wc.isDestroyed() && /renderer[\\/]index\.html\?.*\bversion=/.test(wc.getURL());
 
-// ui.js and profil.js each contain one function that is called in the hub window.
+// ui.js, profil.js and ultimate-fenster.js each contain one function that is called in the hub window.
 function fensterTeile(ordner, daten) {
   const lies = (name) => fs.readFileSync(path.join(ordner, name), 'utf8');
+  const modul = (name) => `(() => { const module = { exports: {} }; ${lies(name)}; return module.exports; })()`;
+  // Every part has its own prefix for class names, otherwise their styles get in each other's way.
+  const bausteine = (vorsilbe) => `(${lies('bausteine.js')})(${lies('sprachen.json')}, '${vorsilbe}')`;
   return {
-    css: lies('ui.css') + lies('profil.css'),
+    css: lies('ui.css') + lies('profil.css') + lies('ultimate.css'),
     skripte: [
       `(${lies('ui.js')})(${JSON.stringify(daten)})`,
-      `(${lies('profil.js')})({ karriere: (() => { const module = { exports: {} }; ${lies('karriere.js')}; return module.exports; })(), worte: ${lies('sprachen.json')} })`,
+      `(${lies('profil.js')})({ karriere: ${modul('karriere.js')}, bausteine: ${bausteine('rlhu-')} })`,
+      `(${lies('ultimate-fenster.js')})({ regeln: ${modul('regeln.js')}, bausteine: ${bausteine('rlhu-u-')} })`,
     ],
   };
 }
