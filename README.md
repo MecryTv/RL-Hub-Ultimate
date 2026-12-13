@@ -14,6 +14,8 @@ My own take on **RL Career Hub** for Rocket League. It starts the normal hub and
 - **Showmatches:** Challenge other pros to a 1v1 or 2v2 in front of an audience. Build up hype, win followers and money, and climb the ranking.
 - **Rivals:** Up to three rivals come from your own career: close series, lost finals, showmatches and how sharp you get at each other on social media.
 - **Partners:** Brands want to work with you and your club. You find them in the tab "Agency" under "Sponsors", next to the hub's own jobs. They pay every month, bring a benefit such as more XP or more viewers, and add a bonus if you reach the goal you promised. 40 invented brands, each looking for something else.
+- **Videos:** Your own channel in the tab "Socials". After every tournament, and once a month after a showmatch, your editor turns your best match into a video. You choose one of three pictures, then views, subscribers, followers and money come in over seven days. Now and then one goes viral.
+- **Your own team:** Hire an editor, a thumbnail designer, a social media manager and an analyst in the tab "Agency". Beginners are cheap, pros are worth more and want to see a few followers first. Wages are due on the 1st of every month. If you cannot pay them, your team takes a break.
 - **Bootcamp:** Go away with your team for a week, right before a tournament or long before it. It costs money and all three evenings, and makes you play better together.
 - **Coach prices:** Better coaches cost more, so saving up for them is worth something.
 - **Profile:** Click your nameplate to see your best placements, stats, awards and former clubs, plus everything about your team.
@@ -27,7 +29,7 @@ My own take on **RL Career Hub** for Rocket League. It starts the normal hub and
 
 Every week has three free evenings. A scrim takes one, a showmatch two. The other side answers the next day and can say no or suggest another day. Accepted dates show up in the hub's calendar, and on the day you play or simulate them like any other match. Nothing can be planned on RLCS tournament days. The results never touch your RLCS ranking, statistics, form or the trust of your coach.
 
-The tab and the partners are available in player careers. They are the only parts that write to your save, so the first time you open one of them it stores a copy of your career in the `backups` folder of the installation first. To go back, close the hub and put that file into `%APPDATA%\rl-career-hub\saves`.
+The tab, the partners, the videos and your team are available in player careers. They are the only parts that write to your save, so the first time you open one of them it stores a copy of your career in the `backups` folder of the installation first. To go back, close the hub and put that file into `%APPDATA%\rl-career-hub\saves`.
 
 ## Install
 

@@ -11,6 +11,7 @@ module.exports = (R, LEUTE) => {
   const WAHL = 3; // days to choose a picture
   const WARTEN = 3; // videos waiting for the editor
   const SHOW_PAUSE = 30; // days without another video of a showmatch
+  const KANAELE = 14; // other channels in the ranking, those of the players with the most followers
   const MODUS = { 1: 0.35, 2: 0.6, 3: 1 }; // what a goal is worth, they come more easily in 1v1
 
   const ich = (state) => R.spieler(state, state.userPlayerId) || {};
@@ -97,6 +98,9 @@ module.exports = (R, LEUTE) => {
     return Object.fromEntries(Object.entries(ganz).map(([k, x]) => [k, Math.round(x * teil)]));
   }
 
+  // Part of the followers of another player are subscribers, so the ranking moves with their careers.
+  const abosVon = (p) => Math.round((p.followers || 0) * 0.35);
+
   // ---- Titles: a text key and its values, so they follow the language ----
   const staerkste = ({ t, v, p }) => (t >= 2 ? ['t', t] : p >= 3 ? ['p', p] : v >= 2 ? ['v', v] : [null, 0]);
   function titel(x, art, riv) {
@@ -118,5 +122,5 @@ module.exports = (R, LEUTE) => {
     }[was]();
   }
 
-  return { ROLLEN, AB, ARTEN, VERLAUF, TAGE, WAHL, WARTEN, SHOW_PAUSE, monat, frei, lohn, restlohn, gehaelter, person, punkte, turniere, kennung, stoff, ausTurnier, ersterStoff, aussicht, rivale, video, bisher, staerkste, titel };
+  return { ROLLEN, AB, ARTEN, VERLAUF, TAGE, WAHL, WARTEN, SHOW_PAUSE, KANAELE, abosVon, monat, frei, lohn, restlohn, gehaelter, person, punkte, turniere, kennung, stoff, ausTurnier, ersterStoff, aussicht, rivale, video, bisher, staerkste, titel };
 };
