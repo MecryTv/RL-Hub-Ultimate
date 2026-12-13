@@ -337,6 +337,7 @@
       console.error('[RL Hub Ultimate] Ultimate tab', e);
       el.replaceChildren(h('div.innen', null, karte('start', 'Ultimate', null, h('p', null, t('This page could not be shown. The rest of the hub is not affected.')))));
     }
+    zoomen(el); // again, in small windows there is now a scroll bar
     for (const x of el.querySelectorAll('[data-rolle]')) [x.scrollTop, x.scrollLeft] = merken.get(x.dataset.rolle) || [0, 0];
     el.scrollTop = oben;
     if (fokus >= 0) { const ziel = el.querySelectorAll('button,select')[fokus]; if (ziel) ziel.focus({ preventScroll: true }); }

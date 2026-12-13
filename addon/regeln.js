@@ -24,6 +24,8 @@ const RIVALE_WORT = 1.25;
 const RIVALEN = 3;
 const RIVALEN_CLUB = 2; // per club, they always play you together
 const RIVALE_AB = 5; // points, except for the first one
+// What a showmatch brings: followers per viewer, dollars per viewer, win bonus as a multiple of the fee.
+const ERTRAG = { sieg: 0.25, niederlage: 0.05, gage: 0.05, praemie: 1 };
 const PAUSE = 30; // days without another showmatch against the same person
 const ANGEBOT = 8;
 // Points per post, by its tone in the hub. What others write about me counts a bit less than what I write.
@@ -340,11 +342,10 @@ const hype = (e) => Math.min(100, HYPE_START + summe(Object.keys(e.aktionen || {
 function showErtrag(state, rl, e, selbst = true) {
   const ich = (spieler(state, state.userPlayerId) || {}).followers || 0;
   const zuschauer = Math.round((follower(state, unsere(state, e.partner)) + follower(state, e.gegner)) * 0.035 * (0.5 + hype(e) / 100) * (1 + rivalitaet(rl, e.gegner) / 200) * (e.gegner.length === 2 ? 1.25 : 1));
-  const neu = (anteil) => Math.round(Math.min(ich * 0.1 + 2000, zuschauer * anteil) * (selbst ? 1 : 0.5));
+  const neu = (anteil) => Math.round(Math.min(ich * 0.05 + 1000, zuschauer * anteil) * (selbst ? 1 : 0.5));
   // Without the real economy the hub multiplies its duel prizes by 30 as well.
-  const mal = state.economy === 'real' ? 1 : 30, gage = Math.round(zuschauer * 0.08 / 100) * 100;
-  const praemie = Math.round(gage * 1.5 / 100) * 100;
-  return { zuschauer, sieg: { follower: neu(0.45), geld: (gage + praemie) * mal }, niederlage: { follower: neu(0.1), geld: gage * mal } };
+  const mal = state.economy === 'real' ? 1 : 30, gage = Math.round(zuschauer * ERTRAG.gage / 100) * 100;
+  return { zuschauer, sieg: { follower: neu(ERTRAG.sieg), geld: gage * (1 + ERTRAG.praemie) * mal }, niederlage: { follower: neu(ERTRAG.niederlage), geld: gage * mal } };
 }
 
 // ---- Answers ----

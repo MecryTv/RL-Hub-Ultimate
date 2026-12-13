@@ -245,12 +245,12 @@ test('what a showmatch brings', () => {
   assert.equal(R.hype(e), 15);
   assert.equal(R.hype({ ...e, aktionen: { ank: 'x', stream: 'x', wort: 'x', clip: 'x' } }), 80);
   const v = Math.round(450000 * 0.035 * 0.65);
-  assert.deepEqual(R.showErtrag(s, leer(), e, true), { zuschauer: v, sieg: { follower: Math.round(v * 0.45), geld: 2000 }, niederlage: { follower: Math.round(v * 0.1), geld: 800 } });
-  assert.equal(R.showErtrag(s, leer(), e, false).sieg.follower, Math.round(v * 0.45 / 2));
-  assert.equal(R.showErtrag(s, leer(), e, false).sieg.geld, 2000, 'the fee stays');
+  assert.deepEqual(R.showErtrag(s, leer(), e, true), { zuschauer: v, sieg: { follower: Math.round(v * 0.25), geld: 1000 }, niederlage: { follower: Math.round(v * 0.05), geld: 500 } });
+  assert.equal(R.showErtrag(s, leer(), e, false).sieg.follower, Math.round(v * 0.25 / 2));
+  assert.equal(R.showErtrag(s, leer(), e, false).sieg.geld, 1000, 'the fee stays');
   assert.ok(R.showErtrag(s, leer({ rivalen: { 33: 25 } }), e, true).zuschauer > v * 1.49);
   s.players[0].followers = 1000;
-  assert.equal(R.showErtrag(s, leer(), { ...e, gegner: [30] }, true).sieg.follower, 2100, 'capped');
+  assert.equal(R.showErtrag(s, leer(), { ...e, gegner: [30] }, true).sieg.follower, 1050, 'capped');
   s.economy = 'classic';
   assert.equal(R.showErtrag(s, leer(), e, true).niederlage.geld % 3000, 0);
 });

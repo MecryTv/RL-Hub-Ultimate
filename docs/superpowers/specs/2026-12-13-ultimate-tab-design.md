@@ -113,14 +113,15 @@ Chance to accept, limited to 10 to 95 %:
 | Result | Win | Loss |
 |---|---|---|
 | Viewers | `(your followers + theirs) x 3.5 % x (0.5 + hype/100) x (1 + rivalry/200)` | same |
-| New followers | 45 % of the viewers | 10 % of the viewers |
-| Fee | 0.08 $ per viewer, rounded to 100 | same |
-| Win bonus | 1.5 x the fee | none |
+| New followers | 25 % of the viewers | 5 % of the viewers |
+| Fee | 0.05 $ per viewer, rounded to 100 | same |
+| Win bonus | the fee once more | none |
 | Feer ranking | you take their place, at most three places at once | one place down if they were ranked below you |
 
 - In 2v2 the viewer formula uses the average followers of each side, times 1.25.
 - These new followers are yours. Your partner and the opponents keep what the Hub gives them for the match.
-- New followers are capped at 10 % of your followers plus 2,000. In careers without the real economy the money is multiplied by 30, like the Hub does for its duels.
+- Followers, fee and bonus were nearly halved after the user's first test. [user, 2026-12-13]
+- New followers are capped at 5 % of your followers plus 1,000. In careers without the real economy the money is multiplied by 30, like the Hub does for its duels.
 - Simulated showmatches bring half the followers. The fee stays.
 - More followers also make the Hub's own brand deals better paid. The drafts promised "+2 brand requests". The Hub fills its eight slots by itself, so that line becomes "Rivalry +10". [proposal]
 - **Feer ranking**, worldwide and separate for 1v1 and 2v2: 20 places, at first sorted by rating. You always have a place, the last one if your rating is not enough. A 1v1 row is a player. A 2v2 row is a club with its two best players. Your 2v2 row is you with your current partner and replaces your club's row, it keeps its place when the partner or the club changes. Whoever retires or dissolves drops out, and the best one not listed joins at the end. Once a week Feer hosts one match between two neighbours, so the ranking moves without you. The page shows the first eight, your own row is always visible.
