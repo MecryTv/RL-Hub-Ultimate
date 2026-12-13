@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { attach, funktionen, darfTeamfarbe, protokoll, marke } = require('../addon/main.js');
+const { attach, funktionen, darfTeamfarbe, protokoll, marke, eigenerName } = require('../addon/main.js');
 
 const temp = (t) => {
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'rlhu-'));
@@ -52,4 +52,13 @@ test('label depends on the installation type', () => {
   assert.equal(marke(null), 'RL Hub Ultimate');
   assert.equal(marke({ art: 'voll' }), 'RL Hub Ultimate');
   assert.equal(marke({ art: 'erweiterung' }), '+ Ultimate');
+  assert.equal(marke(null, 'C:\\dev.exe'), 'Ultimate (Dev)');
+});
+
+test('own window name only with the full installation and in the dev app', () => {
+  assert.equal(eigenerName('C:\\x\\addon', { art: 'erweiterung' }, 'C:\\x\\a.exe'), null);
+  assert.equal(eigenerName('C:\\x\\addon', null, 'C:\\x\\a.exe'), null);
+  assert.equal(eigenerName('C:\\x\\addon', { art: 'voll' }, 'C:\\x\\a.exe').name, 'RL Hub Ultimate');
+  const dev = eigenerName('C:\\x\\addon', null, 'C:\\x\\a.exe', 'D:\\dev.exe');
+  assert.deepEqual([dev.name, dev.exe, path.basename(dev.symbol)], ['RL Hub Ultimate (Dev)', 'D:\\dev.exe', 'dev.ico']);
 });

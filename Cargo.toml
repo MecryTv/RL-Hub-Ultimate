@@ -5,6 +5,17 @@ edition = "2024"
 description = "Starts RL Career Hub with the features of RL Hub Ultimate"
 license = "MIT"
 publish = false
+default-run = "rl-hub-ultimate"
+
+[[bin]]
+name = "rl-hub-ultimate"
+path = "src/main.rs"
+
+# For trying out new things: own copy of the careers, addon straight from this folder. Not part of the releases.
+[[bin]]
+name = "rl-hub-ultimate-dev"
+path = "src/dev.rs"
+required-features = ["dev"]
 
 [dependencies]
 raw-window-handle = "0.6.2"
@@ -21,6 +32,7 @@ winreg = "0.56.0"
 [features]
 # Development only: images of all windows with `--bilder <folder>`
 bilder = []
+dev = []
 
 [profile.release]
 opt-level = "z"

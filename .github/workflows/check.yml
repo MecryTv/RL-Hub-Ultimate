@@ -21,9 +21,9 @@ jobs:
         run: node --test "test/*.test.js"
       # Separate steps: in a shared one only the last command counts.
       - name: Rust tests
-        run: cargo test --locked
+        run: cargo test --locked --features dev
       - name: Clippy
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: cargo clippy --locked --all-targets --features dev -- -D warnings
 
   install:
     runs-on: windows-latest

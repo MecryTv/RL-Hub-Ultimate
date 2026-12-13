@@ -77,10 +77,12 @@ fn inspector_schliessen(port: u16) {
     }
 }
 
-pub fn starten(hub: &Path, addon: &Path) -> Result<(), String> {
+/// `zusatz` are further arguments for the hub.
+pub fn starten(hub: &Path, addon: &Path, zusatz: &[String]) -> Result<(), String> {
     let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).and_then(|l| l.local_addr()).map_err(|e| e.to_string())?.port();
     let mut kind = Command::new(hub)
         .arg(format!("--inspect=127.0.0.1:{port}"))
+        .args(zusatz)
         .current_dir(hub.parent().unwrap_or(Path::new(".")))
         .env_remove("ELECTRON_RUN_AS_NODE")
         .stdin(Stdio::null())
@@ -149,7 +151,7 @@ mod tests {
     #[ignore = "needs RLHU_PROBE"]
     fn laedt_das_addon_in_eine_laufende_app() {
         let app = std::env::var_os("RLHU_PROBE").expect("RLHU_PROBE");
-        starten(Path::new(&app), &Path::new(env!("CARGO_MANIFEST_DIR")).join("addon")).unwrap();
+        starten(Path::new(&app), &Path::new(env!("CARGO_MANIFEST_DIR")).join("addon"), &[]).unwrap();
     }
 
     #[test]

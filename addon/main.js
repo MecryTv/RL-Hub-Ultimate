@@ -23,7 +23,7 @@ function funktionen(liste, log) {
 // "teamfarbe" (team color) in hub-version.json becomes true once a real match on orange has been counted correctly.
 // Until then it only runs in test matches, which set the color through RLHU_FARBE.
 const darfTeamfarbe = (version, { getestet, teamfarbe }, erzwungen) => !!version && version === getestet && !!(teamfarbe || erzwungen);
-const marke = (installation) => (installation?.art === 'erweiterung' ? '+ Ultimate' : 'RL Hub Ultimate');
+const marke = (installation, dev) => (dev ? 'Ultimate (Dev)' : installation?.art === 'erweiterung' ? '+ Ultimate' : 'RL Hub Ultimate');
 
 function hubModul(name) {
   const ende = path.normalize(name).toLowerCase();
@@ -46,22 +46,26 @@ function fensterTeile(ordner, daten) {
   };
 }
 
-// With the full installation the window is called RL Hub Ultimate, in the taskbar too.
-function umbenennen(win, ordner, exe) {
+// With the full installation and in the dev app the window has its own name, in the taskbar too.
+function umbenennen(win, { name, id, symbol, exe }) {
   win.on('page-title-updated', (e) => e.preventDefault());
-  win.setTitle('RL Hub Ultimate');
-  win.setIcon(path.join(ordner, 'icon.ico'));
-  win.setAppDetails({ appId: 'MecryTv.RLHubUltimate', appIconPath: exe, appIconIndex: 0, relaunchCommand: `"${exe}"`, relaunchDisplayName: 'RL Hub Ultimate' });
+  win.setTitle(name);
+  win.setIcon(symbol);
+  win.setAppDetails({ appId: id, appIconPath: symbol, appIconIndex: 0, relaunchCommand: `"${exe}"`, relaunchDisplayName: name });
+}
+function eigenerName(ordner, installation, exe, dev) {
+  if (dev) return { name: 'RL Hub Ultimate (Dev)', id: 'MecryTv.RLHubUltimate.Dev', symbol: path.join(ordner, '..', 'assets', 'dev.ico'), exe: dev };
+  return installation?.art === 'voll' ? { name: 'RL Hub Ultimate', id: 'MecryTv.RLHubUltimate', symbol: path.join(ordner, 'icon.ico'), exe } : null;
 }
 
-function fensterErweitern(ordner, daten, eigenerName, log) {
+function fensterErweitern(ordner, daten, name, log) {
   const { app, BrowserWindow } = require('electron');
   const { css, skripte } = fensterTeile(ordner, daten);
   const einhaengen = (win) => {
     const wc = win.webContents;
     const laden = () => {
       if (!istHauptfenster(wc)) return;
-      if (eigenerName) { eigenerName(win); eigenerName = null; }
+      if (name) { umbenennen(win, name); name = null; }
       wc.insertCSS(css).catch(() => {});
       for (const js of skripte) wc.executeJavaScript(`${js};0`).catch((e) => log(`Hub window: ${e.message}`));
     };
@@ -97,9 +101,10 @@ function start(ordner, log) {
   const exe = path.join(wurzel, 'RL Hub Ultimate.exe');
   const stand = jsonLesen(path.join(ordner, 'hub-version.json')) || {};
   const erzwungen = process.env.RLHU_FARBE;
+  const dev = process.env.RLHU_DEV; // path of the dev EXE (src/dev.rs)
   log(`Hub ${version}, tested with ${stand.getestet}`);
   funktionen([
-    ['Profile and label', () => fensterErweitern(ordner, { marke: marke(installation) }, installation?.art === 'voll' && ((win) => umbenennen(win, ordner, exe)), log)],
+    ['Profile and label', () => fensterErweitern(ordner, { marke: marke(installation, dev) }, eigenerName(ordner, installation, exe, dev), log)],
     // During development there is no installation and so nothing to update.
     ...(installation ? [['Updater', () => updaterStarten(installation.version, exe, log)]] : []),
     ['Titles', () => require('./titel.js').aktivieren({ engine: hubModul('engine/league.js'), titles: hubModul('engine/titles.js'), log })],
@@ -135,4 +140,4 @@ function attach({ ordner }) {
   return 'ok';
 }
 
-module.exports = { attach, funktionen, darfTeamfarbe, protokoll, marke, fensterTeile };
+module.exports = { attach, funktionen, darfTeamfarbe, protokoll, marke, eigenerName, fensterTeile };

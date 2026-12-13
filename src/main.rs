@@ -51,7 +51,7 @@ fn starten(ordner: &Path, sprache: &str, nach_update: bool) -> Ergebnis {
     {
         fenster::hub_update(hub_ordner.into(), sprache).map_err(|e| e.to_string())?;
     }
-    anhaengen::starten(&fund.exe, &ordner.join("addon")).map_err(|e| format!("{}\n\n{e}", t("The extra features could not be loaded.")))
+    anhaengen::starten(&fund.exe, &ordner.join("addon"), &[]).map_err(|e| format!("{}\n\n{e}", t("The extra features could not be loaded.")))
 }
 
 fn still(argumente: &[String], sprache: &str) -> Ergebnis {
