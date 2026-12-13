@@ -21,7 +21,14 @@ jobs:
         run: node --test "test/*.test.js"
       # Separate steps: in a shared one only the last command counts.
       - name: Rust tests
-        run: cargo test --locked --features dev
+        run: |
+          cargo test --locked --features dev 2>&1 | Tee-Object tests.txt
+          if ($LASTEXITCODE) {
+            # As an annotation on the run, because the log itself is only visible when signed in.
+            $text = (Select-String -Path tests.txt -Pattern 'panicked at', '^error' -Context 0, 4 | Select-Object -First 5 | ForEach-Object { @($_.Line) + $_.Context.PostContext }) -join '%0A'
+            Write-Host "::error title=Rust tests::$text"
+            exit 1
+          }
       - name: Clippy
         run: cargo clippy --locked --all-targets --features dev -- -D warnings
 

@@ -79,12 +79,13 @@ mod tests {
     fn faehrt_zurueck_und_wieder_hoch_aber_nie_den_hauptprozess_in_der_prioritaet() {
         let (mut haupt, mut neben) = (wartender(), wartender());
         std::thread::sleep(std::time::Duration::from_millis(400));
-        let vorher = stand(neben.id()).1;
+        // Whoever runs the tests with a low priority passes it on to these processes.
+        let (vorher, haupt_klasse) = (stand(neben.id()).1, stand(haupt.id()).0);
         assert_eq!(setzen(true, &[haupt.id(), neben.id(), u32::MAX - 3]), 2, "unknown processes are skipped");
         let (klasse, nachher) = stand(neben.id());
         assert_eq!(klasse, BELOW_NORMAL_PRIORITY_CLASS.0);
         assert!(nachher < vorher, "{nachher} {vorher}");
-        assert_eq!(stand(haupt.id()).0, NORMAL_PRIORITY_CLASS.0);
+        assert_eq!(stand(haupt.id()).0, haupt_klasse);
         assert_eq!(setzen(false, &[haupt.id(), neben.id()]), 2);
         assert_eq!(stand(neben.id()).0, NORMAL_PRIORITY_CLASS.0);
         for k in [&mut haupt, &mut neben] {
