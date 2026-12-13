@@ -114,7 +114,9 @@ const saisonEnde = (state) => (state.events || []).map((e) => e.endDate || e.sta
 const letzterTag = (state) => [plusTage(montag(state.currentDate), WOCHEN * 7 - 1), saisonEnde(state)].sort()[0];
 
 const belegt = (e) => OFFEN.includes(e.st) || e.st === 'played';
-const abende = (rl, tag, ohneId) => summe(rl.plan.filter((e) => e.id !== ohneId && belegt(e) && montag(e.tag) === montag(tag)).map((e) => ABENDE[e.art]));
+// An evening with Mans counts once, however many rounds there were.
+const abende = (rl, tag, ohneId) => summe(rl.plan.filter((e) => e.id !== ohneId && belegt(e) && montag(e.tag) === montag(tag)).map((e) => ABENDE[e.art]))
+  + ((rl.mans && rl.mans.tage) || []).filter((d) => montag(d) === montag(tag)).length;
 const abwesend = (state, tag) => !verfuegbar(spieler(state, state.userPlayerId), tag);
 
 // Can something be planned on this day? null means yes, otherwise the reason.
