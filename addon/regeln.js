@@ -163,6 +163,9 @@ function scrimErtrag(bo, fokus, selbst, rl) {
   };
 }
 
+// Own staff (leute.js): has the analyst prepared my club for this opponent? One on level 0, three on level 2.
+const vorbereitet = ({ team: t }, eventId, clubId) => !!t && !t.pause && t.leute.analyst != null && t.ziel.event === eventId && t.ziel.clubs.slice(0, t.leute.analyst + 1).includes(clubId);
+
 const bonusStufe = (abst) => STUFEN.filter((s) => abst >= s).length;
 
 // Extra strength for one player in one match. Only counts in 3v3 RLCS matches of my club.
@@ -171,9 +174,9 @@ function bonus(state, rl, fx, playerId) {
   if (!fx || fx.eventId == null || fx.duelId != null || fx.wcId != null || fx.kickoff || (fx.homeId !== ich && fx.awayId !== ich)) return 0;
   const gegner = fx.homeId === ich ? fx.awayId : fx.homeId, w = rl.wissen[gegner] || { wir: 0, sie: 0 };
   const in_ = (id) => ((club(state, id) || {}).playerIds || []).includes(playerId);
-  // Scrims bring +3 at most, a bootcamp one more.
+  // Scrims bring +3 at most, a bootcamp or the analyst one more.
   const camp = rl.campBonus && (rl.campBonus.rest > 0 || rl.campBonus.events.includes(fx.eventId)) ? 1 : 0;
-  if (in_(ich)) return Math.min(3, bonusStufe(rl.abst) + (w.wir >= 80 ? 1 : 0)) + camp;
+  if (in_(ich)) return Math.min(3, bonusStufe(rl.abst) + (w.wir >= 80 ? 1 : 0)) + Math.max(camp, Number(vorbereitet(rl, fx.eventId, gegner)));
   return in_(gegner) && w.sie >= 80 ? 1 : 0;
 }
 
@@ -353,7 +356,8 @@ const unsere = (state, mitspieler) => [state.userPlayerId, ...(mitspieler == nul
 
 function showChance(state, rl, ids, mitspieler) {
   const mehr = Math.max(0, Math.log2(Math.max(1, follower(state, ids)) / Math.max(1, follower(state, unsere(state, mitspieler)))));
-  return begrenzt(Math.round(70 - 25 * mehr + (istRivale(rl, ids) ? 12 + (hat(rl, 'rivale') ? 15 : 0) : hat(rl, 'zusage') ? 10 : 0)), 10, 95);
+  const nett = rl.team && !rl.team.pause && rl.team.leute.social != null && rl.team.ton === 'respekt' ? 5 : 0; // the social media manager
+  return begrenzt(Math.round(70 - 25 * mehr + (istRivale(rl, ids) ? 12 + (hat(rl, 'rivale') ? 15 : 0) : hat(rl, 'zusage') ? 10 : 0) + nett), 10, 95);
 }
 // Partners: the start is written down when a date is accepted (basis), a better clip when it is posted (extra).
 // So hype stays if a partner leaves before the match. Until then rl decides what the window shows.
@@ -429,7 +433,7 @@ module.exports = {
   GASTGEBER, ABST_START, RIVALE_SHOW, RIVALE_WORT, TEXT, LAENGE, FOKUS, STUFEN, HYPE, ABENDE, ABENDE_WOCHE, WOCHEN, OFFEN, GRUENDE,
   plusTage, tageBis, montag, zufall, spieler, club, meinClub, kader, staerke, partner, aufstellung, fehlt, verfuegbar,
   turniere, sperre, freiAb, saisonEnde, letzterTag, abende, planbar, hat, geldMal, abendeWoche, CAMPS, CAMP_PAUSE, CAMP_VERTRAUEN, campPreis, campWochen, campErtrag, abwesend,
-  gruppe, scrimClubs, laune, scrimChance, scrimErtrag, bonusStufe, bonus,
+  gruppe, scrimClubs, laune, scrimChance, scrimErtrag, bonusStufe, bonus, vorbereitet,
   begegnungen, rivalenPunkte, bilanzen, rivalitaet, rivalenListe, istRivale, postPunkte, pauseBis, showFrei, PAUSE, ZOFF_MAX, ZOFF_WOCHE, STAND, gegnerMoeglich, rangStart, rangPflegen, rangWoche, rangNachShow, rangPlatz, duo,
   angebote, showChance, hype, hypeStart, showErtrag, antwort, pruefe,
 };

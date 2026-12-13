@@ -401,3 +401,50 @@ test('the extra strength of a bootcamp goes up to +4, in the next tournaments on
   assert.equal(b({ rest: 1, events: [] }, {}, { ...fx, kickoff: true }), 0);
   assert.equal(R.bonus(s, leer({ campBonus: { rest: 1, events: [] } }), fx, 20), 0, 'not for the other side');
 });
+
+// ---- The own staff (W-0005) ----
+const team = (mehr = {}) => ({ monat: '2028-02', leute: { cutter: null, thumb: null, social: null, analyst: null }, ton: 'respekt', ziel: { event: null, clubs: [] }, pause: false, post: null, ...mehr });
+const mitAnalyst = (stufe, clubs, mehr = {}) => team({ leute: { ...team().leute, analyst: stufe }, ziel: { event: 204, clubs }, ...mehr });
+
+test('without staff every number is the same as before', () => {
+  const s = laufend(), fx = { eventId: 204, homeId: MEIN, awayId: 13 };
+  for (const rl of [leer({ abst: 90 }), leer({ abst: 90, team: team() })]) {
+    assert.equal(R.bonus(s, rl, fx, ICH), 3);
+    assert.equal(R.showChance(s, rl, [33], null), 70);
+    assert.equal(R.vorbereitet(rl, 204, 13), false);
+  }
+});
+
+test('the analyst gives one step against the chosen clubs, in the group and later', () => {
+  const s = laufend(), b = (t, mehr = {}, id = ICH) => R.bonus(s, leer({ team: t }), { eventId: 204, homeId: MEIN, awayId: 13, stage: 'group', ...mehr }, id);
+  const eins = mitAnalyst(0, [13]);
+  assert.deepEqual([b(eins), b(eins, { stage: 'final' }), b(eins, { homeId: 13, awayId: MEIN }), b(eins, {}, 5)], [1, 1, 1, 1]);
+  assert.equal(b(eins, { awayId: 15 }), 0, 'not against others');
+  assert.equal(b(eins, { eventId: 205 }), 0, 'not at another tournament');
+  assert.equal(b(eins, {}, 20), 0, 'not for the other side');
+  assert.equal(b(eins, { kickoff: true }), 0);
+});
+
+test('analyst and bootcamp together are one step', () => {
+  const s = laufend(), fx = { eventId: 204, homeId: MEIN, awayId: 13 }, b = (mehr) => R.bonus(s, leer({ abst: 85, ...mehr }), fx, ICH), campBonus = { rest: 1, events: [] };
+  assert.deepEqual([b({}), b({ campBonus }), b({ team: mitAnalyst(0, [13]) }), b({ campBonus, team: mitAnalyst(0, [13]) })], [3, 4, 4, 4]);
+});
+
+test('a break and letting go take the step away at once', () => {
+  assert.equal(R.vorbereitet({ team: mitAnalyst(2, [13]) }, 204, 13), true);
+  assert.equal(R.vorbereitet({ team: mitAnalyst(2, [13], { pause: true }) }, 204, 13), false);
+  assert.equal(R.vorbereitet({ team: mitAnalyst(null, [13]) }, 204, 13), false);
+});
+
+test('after a change from level 3 to level 1 only the first club counts', () => {
+  const clubs = (stufe) => [13, 15, 14].filter((id) => R.vorbereitet({ team: mitAnalyst(stufe, [13, 15, 14]) }, 204, id));
+  assert.deepEqual([0, 1, 2].map(clubs), [[13], [13, 15], [13, 15, 14]]);
+});
+
+test('a respectful manager raises the chance by 5, the limit of 95 stays', () => {
+  const s = laufend(), social = { ...team().leute, social: 0 }, C = (t, mehr = {}) => R.showChance(s, leer({ team: t, ...mehr }), [33], null);
+  assert.equal(C(team({ leute: social })), 75);
+  assert.equal(C(team({ leute: social, ton: 'frech' })), 70);
+  assert.equal(C(team({ leute: social, pause: true })), 70);
+  assert.equal(C(team({ leute: social }), { rivalenListe: [33], partner: { ich: { plaetze: [{ st: 'laeuft', v: 'rivale' }] }, club: { plaetze: [] } } }), 95);
+});
