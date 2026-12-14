@@ -8,6 +8,7 @@
 .rlhu-u-innen .rlhu-u-sx-kopf { flex-direction: row; align-items: center; gap: 26px; padding: 10px 18px; }
 .rlhu-u-sx-kopf h2 { font-size: 30px; font-weight: 800; line-height: 1.1; text-transform: uppercase; color: var(--ko); white-space: nowrap; }
 .rlhu-u-innen .rlhu-u-sx-zur { display: flex; align-items: center; gap: 6px; padding: 9px 16px 9px 10px !important; font-size: 16px !important; }
+.rlhu-u-sx[dir="rtl"] .rlhu-u-sx-zur svg { transform: scaleX(-1); }
 .rlhu-u-sx-we { white-space: nowrap; }
 .rlhu-u-sx-we small { display: block; }
 .rlhu-u-sx-we b { font-size: 21px; line-height: 1.15; }
@@ -86,6 +87,8 @@
 .rlhu-u-sx-am { flex: 1; min-width: 0; }
 .rlhu-u-sx-t { display: block; font-size: 16px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rlhu-u-sx-u { display: flex; align-items: center; gap: 8px; margin-top: 4px !important; white-space: nowrap; overflow: hidden; }
+/* If it gets narrow, the name of the brand gives way and not what the job costs. */
+.rlhu-u-sx-u > small { min-width: 22px; overflow: hidden; text-overflow: ellipsis; }
 .rlhu-u-sx-e { text-align: end; white-space: nowrap; }
 .rlhu-u-sx-e b { display: block; font-size: 20px; line-height: 1.1; }
 .rlhu-u-sx-e small { display: block; }

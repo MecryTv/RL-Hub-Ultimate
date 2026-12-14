@@ -2,6 +2,8 @@
 
 As of 2026-12-13, task W-0004. Status: draft A chosen by the user. The preview with all 40 brands, the bootcamp page and the new coach prices was approved by the user on 2026-12-13. Read by an independent reviewer against the code afterwards, the findings are worked in. None of them changed what the user had seen.
 
+The window described here was replaced on 2026-12-14 by one page for jobs and partners, see [2026-12-14-sponsoren-design.md](2026-12-14-sponsoren-design.md). The rules for partners still hold.
+
 Legend: **[user]** means the user decided this. **[proposal]** was added by Claude and was approved with the preview.
 
 ## What this is about

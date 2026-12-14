@@ -150,7 +150,7 @@
   function anfrageKarte(x, gewaehlt) {
     const job = x.art === 'auftrag', stand = x.gebucht ? chip('gr', t('agreed for {date}', { date: kurzTag(zugesagt().ab) })) : !job ? chip('pa', art(x.k)) : x.stoss.length ? chip('ro', t('misses {event}', { event: kurzName(x.stoss[0]) })) : chip('gr', t('fits'));
     return h(`button.sx-a${x.zu ? '.sx-matt' : ''}`, { 'data-f': `w-${x.f}`, ...dran(gewaehlt === x.f), onclick: () => waehle(x.f) }, job ? platte(vomAuftrag(x.o), x.o.brandId, '.sx-k') : marke(x.k, '.sx-k'),
-      h('span.sx-am', null, h('b.sx-t', null, x.titel), h('span.sx-u', null, h('small', null, eigen(job ? x.o.brandName : name(x.k))), pips(x.k), stand, x.sonder && chip('pa', t('Special offer')))),
+      h('span.sx-am', null, h('b.sx-t', { title: x.titel }, x.titel), h('span.sx-u', null, h('small', null, eigen(job ? x.o.brandName : name(x.k))), pips(x.k), stand, x.sonder && chip('pa', t('Special offer')))),
       h('span.sx-e', null, h('b', null, geld(x.lohn)), h('small', null, job ? t('{time} away', { time: wegText(x.o) }) : t('a month'))));
   }
 
@@ -231,7 +231,7 @@
     const { o, k } = x, z = zugesagt(), ab = X.beginn(o, heute()), firma = { name: o.brandName };
     const geplant = X.tage(C(), o, ui.was === 'spaeter' && ui.ab ? ui.ab : ab).filter((tag) => rl().plan.some((e) => R.OFFEN.includes(e.st) && e.tag === tag) || ((rl().liga || {}).belegt || []).includes(tag));
     // The letter comes from the hub as HTML, only its paragraphs are taken over as text.
-    const mail = () => (typeof window.sponsorMailHtml === 'function' ? h('div.sx-brief', { 'data-rolle': 'brief', tabindex: 0, 'aria-label': t('Letter') }, [...new DOMParser().parseFromString(window.sponsorMailHtml(o), 'text/html').querySelectorAll('p')].map((p) => h('p', null, p.textContent))) : null);
+    const mail = () => (typeof window.sponsorMailHtml === 'function' ? h('div.sx-brief', { 'data-rolle': 'brief', tabindex: 0, 'aria-label': t('Letter') }, [...new DOMParser().parseFromString(window.sponsorMailHtml(o), 'text/html').querySelectorAll('p')].map((p) => h('p', { dir: 'auto' }, p.textContent))) : null);
     const oben = [kopf(platte(vomAuftrag(o), o.brandId, '.sx-g'), o.brandName, t(o.short)), leiter(k), anlass(x.sonder), fakten([t('Fee'), geld(o.fee)], [t('You are away'), wegText(o)], x.gebucht || ab > heute() ? [t('Starts on'), kurzTag(x.gebucht ? z.ab : ab)] : [t('Still open'), tageText(o.expires)])];
     const warnung = absatz(x.stoss.length ? t('You would miss {events}. Your club plays without you, and your coach will not forget that.', { events: x.stoss.map(kurzName).join(', ') }) : geplant.length ? t('You have something planned on {date} and could not be there.', { date: geplant.map(kurzTag).join(', ') }) : null, '.sx-warn');
     if (x.gebucht) return karte('.sx-d', null, null, oben, absatz(t('You have agreed. On {date} it starts by itself, and the money comes on the same day.', { date: tagText(z.ab) })), warnung, mail(), fuss(doppelt('weg', t('Call off'), t('That costs you 2 points with {name}.', firma), t('Call it off'), () => tu({ art: 's-weg' }))));

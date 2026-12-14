@@ -251,7 +251,12 @@ div.rlhu-u-ab:not(.rlhu-u-hi) { display: flex; flex-direction: column; justify-c
 .rlhu-u-gk b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rlhu-u-fb { flex: 1 1 0; min-width: 0; width: 100%; height: 42px; }
 .rlhu-u-zw2.rlhu-u-zwei { display: grid; grid-template-columns: 1.4fr 1fr; gap: 0 10px; }
-.rlhu-u-zw2.rlhu-u-drei2 { display: grid; grid-template-columns: 1.5fr 1fr; gap: 0 10px; }
+/* Beside the button in the poster view, closer together in the planner if there is a team mate as well */
+.rlhu-u-zw3 { display: grid; grid-template-columns: 1fr 1.2fr; gap: 0 10px; align-items: start; }
+.rlhu-u-zw3 .rlhu-u-ux { margin-top: 32px !important; }
+.rlhu-u-dicht .rlhu-u-lb { margin: 6px 0 3px; }
+.rlhu-u-dicht .rlhu-u-ge { margin-top: 4px !important; }
+.rlhu-u-dicht .rlhu-u-ux { margin-top: 8px !important; gap: 3px; }
 /* Who presents the showmatch */
 .rlhu-u-innen .rlhu-u-pv { width: 100%; padding: 11px 12px; border-radius: 4px; background: var(--tief); color: var(--t1); font-weight: 700; font-size: 15px; }
 .rlhu-u-pv option { background: var(--r1); color: var(--t1); }

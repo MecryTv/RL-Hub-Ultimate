@@ -247,9 +247,12 @@
     return [
       beschriftet(t('Day'), x.e ? h('div.seg', null, h('button', { disabled: true, ...dran(true) }, datum(x.e.tag))) : x.tage.length ? h('div.seg', null, wochenende.map((tag) => h('button', { ...dran(tag === z.stag), onclick: () => { z.stag = tag; zeichne(); } }, knapp(tag))), x.tage.length > wochenende.length && anderer) : h('p.leer', null, t('No free day with two evenings in the next five weeks.'))),
       modus() === 2 && beschriftet(t('Your partner'), wahl((x.e ? [x.e.partner] : x.partner).map((id) => [id, (spieler(id) || {}).name]), x.e ? x.e.partner : z.partner, (id) => { z.partner = id; }, !!x.e)),
-      (x.marken.length > 0 || (x.e && x.e.von)) && beschriftet(t('Presented by'), h('select.pv', { 'aria-label': t('Presented by'), 'data-f': 'marke', disabled: !!x.e, onchange: (ev) => { z.marke = ev.target.value || null; zeichne(); } },
-        x.e ? h('option', null, x.e.von) : [h('option', { value: '', selected: !z.marke }, t('Nobody')), x.marken.map(([k, name]) => h('option', { value: k, selected: k === z.marke }, t('{name}: +25 % fee, +10 % viewers', { name })))])),
     ];
+  }
+  // One of my partners can present it. null if there is nobody who could.
+  function praesentiert(x) {
+    return (x.marken.length > 0 || (x.e && x.e.von)) ? beschriftet(t('Presented by'), h('select.pv', { 'aria-label': t('Presented by'), 'data-f': 'marke', disabled: !!x.e, onchange: (ev) => { z.marke = ev.target.value || null; zeichne(); } },
+        x.e ? h('option', null, x.e.von) : [h('option', { value: '', selected: !z.marke }, t('Nobody')), x.marken.map(([k, name]) => h('option', { value: k, selected: k === z.marke }, t('{name}: +25 % fee, +10 % viewers', { name })))])) : null;
   }
   function anfrageKnopf(x) {
     if (x.e) {
@@ -320,7 +323,7 @@
         h('div.zw', null, h('div', null, beschriftet(t('Opponent'), h('div.li', { 'data-rolle': 'gegner' }, auswahl(modus()).map((a) => h('button.ze', { ...dran(gleich(a.ids, z.geg)), onclick: () => { z.geg = a.ids; zeichne(); } }, a.ids.map((id) => foto(id, 'fm')),
           h('span', null, h('b', null, namen(a.ids)), h('small', null, reihe(club(a.club).name, t('{n} followers', { n: kurz(a.ids.reduce((n, id) => n + ((spieler(id) || {}).followers || 0), 0)) })))), R.istRivale(rl(), a.ids) && h('span.ch.riv', null, t('Rival')),
           h('span.r', null, h('b', null, prozent(R.showChance(C(), rl(), a.ids, modus() === 2 ? z.partner : null))), h('small', null, t('chance'))))))), h('p.hi.li2', null, t('Whoever has many more followers than you declines more often. Rivals like to accept.'), ' ', t('After a showmatch an opponent takes a break of {n} days.', { n: zahl(R.PAUSE) }))),
-          h('div', null, h('p.ge', null, namen([C().userPlayerId, ...(x.entwurf.partner != null ? [x.entwurf.partner] : [])]), h('br'), t('against {name}', { name: namen(z.geg) })), beschriftet(t('Length'), wahl([3, 5, 7].map((n) => [n, t('Best of {n}', { n })]), x.e ? x.e.bo : z.sbo, (n) => { z.sbo = n; }, !!x.e)), tagUndPartner(x), h('div.ux', null, anfrageKnopf(x)))))), hypeKarte(x, '')),
+          h(`div${modus() === 2 && praesentiert(x) ? '.dicht' : ''}`, null, h('p.ge', null, namen([C().userPlayerId, ...(x.entwurf.partner != null ? [x.entwurf.partner] : [])]), h('br'), t('against {name}', { name: namen(z.geg) })), beschriftet(t('Length'), wahl([3, 5, 7].map((n) => [n, t('Best of {n}', { n })]), x.e ? x.e.bo : z.sbo, (n) => { z.sbo = n; }, !!x.e)), tagUndPartner(x), praesentiert(x), h('div.ux', null, anfrageKnopf(x)))))), hypeKarte(x, '')),
       h('div.re', null, ertragKarte(x), rangKarte(11)));
   }
 
@@ -339,7 +342,7 @@
           h(`span.ch.gross.${gesperrt() ? 'ab' : x.e ? STAND[x.e.st][1] : 'neu'}`, null, gesperrt() ? t('Locked: {event}', { event: gesperrt().name }) : x.e ? (x.e.st === 'accepted' ? t('In your calendar on {date}.', { date: datum(x.e.tag) }) : t('Waiting')) : t('{n} chance to accept', { n: prozent(x.chance) })))),
       h('div.vier', null, planKarte(x, () => h('section.k.spl', null, h('h3', null, h('span', null, t('Plan')), wahl([3, 5, 7].map((n) => [n, t('Bo{n}', { n })]), x.e ? x.e.bo : z.sbo, (n) => { z.sbo = n; }, !!x.e), modusWahl()),
         h('div.gk', { 'data-rolle': 'gegner', onwheel: (ev) => { if (!ev.deltaX) { ev.currentTarget.scrollLeft += ev.deltaY; ev.preventDefault(); } } }, auswahl(m).map((a) => h(`button${R.istRivale(rl(), a.ids) ? '.rivale' : ''}`, { ...dran(gleich(a.ids, z.geg)), title: R.istRivale(rl(), a.ids) ? t('Rival') : null, onclick: () => { z.geg = a.ids; zeichne(); } }, h('span', null, a.ids.map((id) => foto(id, 'fb'))), h('b', null, namen(a.ids))))),
-        h(`div.zw2${m === 2 ? '.zwei' : ''}`, null, tagUndPartner(x).map((teil) => teil && h('div', null, teil))), h('div.ux', null, anfrageKnopf(x)))), hypeKarte(x, '.eng'), ertragKarte(x), rangKarte(7)));
+        h(`div.zw2${m === 2 ? '.zwei' : ''}`, null, tagUndPartner(x).map((teil) => teil && h('div', null, teil))), h(`div${praesentiert(x) ? '.zw3' : ''}`, null, praesentiert(x) && h('div', null, praesentiert(x)), h('div.ux', null, anfrageKnopf(x))))), hypeKarte(x, '.eng'), ertragKarte(x), rangKarte(7)));
   }
 
   function showmatches() {

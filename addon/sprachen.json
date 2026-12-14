@@ -1023,7 +1023,7 @@
   "fits": { "de": "passt", "es": "encaja", "pt": "cabe", "fr": "compatible", "ar": "مناسب" },
   "Special offer": { "de": "Sonderangebot", "es": "Oferta especial", "pt": "Oferta especial", "fr": "Offre spéciale", "ar": "عرض خاص" },
   "Break, no jobs": { "de": "Pause, keine Aufträge", "es": "Descanso, sin encargos", "pt": "Pausa, sem trabalhos", "fr": "Pause, pas de mission", "ar": "استراحة، لا مهام" },
-  "Your dates": { "de": "Deine Termine", "es": "Tus citas", "pt": "Seus compromissos", "fr": "Vos dates", "ar": "مواعيدك" },
+  "Your dates": { "de": "Deine Termine", "es": "Tus citas", "pt": "Sua agenda", "fr": "Vos dates", "ar": "مواعيدك" },
   "Job": { "de": "Auftrag", "es": "Encargo", "pt": "Trabalho", "fr": "Mission", "ar": "مهمة" },
   "Calendar": { "de": "Kalender", "es": "Calendario", "pt": "Calendário", "fr": "Calendrier", "ar": "التقويم" },
   "next {n} weeks": { "de": "nächste {n} Wochen", "es": "próximas {n} semanas", "pt": "próximas {n} semanas", "fr": "{n} prochaines semaines", "ar": "الأسابيع الـ {n} القادمة" },
