@@ -448,3 +448,11 @@ test('a respectful manager raises the chance by 5, the limit of 95 stays', () =>
   assert.equal(C(team({ leute: social, pause: true })), 70);
   assert.equal(C(team({ leute: social }), { rivalenListe: [33], partner: { ich: { plaetze: [{ st: 'laeuft', v: 'rivale' }] }, club: { plaetze: [] } } }), 95);
 });
+
+test('the season ends with its last tournament, also if that is a World Cup or a duel after the Worlds', () => {
+  const s = { currentDate: '2029-09-01', season: 3, events: [{ kind: 'worlds', startDate: '2029-09-17', endDate: '2029-09-24' }], duels: { events: [{ kind: 'finals', startDate: '2029-09-25', endDate: '2029-09-27' }] }, intl: { cups: [] } };
+  assert.equal(R.saisonEnde(s), '2029-09-27');
+  s.intl.cups.push({ season: 3, startDate: '2029-10-05', endDate: '2029-10-17' }, { season: 4, startDate: '2030-10-05', endDate: '2030-10-17' });
+  assert.equal(R.saisonEnde(s), '2029-10-17');
+  assert.equal(R.saisonEnde({ currentDate: '2029-09-01' }), '2029-09-01');
+});

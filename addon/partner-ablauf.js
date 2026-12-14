@@ -240,7 +240,7 @@ function erstelle({ R, P, MARKEN, engine, post, satz, t, log }) {
   }
 
   // ---- Special cases ----
-  const clubWechsel = (rl) => { rl.partner.club = { ...seite(), empf: null }; rl.partner.form.club = []; };
+  const clubWechsel = (_, rl) => { rl.partner.club = { ...seite(), empf: null }; rl.partner.form.club = []; };
   // The add-on was gone for more than a month: all dates move by the gap, nothing is paid for that time.
   function luecke(state, rl, tage) {
     if (tage <= 31) return;

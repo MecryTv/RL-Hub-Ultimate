@@ -933,3 +933,32 @@ test('benefits of partners in the daily work', () => {
   assert.deepEqual(hype('clip', 'clip'), [true, 40]);
   assert.deepEqual(hype('hype', 'ank'), [true, 50]);
 });
+
+test('if a showmatch is cancelled on its own morning, the day does not point to a match that is gone', () => {
+  let tag = null;
+  // The hub itself sends the opponent away while it moves on to the day.
+  const x = start((s, u) => { const { advance } = u.engine; s.fixtures = []; u.engine.advance = (...a) => { if (tag === R.plusTage(s.currentDate, 1)) spieler(s, 31).absence = { since: tag, until: tag }; return advance(...a); }; });
+  x.tu({ art: 'start' });
+  ohnePartner(x);
+  tag = R.plusTage(x.s.currentDate, 3);
+  const e = sicher(x, { art: 'show', ids: [31], partner: null, tag, bo: 5 });
+  while (R.plusTage(x.s.currentDate, 1) < tag) x.weiter();
+  assert.equal(e.st, 'accepted');
+  assert.deepEqual(x.weiter(), { stopped: 'rlhu' });
+  assert.equal(e.st, 'cancelled');
+});
+
+test('a fault in one part does not keep the others from noticing a new club', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  x.tu({ art: 'mans' });
+  assert.deepEqual(x.tu({ art: 'k-nimm', rolle: 'analyst', stufe: 0 }), { ok: true });
+  x.s.rlhu.mans = { tab: null };
+  x.s.rlhu.team.ziel = { event: R.gruppe(x.s).event.id, clubs: [99] };
+  x.s.userTeamId = 13;
+  spieler(x.s, x.s.userPlayerId).teamId = 13;
+  x.weiter();
+  assert.equal(x.s.rlhu.clubId, 13);
+  assert.ok(!x.s.rlhu.team.ziel.clubs.includes(99), 'the analyst starts again');
+  assert.ok(x.logs.length > 0);
+});

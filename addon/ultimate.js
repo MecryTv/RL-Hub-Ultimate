@@ -246,10 +246,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     if (rl.clubId === state.userTeamId) return;
     Object.assign(rl, { clubId: state.userTeamId, abst: R.ABST_START, wissen: {}, bekannt: stamm(state), campBonus: { rest: 0, events: [] } });
     if (rl.camp) campAbsagen(state, rl, 1, R.TEXT.weg.club);
-    ablauf.clubWechsel(rl);
-    mans.clubWechsel(state, rl);
-    liga.clubWechsel(state, rl);
-    if (rl.team) kanal.clubWechsel(rl);
+    // Each on its own: the new club is already noted, what is left out here would never be made up for.
+    for (const teil of [ablauf, mans, liga, rl.team && kanal]) if (teil) try { teil.clubWechsel(state, rl); } catch (e) { log(`Ultimate, new club: ${e.stack}`); }
   }
   // Checks everything that is still open against today. true: the player should have a look.
   function pruefen(state, rl) {
@@ -303,6 +301,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       try { if (tagEndet(state)) kanal.abend(state, state.rlhu); } catch (e) { log(`Ultimate, evening: ${e.stack}`); }
       r = alt.advance.call(this, state, rand, wie === 'next' ? 'day' : wie, ...rest);
       const neu = nachholen(state);
+      // The opponent of a showmatch can be gone since this morning, then there is no match to point to.
+      if (r.stopped === 'matchday' && !state.fixtures.some((f) => f.id === r.fixtureId)) return { stopped: 'rlhu' };
       if (r.stopped !== 'day') return r;
       if (neu) return { stopped: 'rlhu' };
     }

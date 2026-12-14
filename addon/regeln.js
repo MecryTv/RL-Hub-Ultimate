@@ -120,7 +120,8 @@ function freiAb(state, tag) {
   while ((s = sperre(state, tag))) tag = plusTage(s.bis, 1);
   return tag;
 }
-const saisonEnde = (state) => (state.events || []).map((e) => e.endDate || e.startDate).filter(Boolean).sort().pop() || state.currentDate;
+// The Worlds are not always the last thing: there are the finals of the duels, and a World Cup every other season.
+const saisonEnde = (state) => turniere({ ...state, intl: { cups: ((state.intl && state.intl.cups) || []).filter((c) => c.season == null || c.season === state.season) } }).map((e) => e.bis).sort().pop() || state.currentDate;
 const letzterTag = (state) => [plusTage(montag(state.currentDate), WOCHEN * 7 - 1), saisonEnde(state)].sort()[0];
 
 const belegt = (e) => OFFEN.includes(e.st) || e.st === 'played';

@@ -271,3 +271,65 @@ test('the season of the hub starts even if the league fails', () => {
   assert.equal(x.s.rlhu.heute, '2028-10-01');
   assert.ok(x.logs.length > 0);
 });
+
+// ---- Never stands still ----
+test('opened on a day without a match of mine, the league goes on', () => {
+  const ohneMich = (x, tag) => { spieler(x.s, ICH).absence = { until: tag }; };
+  for (const wann of ['tage', 'ko']) {
+    const x = bereit({ offen: false }), termine = bereit().l().termine, tag = termine[wann].find((d) => d > '2028-02-25');
+    x.bis(tag);
+    ohneMich(x, tag);
+    x.tu({ art: 'liga' });
+    const l = x.l(), n = termine[wann].indexOf(tag);
+    assert.equal(wann === 'ko' ? l.ko : l.tag, n + 1, `${wann}: calculated on the same day`);
+    assert.equal(l.offen, null);
+    let eigene = 0;
+    x.bis('2028-09-10', (fx) => { eigene++; x.engine.simulateFixture(x.s, fx, x.rand); });
+    if (wann === 'tage') assert.ok(eigene > 8, String(eigene));
+    assert.deepEqual([x.l().tag, x.l().ko], [14, 4]);
+    assert.deepEqual(x.logs, []);
+  }
+});
+
+test('a fault on one day is made up for on the next one, without counting anything twice', () => {
+  const x = bereit(), n = x.l().tag, tag = x.l().termine.tage[n], { tab } = x.l().div[1];
+  spieler(x.s, ICH).absence = { until: tag };
+  x.l().div[1].tab = null;
+  x.bis(tag);
+  assert.equal(x.l().tag, n);
+  x.l().div[1].tab = tab;
+  x.bis(R.plusTage(tag, 1));
+  assert.equal(x.l().tag, n + 1);
+  for (const d of x.l().div) for (const id of d.c) assert.equal(d.tab[id][0], n + 1);
+  x.bis('2028-09-10');
+  assert.deepEqual([x.l().tag, x.l().ko], [14, 4]);
+});
+
+test('a season that began without the add-on gets its league', () => {
+  for (const spaeter of ['2028-10-03', '2029-01-20']) {
+    const x = bereit();
+    x.bis('2028-09-10');
+    naechsteSaison(x.s);
+    x.s.currentDate = spaeter;
+    x.weiter();
+    const l = x.l();
+    assert.deepEqual([l.season, l.jahr], [3, 2029], spaeter);
+    assert.equal(einmal(l), 64);
+    assert.equal(l.titel.filter((t) => t.k === 'meister').length, 1, 'the title of the old season stays, once');
+    const n = l.termine.tage.filter((d) => d < x.s.currentDate).length;
+    assert.deepEqual([l.tag, l.neu], [n, n], spaeter);
+    let eigene = 0;
+    x.bis('2029-09-10', (fx) => { eigene++; x.engine.simulateFixture(x.s, fx, x.rand); });
+    assert.ok(eigene > 5, String(eigene));
+    assert.deepEqual([l.tag, l.ko], [14, 4]);
+    assert.deepEqual(x.logs, []);
+  }
+});
+
+test('never a league match on an evening that is already taken', () => {
+  const x = bereit(), tag = x.l().termine.tage[x.l().tag], n = x.l().tag;
+  x.s.rlhu.plan.push({ id: 900, art: 'scrim', st: 'played', tag, gegner: 13, bo: 3, fokus: 'team' });
+  x.bis(tag);
+  assert.equal(x.partie(), undefined);
+  assert.equal(x.l().tag, n + 1, 'calculated without me');
+});

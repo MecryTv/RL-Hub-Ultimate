@@ -192,7 +192,7 @@ function erstelle({ R, K, LEUTE, POSTS, post, satz, t, tweet, hype, log }) {
 
   // ---- Special cases ----
   // The staff belongs to the player and stays, only the opponents are others now.
-  const clubWechsel = (rl) => { rl.team.ziel = { event: null, clubs: [] }; };
+  const clubWechsel = (_, rl) => { rl.team.ziel = { event: null, clubs: [] }; };
   // The hub jumps to the preseason: running videos go on, choosing and editing wait for the player.
   // The payday of a month in between comes on the next day, when the hub has booked its own income.
   function sprung(state, rl) {
