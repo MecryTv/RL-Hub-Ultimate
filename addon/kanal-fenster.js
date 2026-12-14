@@ -30,7 +30,7 @@
   const C = () => S.career, rl = () => C().rlhu, kanal = () => rl().kanal, team = () => rl().team, heute = () => C().currentDate;
   const ich = () => R.spieler(C(), C().userPlayerId) || { name: '?' };
   const tagText = (tag, o = { day: 'numeric', month: 'long' }) => new Intl.DateTimeFormat(ort(), { ...o, timeZone: 'UTC' }).format(new Date(`${tag}T12:00Z`));
-  const prozent = (n) => h('bdi', { dir: 'ltr' }, new Intl.NumberFormat(ort(), { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1 }).format(n / 100));
+  const prozent = (n, vorzeichen = 'exceptZero') => h('bdi', { dir: 'ltr' }, new Intl.NumberFormat(ort(), { style: 'percent', signDisplay: vorzeichen, maximumFractionDigits: 1 }).format(n / 100));
   const plus = (n) => h('bdi', { dir: 'ltr' }, `+${n}`);
   // About: two digits are enough for a number nobody knows yet.
   const rund = (n) => { const s = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1); return zahl(Math.round(n / s) * s); };
@@ -204,7 +204,7 @@
 
   // ---- Agency: the staff ----
   const fakten = (r, p) => ({
-    cutter: () => [[t('Days per video'), zahl(p.tage)], [t('Views'), p.q === 1 ? t('normal') : prozent((p.q - 1) * 100)], [t('Share of the video money'), t('{n} %', { n: zahl(p.anteil) })]],
+    cutter: () => [[t('Days per video'), zahl(p.tage)], [t('Views'), p.q === 1 ? t('normal') : prozent((p.q - 1) * 100)], [t('Share of the video money'), prozent(p.anteil, 'auto')]],
     thumb: () => [[t('Views'), prozent((p.q - 1) * 100)]],
     social: () => [[t('Views'), prozent(p.werb)], [t('New followers a month'), prozent(p.fol)]],
     analyst: () => [[t('Opponents per tournament'), zahl(p.gegner)], [t('Strength against them'), plus(zahl(1))]],
