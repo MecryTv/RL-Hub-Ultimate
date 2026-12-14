@@ -71,7 +71,7 @@ function erstelle({ R, K, LEUTE, POSTS, post, satz, t, tweet, hype, log }) {
   }
   // A showmatch that has just been played. Only one in 30 days becomes a video.
   function show(state, rl, e, fx) {
-    const k = rl.kanal, stoff = K.person(rl, 'cutter') && !(k.showBis > fx.date) && K.stoff(state, [fx], { art: 'show', name: `${R.GASTGEBER} Showmatch`, modus: e.gegner.length });
+    const k = rl.kanal, stoff = K.person(rl, 'cutter') && !(k.showBis > fx.date) && K.stoff(state, [fx], { art: 'show', name: `${e.von || R.GASTGEBER} Showmatch`, modus: e.gegner.length });
     if (!stoff) return;
     k.showBis = R.plusTage(fx.date, K.SHOW_PAUSE);
     aufnehmen(rl, stoff, fx.date);

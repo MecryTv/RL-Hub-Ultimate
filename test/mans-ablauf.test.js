@@ -169,11 +169,11 @@ test('a won round: MMR of everybody, XP, rivalry, nothing else', () => {
   const x = bereit();
   x.los(3);
   const fx = x.partie(), [wir, sie] = x.m.offen.teams, felder = ['form', 'followers', 'morale', 'rating', 'season', 'potential', 'intl'];
-  const leute = () => JSON.stringify([...wir, ...sie].map((id) => felder.map((k) => spieler(x.s, id)[k]))), vorher = leute(), zaehler = JSON.stringify(x.s.rlhu.partner.zaehler), xp = spieler(x.s, ICH).strengthProgress, mmr = x.mmr(3, sie[0]), { abst } = x.s.rlhu;
+  const leute = () => JSON.stringify([...wir, ...sie].map((id) => felder.map((k) => spieler(x.s, id)[k]))), vorher = leute(), zaehler = { ...x.s.rlhu.partner.zaehler }, xp = spieler(x.s, ICH).strengthProgress, mmr = x.mmr(3, sie[0]), { abst } = x.s.rlhu;
   x.engine.simulateFixture(x.s, fx, x.rand);
   assert.equal(leute(), vorher);
   assert.ok(Math.abs(spieler(x.s, ICH).strengthProgress - xp - 0.02) < 1e-9, 'half the XP, simulated');
-  assert.equal(JSON.stringify(x.s.rlhu.partner.zaehler), zaehler);
+  assert.deepEqual(x.s.rlhu.partner.zaehler, { ...zaehler, mans: 1 }, 'only the rounds, for the tasks of the partners');
   assert.equal(x.s.rlhu.abst, abst);
   assert.deepEqual([x.s.news.length, x.s.social.posts.length, x.post().length], [0, 0, 0]);
   assert.ok(x.mmr(3) > 1040, 'the first rounds count more');

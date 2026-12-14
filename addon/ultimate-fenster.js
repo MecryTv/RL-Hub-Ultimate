@@ -24,7 +24,7 @@
   // ---- What is selected in the tab ----
   let ansicht = 'a';
   try { ansicht = localStorage.getItem('rlhu-showmatch') === 'b' ? 'b' : 'a'; } catch { /* no storage, then always the planner */ }
-  const z = { seite: 'scrims', tag: null, club: null, fokus: 'team', bo: 5, geg: null, sbo: 7, stag: null, partner: null, absage: null, woche: null, ort: 1 };
+  const z = { seite: 'scrims', tag: null, club: null, fokus: 'team', bo: 5, geg: null, sbo: 7, stag: null, partner: null, marke: null, absage: null, woche: null, ort: 1 };
   let laeuft = false, fehler = null, spiel = null;
 
   const C = () => S.career, rl = () => C().rlhu;
@@ -231,9 +231,12 @@
     const tage = Array.from({ length: R.WOCHEN * 7 }, (_, i) => R.plusTage(heute(), i + 2)).filter((tag) => R.planbar(s, rl(), tag, R.ABENDE.show) === null);
     if (!tage.includes(z.stag)) z.stag = tage.find((tag) => [0, 6].includes(new Date(`${tag}T12:00Z`).getUTCDay())) || tage[0] || null;
     const mit = modus() === 2 ? z.partner : null;
-    const entwurf = e || { art: 'show', gegner: z.geg, partner: mit, bo: z.sbo, tag: z.stag, aktionen: {} };
+    // Partners that could present it, each of them once a month
+    const marken = !e && z.stag && window.__rlhuSponsoren ? window.__rlhuSponsoren.praesentierbar(z.stag) : [], marke = marken.find(([k]) => k === z.marke) || [null, null];
+    z.marke = marke[0];
+    const entwurf = e || { art: 'show', gegner: z.geg, partner: mit, bo: z.sbo, tag: z.stag, aktionen: {}, ...(z.marke && { marke: marke[0], von: marke[1] }) };
     const abgelehnt = !e && [...rl().plan].reverse().find((x) => x.art === 'show' && gleich(x.gegner, z.geg) && x.st === 'declined' && R.tageBis(x.angefragt, heute()) <= 7);
-    return { e, entwurf, tage, partner, mit, abgelehnt, ertrag: R.showErtrag(s, rl(), entwurf, true), chance: R.showChance(s, rl(), z.geg, mit), rivale: R.istRivale(rl(), z.geg) };
+    return { e, entwurf, tage, partner, mit, marken, abgelehnt, ertrag: R.showErtrag(s, rl(), entwurf, true), chance: R.showChance(s, rl(), z.geg, mit), rivale: R.istRivale(rl(), z.geg) };
   }
   const modusWahl = () => wahl([[1, '1v1'], [2, '2v2']], modus(), (m) => { const a = auswahl(m)[0]; if (a) z.geg = a.ids; else window.showToast(t('Nobody is available for that right now.'), 'error'); });
 
@@ -244,6 +247,8 @@
     return [
       beschriftet(t('Day'), x.e ? h('div.seg', null, h('button', { disabled: true, ...dran(true) }, datum(x.e.tag))) : x.tage.length ? h('div.seg', null, wochenende.map((tag) => h('button', { ...dran(tag === z.stag), onclick: () => { z.stag = tag; zeichne(); } }, knapp(tag))), x.tage.length > wochenende.length && anderer) : h('p.leer', null, t('No free day with two evenings in the next five weeks.'))),
       modus() === 2 && beschriftet(t('Your partner'), wahl((x.e ? [x.e.partner] : x.partner).map((id) => [id, (spieler(id) || {}).name]), x.e ? x.e.partner : z.partner, (id) => { z.partner = id; }, !!x.e)),
+      (x.marken.length > 0 || (x.e && x.e.von)) && beschriftet(t('Presented by'), h('select.pv', { 'aria-label': t('Presented by'), 'data-f': 'marke', disabled: !!x.e, onchange: (ev) => { z.marke = ev.target.value || null; zeichne(); } },
+        x.e ? h('option', null, x.e.von) : [h('option', { value: '', selected: !z.marke }, t('Nobody')), x.marken.map(([k, name]) => h('option', { value: k, selected: k === z.marke }, t('{name}: +25 % fee, +10 % viewers', { name })))])),
     ];
   }
   function anfrageKnopf(x) {
@@ -251,8 +256,8 @@
       return [h('div.zl', null, stand(x.e), knoepfe(x.e)), h('p.hi', null, x.e.st === 'accepted' ? t('In your calendar on {date}.', { date: datum(x.e.tag) }) : t('{name} answers the next day.', { name: namen(x.e.gegner) }))];
     }
     const nein = x.abgelehnt && h('p.hi.ab', null, t('Declined'), ': ', t(R.TEXT.grund[x.abgelehnt.grund]));
-    return [x.abgelehnt && knoepfe(x.abgelehnt), nein, h('button.bt.haupt', { disabled: !z.stag || imMatch() || (modus() === 2 && z.partner == null), onclick: () => tu({ art: 'show', ids: z.geg, partner: x.mit, tag: z.stag, bo: z.sbo }) }, t('Ask for a showmatch')),
-      !nein && h('p.hi', null, t('{host} asks them. The answer comes the next day.', { host: R.GASTGEBER }))];
+    return [x.abgelehnt && knoepfe(x.abgelehnt), nein, h('button.bt.haupt', { disabled: !z.stag || imMatch() || (modus() === 2 && z.partner == null), onclick: () => tu({ art: 'show', ids: z.geg, partner: x.mit, tag: z.stag, bo: z.sbo, ...(z.marke && { marke: z.marke }) }) }, t('Ask for a showmatch')),
+      !nein && h('p.hi', null, t('{host} asks them. The answer comes the next day.', { host: x.entwurf.von || R.GASTGEBER }))];
   }
   function hypeKarte(x, klasse) {
     const an = x.e && x.e.st === 'accepted' && x.e.tag > heute(), getan = an && Object.values(x.e.aktionen).filter((tag) => tag === heute()).length >= (R.hat(rl(), 'aktion') ? 2 : 1);
@@ -328,7 +333,7 @@
     const tag = x.e ? x.e.tag : z.stag;
     return h('div.pb', null,
       h('section.k.po', null, seite(wir, 'pl'), seite(z.geg, 'pr'), h('div.dun'), unter(wir, s.userTeamId, 'nl'), unter(z.geg, (spieler(z.geg[0]) || {}).teamId, 'nr', x.rivale && h('span.ch.riv', null, t('Your rival'))),
-        h('div.pm', null, h('b.pt', { dir: 'ltr' }, `${R.GASTGEBER} Showmatch`.toUpperCase()), h('span', null, reihe(`${m}v${m}`, t('Best of {n}', { n: x.e ? x.e.bo : z.sbo }), tag && datum(tag))),
+        h('div.pm', null, h('b.pt', { dir: 'ltr' }, `${x.entwurf.von || R.GASTGEBER} Showmatch`.toUpperCase()), h('span', null, reihe(`${m}v${m}`, t('Best of {n}', { n: x.e ? x.e.bo : z.sbo }), tag && datum(tag))),
           h('div.tl', { dir: 'ltr' }, werte.map(([name, a, c, f]) => [h(`b${a < c ? '.matt' : ''}`, null, f(a)), h('span', null, name), h(`b${c < a ? '.matt' : ''}`, null, f(c))]), h('b', null, rek(zeileVon('ich'))), h('span', null, t('Showmatches')), h('b', null, rek(zeileVon(m === 1 ? z.geg[0] : (spieler(z.geg[0]) || {}).teamId)))),
           h('div.lb.zl', null, t('Rivalry'), h('b', null, t('{n} of 100', { n: zahl(R.rivalitaet(rl(), z.geg)) }))), balken(R.rivalitaet(rl(), z.geg), '.heiss'),
           h(`span.ch.gross.${gesperrt() ? 'ab' : x.e ? STAND[x.e.st][1] : 'neu'}`, null, gesperrt() ? t('Locked: {event}', { event: gesperrt().name }) : x.e ? (x.e.st === 'accepted' ? t('In your calendar on {date}.', { date: datum(x.e.tag) }) : t('Waiting')) : t('{n} chance to accept', { n: prozent(x.chance) })))),
@@ -473,7 +478,7 @@
   // The name of a match of ours, null if it is one of the hub's.
   function partieName(fx) {
     const e = eintrag(fx);
-    if (e) return e.art === 'show' ? `${R.GASTGEBER} Showmatch` : t('Scrim');
+    if (e) return e.art === 'show' ? `${e.von || R.GASTGEBER} Showmatch` : t('Scrim');
     return fx && fx.rlhu != null ? Object.values(seiten).map((s) => s.partieName(fx)).find(Boolean) || null : null;
   }
   huelle('compOf', (alt, fx) => { const name = partieName(fx); return name ? { name, kind: 'duel' } : alt(); });

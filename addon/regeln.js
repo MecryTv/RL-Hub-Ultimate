@@ -38,7 +38,12 @@ const TON = { callout: 2, cocky: 1, respect: -1 };
 const TON_ANDERE = 0.75;
 const ZOFF_MAX = 10;
 const ZOFF_WOCHE = 0.9;
-const STAND = 4; // version of state.rlhu
+const STAND = 5; // version of state.rlhu
+// Points from which a brand knows me, is a regular and can have me as its ambassador, and what that adds to the money (sponsoren.js).
+const BEZIEHUNG = [0, 2, 6, 12];
+const MEHR = [0, 0, 0.1, 0.25];
+// A partner that presents a showmatch
+const PRAESENTIERT = { gage: 1.25, zuschauer: 1.1 };
 // Bootcamps: price, chemistry, knowledge about every club of the group, XP, tournaments with extra strength
 const CAMPS = [{ preis: 5000, abst: 20, wissen: 0, xp: 200, st: 0 }, { preis: 30000, abst: 40, wissen: 20, xp: 500, st: 1 }, { preis: 60000, abst: 60, wissen: 40, xp: 1000, st: 2 }];
 const CAMP_PAUSE = 28; // days between two of them
@@ -85,8 +90,13 @@ function wuerfel(...teile) {
   };
 }
 
-// Does a running partner of the player or the club bring this benefit? (partner.js, marken.js)
-const hat = (rl, vorteil) => !!(rl && rl.partner) && [rl.partner.ich, rl.partner.club].some((x) => x.plaetze.some((v) => v && v.st === 'laeuft' && v.v === vorteil));
+// Does a running partner of the player or the club bring this benefit, or a brand the player is ambassador of? (partner.js, marken.js, sponsoren.js)
+const hat = (rl, vorteil) => !!(rl && rl.partner) && ([rl.partner.ich, rl.partner.club].some((x) => x.plaetze.some((v) => v && v.st === 'laeuft' && v.v === vorteil)) || ((rl.sponsor || {}).botschafter || []).some((b) => b.v === vorteil));
+// How well a brand knows the player: 0 new, 1 known, 2 regular, 3 ambassador
+function stufe(rl, k) {
+  const { marken, botschafter } = (rl && rl.sponsor) || { marken: {}, botschafter: [] }, p = (marken[k] || {}).p || 0;
+  return botschafter.some((b) => b.k === k) ? 3 : p >= BEZIEHUNG[2] ? 2 : p >= BEZIEHUNG[1] ? 1 : 0;
+}
 // In careers without the real economy the hub multiplies its own prizes by 30.
 const geldMal = (state) => (state.economy === 'real' ? 1 : 30);
 const abendeWoche = (rl) => ABENDE_WOCHE + (hat(rl, 'abende') ? 1 : 0);
@@ -118,7 +128,7 @@ function turniere(state) {
   const duelle = ((state.duels && state.duels.events) || []).filter((e) => !e.skipped && (e.kind === 'finals' || e.regionId === region));
   return [
     ...(state.events || []).map((e) => ({ art: e.kind, e })), ...duelle.map((e) => ({ art: 'duel', e })), ...((state.intl && state.intl.cups) || []).map((e) => ({ art: 'cup', e })),
-  ].filter(({ e }) => e.startDate).map(({ art, e }) => ({ art, name: e.name, von: e.startDate, bis: e.endDate || e.startDate })).sort((a, b) => a.von.localeCompare(b.von));
+  ].filter(({ e }) => e.startDate).map(({ art, e }) => ({ art, name: e.name, von: e.startDate, bis: e.endDate || e.startDate, aus: e.stage === 'done', mit: ['duel', 'cup'].includes(art) || !Array.isArray(e.field) ? null : e.field.includes(state.userTeamId) })).sort((a, b) => a.von.localeCompare(b.von));
 }
 const sperre = (state, tag) => turniere(state).find((t) => tag >= t.von && tag <= t.bis) || null;
 function freiAb(state, tag) {
@@ -394,7 +404,7 @@ function seitenName(state, fx, clubId) {
   return namen.length > 2 ? { name: `Team ${namen[0]}`, abbrev: tafelName(namen.slice(0, 1)) } : { name: namen.join(' & '), abbrev: tafelName(namen) };
 }
 // What a match of ours is called in the cards between two games. null for all others.
-const partieArt = (fx) => (fx && fx.rlhu != null ? { showmatch: `${GASTGEBER} Showmatch`, scrim: 'Scrim', league: 'Ultimate League', mans: `${2 * fx.teamSize} Mans` }[fx.stage] || null : null);
+const partieArt = (fx) => (fx && fx.rlhu != null ? { showmatch: `${fx.von || GASTGEBER} Showmatch`, scrim: 'Scrim', league: 'Ultimate League', mans: `${2 * fx.teamSize} Mans` }[fx.stage] || null : null);
 
 // Until the day before, a showmatch also on the day itself, until its first game.
 const absagbar = (state, e) => OFFEN.includes(e.st) && (e.tag > state.currentDate
@@ -419,10 +429,10 @@ const hype = (e, rl) => Math.min(100, (e.basis ?? (OFFEN[1] === e.st || e.st ===
 
 function showErtrag(state, rl, e, selbst = true) {
   const ich = (spieler(state, state.userPlayerId) || {}).followers || 0;
-  const zuschauer = Math.round((follower(state, unsere(state, e.partner)) + follower(state, e.gegner)) * 0.035 * (hat(rl, 'zuschauer') ? 1.2 : 1) * (0.5 + hype(e, rl) / 100) * (1 + rivalitaet(rl, e.gegner) / 200) * (e.gegner.length === 2 ? 1.25 : 1) * (SHOW_LAENGE[e.bo] ?? 1));
+  const zuschauer = Math.round((follower(state, unsere(state, e.partner)) + follower(state, e.gegner)) * 0.035 * (hat(rl, 'zuschauer') ? 1.2 : 1) * (e.marke ? PRAESENTIERT.zuschauer : 1) * (0.5 + hype(e, rl) / 100) * (1 + rivalitaet(rl, e.gegner) / 200) * (e.gegner.length === 2 ? 1.25 : 1) * (SHOW_LAENGE[e.bo] ?? 1));
   const neu = (anteil) => Math.round(Math.min(ich * 0.05 + 1000, zuschauer * anteil) * (selbst ? 1 : 0.5));
   const mal = geldMal(state), grund = zuschauer * ERTRAG.gage, rund = (n) => Math.round(n / 100) * 100, mehr = hat(rl, 'follower') ? 1.15 : 1;
-  const gage = rund(grund * (hat(rl, 'gage') ? 1.5 : 1)), praemie = rund(grund) * ERTRAG.praemie * (hat(rl, 'praemie') ? 2 : 1);
+  const gage = rund(grund * (hat(rl, 'gage') ? 1.5 : 1) * (e.marke ? PRAESENTIERT.gage : 1)), praemie = rund(grund) * ERTRAG.praemie * (hat(rl, 'praemie') ? 2 : 1);
   return {
     zuschauer, sieg: { follower: neu(ERTRAG.sieg * mehr), geld: (gage + praemie) * mal },
     niederlage: { follower: neu(ERTRAG.niederlage * mehr * (hat(rl, 'trost') ? 2.5 : 1)), geld: gage * mal },
@@ -483,7 +493,7 @@ function pruefe(state, e) {
 }
 
 module.exports = {
-  GASTGEBER, ABST_START, RIVALE_SHOW, RIVALE_WORT, TEXT, LAENGE, FOKUS, STUFEN, HYPE, ABENDE, ABENDE_WOCHE, WOCHEN, OFFEN, GRUENDE,
+  GASTGEBER, BEZIEHUNG, MEHR, stufe, ABST_START, RIVALE_SHOW, RIVALE_WORT, TEXT, LAENGE, FOKUS, STUFEN, HYPE, ABENDE, ABENDE_WOCHE, WOCHEN, OFFEN, GRUENDE,
   plusTage, tageBis, montag, zufall, wuerfel, spieler, club, meinClub, kader, staerke, partner, aufstellung, fehlt, verfuegbar,
   turniere, sperre, freiAb, saisonEnde, letzterTag, abende, planbar, hat, geldMal, abendeWoche, CAMPS, CAMP_PAUSE, CAMP_VERTRAUEN, campPreis, campWochen, campErtrag, abwesend,
   gruppe, scrimClubs, laune, scrimChance, scrimErtrag, bonusStufe, bonus, vorbereitet,

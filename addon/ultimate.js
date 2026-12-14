@@ -7,6 +7,7 @@ const { MARKEN } = require('./marken.js');
 const P = require('./partner.js')(R, MARKEN);
 const M = require('./mans.js')(R);
 const L = require('./liga.js')(R);
+const Sp = require('./sponsoren.js')(R, MARKEN);
 const { erstelle } = require('./partner-ablauf.js');
 const { LEUTE, POSTS } = require('./leute.js');
 const K = require('./kanal.js')(R, LEUTE);
@@ -88,7 +89,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
     const e = eintrag(state, fx.rlhu);
     if (!e) return mans.zustaendig(state, state.rlhu, fx) || liga.zustaendig(state, state.rlhu, fx);
     return {
-      geheim: e.art === 'scrim', titel: e.art === 'scrim' ? 'SCRIM' : `${R.GASTGEBER} SHOWMATCH`.toUpperCase(),
+      geheim: e.art === 'scrim', titel: e.art === 'scrim' ? 'SCRIM' : `${e.von || R.GASTGEBER} SHOWMATCH`.toUpperCase(),
       // The tab has promised these numbers. The match changes the followers they are based on.
       vorher: () => e.art === 'show' && { selbst: R.showErtrag(state, state.rlhu, e, true), simuliert: R.showErtrag(state, state.rlhu, e, false) },
       fertig: (ertrag) => werten(state, e, fx, ertrag), aus: () => { e.st = 'cancelled'; },
@@ -105,7 +106,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
   function zusagen(state, e) {
     if (e.art === 'show') e.basis = R.hypeStart(state.rlhu);
     e.st = 'accepted';
-    neuePartie(state, { rlhu: e.id, date: e.tag, bestOf: e.bo, stage: e.art === 'scrim' ? 'scrim' : 'showmatch', ...aufstellen(state, e) });
+    neuePartie(state, { rlhu: e.id, ...(e.von && { von: e.von }), date: e.tag, bestOf: e.bo, stage: e.art === 'scrim' ? 'scrim' : 'showmatch', ...aufstellen(state, e) });
   }
   function neuePartie(state, felder) {
     const fx = { id: state.nextId++, kickoff: true, ...felder, played: false, overtime: false, userPlayed: false, homeWins: 0, awayWins: 0, homeGoals: 0, awayGoals: 0, games: [], scorerIds: [], assistIds: [], mvpId: -1 };
@@ -191,14 +192,33 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       kanal.anlegen(state, rl);
       rl.v = 4;
     }
+    if (rl.v < 5) {
+      sponsoren.anlegen(state, rl);
+      rl.v = 5;
+    }
   }
   // Without the add-on time went on. Partners wait for it.
-  function luecke(state, rl) { if (rl.partner) ablauf.luecke(state, rl, R.tageBis(rl.partner.heute || rl.heute, state.currentDate)); }
+  function luecke(state, rl) {
+    if (!rl.partner) return;
+    const tage = R.tageBis(rl.partner.heute || rl.heute, state.currentDate);
+    ablauf.luecke(state, rl, tage);
+    sponsoren.luecke(state, rl, tage);
+  }
   // Before anything else uses our data: a time without the add-on, an older version, a new club.
-  const ABGLEICH = [luecke, (state, rl) => { if (rl.team) kanal.luecke(state, rl); }, anpassen, clubWechsel];
+  const ABGLEICH = [luecke, (state, rl) => { if (rl.team) kanal.luecke(state, rl); }, anpassen, clubWechsel, (state, rl) => sponsoren.angleichen(state, rl)];
 
-  // ---- Partners ----
-  const ablauf = erstelle({ R, P, MARKEN, engine, post, satz, t, log });
+  // ---- Sponsors: partners, jobs, relationship ----
+  const sponsoren = require('./sponsoren-ablauf.js').erstelle({ R, P, S: Sp, MARKEN, engine, post, satz, t, tweet: alt.postTweet, mansDa: (state) => !!M.region(state), log });
+  const ablauf = erstelle({ R, P, MARKEN, engine, post, satz, t, log, sp: sponsoren });
+  // The hub also fills up its offers when a career is loaded.
+  if (typeof engine.refreshMediaOffers === 'function') {
+    const { refreshMediaOffers } = engine;
+    engine.refreshMediaOffers = function (state, ...rest) {
+      const r = refreshMediaOffers.call(this, state, ...rest);
+      try { if (aktiv(state)) sponsoren.angleichen(state, state.rlhu); } catch (e) { log(`Ultimate, jobs: ${e.stack}`); }
+      return r;
+    };
+  }
 
   // ---- Video channel and own staff ----
   const kanal = kanalAblauf.erstelle({ R, K, LEUTE, POSTS, post, satz, t, tweet: alt.postTweet, hype: hypen, log });
@@ -280,6 +300,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       if (R.montag(rl.heute) === rl.heute) versuch(() => woche(state, rl, rl.heute));
       versuch(() => camp(state, rl, rl.heute));
       versuch(() => ablauf.tag(state, rl, rl.heute));
+      versuch(() => sponsoren.tag(state, rl, rl.heute));
       if (rl.liga) versuch(() => liga.tag(state, rl, rl.heute));
       if (rl.mans) versuch(() => mans.tag(state, rl, rl.heute));
       versuch(() => kanal.tag(state, rl, rl.heute));
@@ -332,7 +353,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       clubWechsel(state, rl);
       if (rl.camp) campAbsagen(state, rl, 1, R.TEXT.weg.season);
       versuch(() => liga.neueSaison(state, rl));
-      while (rl.heute < state.currentDate) { rl.heute = R.plusTage(rl.heute, 1); ablauf.tag(state, rl, rl.heute); if (rl.liga) versuch(() => liga.tag(state, rl, rl.heute)); if (rl.mans) versuch(() => mans.tag(state, rl, rl.heute)); }
+      while (rl.heute < state.currentDate) { rl.heute = R.plusTage(rl.heute, 1); ablauf.tag(state, rl, rl.heute); versuch(() => sponsoren.tag(state, rl, rl.heute)); if (rl.liga) versuch(() => liga.tag(state, rl, rl.heute)); if (rl.mans) versuch(() => mans.tag(state, rl, rl.heute)); }
       rl.heute = state.currentDate;
       rl.partner.serien = [];
       rl.campBonus.events = [];
@@ -364,8 +385,16 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       if (news) state.news = still.news;
       if (headlines) state.headlines = still.headlines;
     }
-    if (fx.played && !gespielt) try { if (fx.forfeited) aus(); else fertig(ertrag); } catch (fehler) { log(`Ultimate, result: ${fehler.stack}`); }
+    if (fx.played && !gespielt) try { if (fx.forfeited) aus(); else { fertig(ertrag); gezaehlt(state, fx); } } catch (fehler) { log(`Ultimate, result: ${fehler.stack}`); }
     return ergebnis;
+  }
+  // What counts for the tasks of the partners
+  function gezaehlt(state, fx) {
+    const gewonnen = (fx.homeId === state.userTeamId) === (fx.homeWins > fx.awayWins);
+    if (fx.stage === 'mans') sponsoren.zaehle(state, state.rlhu, 'mans');
+    if (fx.stage === 'league' && gewonnen) sponsoren.zaehle(state, state.rlhu, 'liga');
+    if (fx.stage === 'scrim' && gewonnen) sponsoren.zaehle(state, state.rlhu, 'scrimsiege');
+    if (fx.stage === 'showmatch') sponsoren.show(state, state.rlhu, (eintrag(state, fx.rlhu) || {}).marke, gewonnen);
   }
   function werten(state, e, fx, ertrag) {
     const rl = state.rlhu, selbst = !!fx.userPlayed, [wir, sie] = fx.homeId === state.userTeamId ? [fx.homeWins, fx.awayWins] : [fx.awayWins, fx.homeWins];
@@ -399,7 +428,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
     e.ertrag = { ...x, zuschauer: alle.zuschauer };
     try { kanal.show(state, rl, e, fx); } catch (fehler) { log(`Ultimate, channel: ${fehler.stack}`); }
     post(state, satz('Showmatch against {name}: {a}-{b}', werte), satz('{n} viewers, {f} new followers and {m}.', { n: alle.zuschauer, f: x.follower, m: x.geld }));
-    const schlagzeile = { me: ich(state).name, name: werte.name, a: Math.max(wir, sie), b: Math.min(wir, sie), host: R.GASTGEBER, n: alle.zuschauer, bo: e.bo };
+    const schlagzeile = { me: ich(state).name, name: werte.name, a: Math.max(wir, sie), b: Math.min(wir, sie), host: e.von || R.GASTGEBER, n: alle.zuschauer, bo: e.bo };
     alt.pushNews(state, eigene(state, fx, 'news'), { category: 'result', playerId: state.userPlayerId, teamId: state.userTeamId, ...nachricht(state, { headline: [satz(gewonnen ? '{me} wins the {host} showmatch against {name} {a}-{b}' : '{me} loses the {host} showmatch against {name} {b}-{a}', schlagzeile)], body: [satz('{n} people watched the best of {bo}.', schlagzeile)] }) });
   }
   // Own random numbers, so that our matches do not shift the ones of the hub.
@@ -495,7 +524,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
   function hypen(state, rl, e, was) {
     e.aktionen[was] = state.currentDate;
     if (was === 'clip' && R.hat(rl, 'clip')) e.extra = 10;
-    const werte = { name: name(state, e), date: datum(e.tag), n: e.bo, host: R.GASTGEBER };
+    const werte = { name: name(state, e), date: datum(e.tag), n: e.bo, host: e.von || R.GASTGEBER };
     if (was === 'stream') alt.grantXp(state, XP_STREAM * (R.hat(rl, 'stream') ? 3 : 1));
     else alt.postTweet(state, t({ ank: 'Showmatch against {name} on {date}. Best of {n}, hosted by {host}. Be there!', wort: 'I heard you, {name}. We settle it on the pitch.', clip: 'Found a clip from our last match, {name}. Ready for the next one?' }[was], werte));
     if (was === 'wort') for (const g of e.gegner) rl.extra[g] = (rl.extra[g] || 0) + R.RIVALE_WORT;
@@ -516,11 +545,12 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       if (fokus === 'kick' && kickoffCalls.STRATS.every((s) => kickoffCalls.isLearned(state, s))) return nein(GEHT_NICHT);
       return anfrage(state, rl, { art: 'scrim', gegner: club, tag, bo, fokus, chance: R.scrimChance(state, rl, club, tag) });
     },
-    show(state, rl, { ids, partner, tag, bo }) {
+    show(state, rl, { ids, partner, tag, bo, marke }) {
       const passt = Array.isArray(ids) && ids.every((id) => R.gegnerMoeglich(state, id))
         && (ids.length === 1 ? partner == null : ids.length === 2 && R.duo(state, R.spieler(state, ids[0]).teamId).join() === ids.join() && R.partner(state, tag).includes(partner));
       if (!istTag(tag) || !Object.hasOwn(R.SHOW_LAENGE, bo) || !passt || !R.showFrei(state, rl, ids)) return nein(GEHT_NICHT);
-      return anfrage(state, rl, { art: 'show', gegner: ids, partner: partner ?? null, tag, bo, aktionen: {}, chance: R.showChance(state, rl, ids, partner ?? null) });
+      if (marke != null && !Sp.praesentierbar(rl, tag).includes(marke)) return nein(GEHT_NICHT);
+      return anfrage(state, rl, { art: 'show', ...(marke != null && { marke, von: MARKEN[marke].n }), gegner: ids, partner: partner ?? null, tag, bo, aktionen: {}, chance: R.showChance(state, rl, ids, partner ?? null) });
     },
     weg(state, rl, { id, warum }) {
       const e = eintrag(state, id), zugesagt = e && e.st === 'accepted', preis = zugesagt && e.art === 'show' ? R.absage(state, rl, warum) : {};
@@ -529,6 +559,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       streichen(state, e, null);
       if (zugesagt && e.art === 'show') {
         ich(state).followers -= preis.ab;
+        sponsoren.abgesagt(state, rl, e.marke);
         if (warum === 'krank') rl.krank = state.currentDate;
         for (const g of e.gegner) {
           if (preis.sauer) rl.strafe[`p${g}`] = R.plusTage(state.currentDate, preis.sauer);
@@ -572,7 +603,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       return { ok: true };
     },
     ...Object.fromEntries(Object.entries({ ...ablauf.aktionen, ...mans.aktionen, ...liga.aktionen }).map(([art, f]) => [art, (state, rl, daten) => (f(state, rl, daten) ? { ok: true } : nein(GEHT_NICHT))])),
-    ...Object.fromEntries(Object.entries(kanal.aktionen).map(([art, f]) => [art, (state, rl, daten) => { const a = f(state, rl, daten); return a === true ? { ok: true } : nein(a || GEHT_NICHT); }])),
+    ...Object.fromEntries(Object.entries({ ...kanal.aktionen, ...sponsoren.aktionen }).map(([art, f]) => [art, (state, rl, daten) => { const a = f(state, rl, daten); return a === true ? { ok: true } : nein(a || GEHT_NICHT); }])),
   };
   engine.setDayNote = function (state, tag, text, ...rest) {
     merke(state);

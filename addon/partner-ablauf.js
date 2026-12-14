@@ -3,7 +3,8 @@
 // Everything is in rl.partner. Money is only touched after the entry has been changed, so nothing is ever paid twice.
 // "letztes" is the line above the contracts: a text key with raw values (m money, n number, date), the window translates it.
 
-function erstelle({ R, P, MARKEN, engine, post, satz, t, log }) {
+// sp is the relationship with the brands (sponsoren-ablauf.js), it hears about money, new contracts and how they end.
+function erstelle({ R, P, MARKEN, engine, post, satz, t, log, sp }) {
   const ANGEBOTE = 3; // open at the same time, per side
   const WOCHE = 0.4; // chance of a new offer on a Monday
   const seite = () => ({ plaetze: [null, null, null], angebote: [], pause: {}, letztes: null });
@@ -102,7 +103,7 @@ function erstelle({ R, P, MARKEN, engine, post, satz, t, log }) {
 
   // ---- Money ----
   function zahlen(state, s, betrag, k) {
-    if (s === 'ich') { if (state.wallet) state.wallet.balance += betrag; return; }
+    if (s === 'ich') { if (state.wallet) state.wallet.balance += betrag; sp.verdient(state, state.rlhu || {}, betrag); return; }
     const c = club(state);
     if (!c) return;
     c.budget = (c.budget || 0) + betrag;
@@ -139,11 +140,13 @@ function erstelle({ R, P, MARKEN, engine, post, satz, t, log }) {
     const x = rl.partner[s], i = P.freierPlatz(rl, o.k);
     x.plaetze[i] = vertrag(state, rl, s, o, stufe, 0, tag);
     x.angebote = x.angebote.filter((a) => a !== o);
+    if (s === 'ich') sp.neuerVertrag(state, rl, x.plaetze[i], tag);
     return i;
   }
   function verlaengern(state, rl, s, i, stufe, tag) {
     const v = rl.partner[s].plaetze[i];
     rl.partner[s].plaetze[i] = vertrag(state, rl, s, v.neu, stufe, v.r + 1, tag);
+    if (s === 'ich') sp.neuerVertrag(state, rl, rl.partner[s].plaetze[i], tag);
   }
   // true: one of the player's contracts has ended
   function beenden(state, rl, s, v, tag) {
@@ -159,6 +162,7 @@ function erstelle({ R, P, MARKEN, engine, post, satz, t, log }) {
     if (stand < v.ziel.n) {
       Object.assign(v, { st: 'verfehlt', bis, neu: null, erreicht: stand });
       ruhe(rl, s, v.k, tag, P.PAUSE.verfehlt);
+      if (meins) sp.punkte(state, rl, v.k, 'verfehlt');
       merke(rl, s, tag, '{name} does not continue. There is no bonus, the monthly pay stays.', { name: n });
       if (meins) post(state, satz('{name} does not continue', { name: n }), satz('You missed the goal, so there is no bonus. You keep the monthly pay, and the place is free again.'));
       else post(state, satz('{club} misses the goal of {name}', { club: verein, name: n }), satz('There is no bonus. The place is free again.'));
@@ -168,6 +172,7 @@ function erstelle({ R, P, MARKEN, engine, post, satz, t, log }) {
     Object.assign(v, { st: 'geschafft', bis, neu: weiter ? verlaengerung(state, rl, v, tag) : null, erreicht: stand });
     if (!weiter) ruhe(rl, s, v.k, tag, P.PAUSE.nein);
     zahlen(state, s, betrag, v.k);
+    if (meins) sp.punkte(state, rl, v.k, 'ziel');
     merke(rl, s, tag, 'Goal of {name} reached, {m} bonus.', { name: n, m: betrag });
     if (meins) post(state, satz('Goal reached: {m} from {name}', { name: n, m: betrag }), weiter ? satz('They would like to stay and pay more. You can answer under Sponsors in the agency within 14 days.') : satz('That was the last extension. The place is free again.'));
     else post(state, satz('{club} reaches the goal of {name}', { club: verein, name: n }), satz('The bonus of {m} goes to the club.', { m: betrag }));
@@ -210,7 +215,7 @@ function erstelle({ R, P, MARKEN, engine, post, satz, t, log }) {
     schritt('coach', () => { trainerWoche(state, rl, heute); });
     for (const s of ['ich', 'club']) {
       schritt('new offer', () => {
-        if (pt[s].angebote.length >= ANGEBOTE || wurf(state, 'woche', s, heute) >= WOCHE) return false;
+        if (pt[s].angebote.length >= ANGEBOTE || wurf(state, 'woche', s, heute) >= (s === 'ich' ? Math.min(0.9, WOCHE * (((rl.sponsor || {}).berater || {}).bids || 1)) : WOCHE)) return false;
         const o = neuesAngebot(state, rl, s, heute, P.kandidaten(state, rl, s, heute), 'woche');
         if (!o) return false;
         const werte = { name: name(o.k), club: (club(state) || {}).name, m: o.lohn };
@@ -284,7 +289,7 @@ function erstelle({ R, P, MARKEN, engine, post, satz, t, log }) {
       const x = rl.partner.ich, v = x.plaetze[platz], heute = state.currentDate;
       if (!v) return false;
       x.plaetze[platz] = null;
-      if (v.st === 'laeuft') { ruhe(rl, 'ich', v.k, heute, P.PAUSE.verfehlt); merke(rl, 'ich', heute, 'You have ended the contract with {name}. No bonus, and they will not be back for half a year.', { name: name(v.k) }); return true; }
+      if (v.st === 'laeuft') { ruhe(rl, 'ich', v.k, heute, P.PAUSE.verfehlt); sp.punkte(state, rl, v.k, 'ende'); merke(rl, 'ich', heute, 'You have ended the contract with {name}. No bonus, and they will not be back for half a year.', { name: name(v.k) }); return true; }
       if (v.neu) ruhe(rl, 'ich', v.k, heute, P.PAUSE.nein);
       merke(rl, 'ich', heute, 'The place of {name} is free again.', { name: name(v.k) });
       return true;
