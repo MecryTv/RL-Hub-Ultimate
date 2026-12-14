@@ -40,7 +40,14 @@ function hubModul(name) {
   return datei && Module._cache[datei].loaded ? Module._cache[datei].exports : null;
 }
 
-// The hub also loads the same page invisibly for its match cards. Only the main window has "version".
+// The folder of the hub itself.
+function hubOrdner() {
+  const ende = path.normalize('engine/league.js').toLowerCase(), datei = Object.keys(Module._cache).find((k) => k.toLowerCase().endsWith(path.sep + ende));
+  return datei && path.dirname(path.dirname(datei));
+}
+
+// The hub also loads the same page invisibly for its match cards. Only the main window has "version", and only the cards between two games have "card".
+const istKarte = (wc) => !wc.isDestroyed() && /renderer[\\/]index\.html\?.*\bcard=/.test(wc.getURL());
 const istHauptfenster = (wc) => !wc.isDestroyed() && /renderer[\\/]index\.html\?.*\bversion=/.test(wc.getURL());
 
 // ui.js, profil.js and ultimate-fenster.js each contain one function that is called in the hub window.
@@ -49,13 +56,16 @@ function fensterTeile(ordner, daten, ultimate = true) {
   const modul = (name) => `(() => { const module = { exports: {} }; ${lies(name)}; return module.exports; })()`;
   // Every part has its own prefix for class names, otherwise their styles get in each other's way.
   const bausteine = (vorsilbe) => `(${lies('bausteine.js')})(${lies('sprachen.json')}, '${vorsilbe}')`;
+  const partie = (nurKarte) => `(${lies('partie-fenster.js')})({ regeln: ${modul('regeln.js')}, spielerkarte: ${modul('spielerkarte.js')}.spielerkarte, nurKarte: ${nurKarte} })`;
   return {
+    karte: ultimate ? partie(true) : null,
     css: ['ui', 'profil', 'ultimate', 'mans', 'liga', 'partner', 'kanal', 'wiki'].map((name) => lies(`${name}.css`)).join(''),
     skripte: [
       `(${lies('ui.js')})(${JSON.stringify(daten)})`,
       `(${lies('profil.js')})({ karriere: ${modul('karriere.js')}, bausteine: ${bausteine('rlhu-')} })`,
       // Only together with their part in the main process.
       ...(ultimate ? [
+        partie(false),
         // Before the tab, which shows the page only if it is there.
         `(${lies('wiki-fenster.js')})({ wiki: ${modul('wiki.js')}, regeln: ${modul('regeln.js')}, bausteine: ${bausteine('rlhu-w-')} })`,
         `(() => { const regeln = ${modul('regeln.js')}; (${lies('ultimate-fenster.js')})({ regeln, bausteine: ${bausteine('rlhu-u-')}, seiten: { mans: [${lies('mans-fenster.js')}, ${modul('mans.js')}(regeln)], liga: [${lies('liga-fenster.js')}, ${modul('liga.js')}(regeln)] } }); })()`,
@@ -80,7 +90,7 @@ function eigenerName(ordner, installation, exe, dev) {
 
 function fensterErweitern(ordner, daten, ultimate, name, log) {
   const { app, BrowserWindow } = require('electron');
-  const { css, skripte } = fensterTeile(ordner, daten, ultimate);
+  const { css, skripte, karte } = fensterTeile(ordner, daten, ultimate);
   const einhaengen = (win) => {
     const wc = win.webContents;
     const laden = () => {
@@ -90,6 +100,8 @@ function fensterErweitern(ordner, daten, ultimate, name, log) {
       for (const js of skripte) wc.executeJavaScript(`${js};0`).catch((e) => log(`Hub window: ${e.message}`));
     };
     wc.on('did-finish-load', laden);
+    // Before the hub looks whether the card is ready.
+    if (karte) wc.on('dom-ready', () => { if (istKarte(wc)) wc.executeJavaScript(`${karte};0`).catch((e) => log(`Match card: ${e.message}`)); });
     if (!wc.isLoading()) laden();
   };
   BrowserWindow.getAllWindows().forEach(einhaengen);
@@ -165,8 +177,10 @@ function start(ordner, log) {
   let ultimate = false;
   funktionen([
     ['Ultimate tab', () => {
+      const hub = hubOrdner(), bilder = hub && require('./spielerbilder.js').erstelle({ fs, fotos: path.join(hub, 'renderer', 'players'), ziel: path.join(app.getPath('temp'), 'rl-hub-ultimate', 'cards'), engine: hubModul('engine/league.js') });
+      if (bilder) bilder.aufraeumen();
       require('./ultimate.js').aktivieren({
-        engine: hubModul('engine/league.js'), talk: hubModul('engine/team-talk.js'), kickoffCalls: hubModul('engine/kickoff-calls.js'), scorebug: hubModul('setup/scorebug.js'), rcon: hubModul('setup/rcon.js'), i18n: hubModul('renderer/i18n.js'),
+        engine: hubModul('engine/league.js'), talk: hubModul('engine/team-talk.js'), kickoffCalls: hubModul('engine/kickoff-calls.js'), scorebug: hubModul('setup/scorebug.js'), rcon: hubModul('setup/rcon.js'), bilder, i18n: hubModul('renderer/i18n.js'),
         worte: jsonLesen(path.join(ordner, 'sprachen.json')) || {}, version, log,
         sichern: (state) => sicherung(path.join(dev ? path.dirname(dev) : wurzel, 'backups'), state),
       });

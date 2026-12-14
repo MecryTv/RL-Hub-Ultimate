@@ -374,13 +374,27 @@ function angebote(state, rl, modus) {
 const follower = (state, ids) => summe(ids.map((id) => (spieler(state, id) || {}).followers || 0)) / ids.length;
 const unsere = (state, mitspieler) => [state.userPlayerId, ...(mitspieler == null ? [] : [mitspieler])];
 
-// Where players meet and not clubs, a side is called like its players, with a short name like the hub makes it for its own 1v1 and 2v2. null for all other matches.
+// How wide a text is in the small score board of the game (34 pixels, Bahnschrift), measured in the real font.
+const zeichenBreite = (c) => (/[ !,.:;Iij|'1[\]`flt]/.test(c) ? 12 : /["()/\\{}*<>?_r]/.test(c) ? 16 : /[-7=JTY^cvyz]/.test(c) ? 18 : /[MNWmw@]/.test(c) ? 29 : /[A-Z&%#$]/.test(c) ? 24 : /[a-z0-9+~]/.test(c) ? 20 : /[\u00c0-\u024f]/.test(c) ? 24 : 36);
+const TAFEL_PLATZ = 184;
+// The names as they fit there: in full, the first word, or the longest one gets shorter until it fits.
+function tafelName(namen) {
+  const teile = namen.map((x) => [...x]), text = () => teile.map((x) => x.join('').trim()).join(' & '), passt = (x) => summe([...x].map(zeichenBreite)) <= TAFEL_PLATZ;
+  const wort = namen[0].split(/[\s_]+/)[0];
+  if (namen.length === 1 && !passt(text()) && wort.length > 3 && passt(wort)) return wort;
+  while (!passt(text())) teile.reduce((x, y) => (y.length > x.length ? y : x)).pop();
+  return text();
+}
+// Where players meet and not clubs, a side is called like its players, like the hub does it in its own 1v1 and 2v2. null for all other matches.
 function seitenName(state, fx, clubId) {
   if (!fx || fx.rlhu == null || !['showmatch', 'mans'].includes(fx.stage)) return null;
-  const namen = ((fx.lineups || {})[clubId] || []).map((id) => (spieler(state, id) || {}).name).filter(Boolean), kurz = (name, n) => name.replace(/[^A-Za-z0-9]/g, '').slice(0, n);
+  const namen = ((fx.lineups || {})[clubId] || []).map((id) => (spieler(state, id) || {}).name).filter(Boolean);
   if (!namen.length) return null;
-  return { name: namen.length > 2 ? `Team ${namen[0]}` : namen.join(' & '), abbrev: ((namen.length === 2 ? namen.map((x) => kurz(x, 2)).join('') : kurz(namen[0], 3)) || 'RL').toUpperCase() };
+  // Three names are too long, there it is the team of the captain.
+  return namen.length > 2 ? { name: `Team ${namen[0]}`, abbrev: tafelName(namen.slice(0, 1)) } : { name: namen.join(' & '), abbrev: tafelName(namen) };
 }
+// What a match of ours is called in the cards between two games. null for all others.
+const partieArt = (fx) => (fx && fx.rlhu != null ? { showmatch: `${GASTGEBER} Showmatch`, scrim: 'Scrim', league: 'Ultimate League', mans: `${2 * fx.teamSize} Mans` }[fx.stage] || null : null);
 
 // Until the day before, a showmatch also on the day itself, until its first game.
 const absagbar = (state, e) => OFFEN.includes(e.st) && (e.tag > state.currentDate
@@ -474,5 +488,5 @@ module.exports = {
   turniere, sperre, freiAb, saisonEnde, letzterTag, abende, planbar, hat, geldMal, abendeWoche, CAMPS, CAMP_PAUSE, CAMP_VERTRAUEN, campPreis, campWochen, campErtrag, abwesend,
   gruppe, scrimClubs, laune, scrimChance, scrimErtrag, bonusStufe, bonus, vorbereitet,
   begegnungen, rivalenPunkte, bilanzen, rivalitaet, rivalenListe, istRivale, postPunkte, pauseBis, showFrei, PAUSE, ZOFF_MAX, ZOFF_WOCHE, STAND, gegnerMoeglich, rangStart, rangPflegen, rangWoche, rangNachShow, rangPlatz, duo,
-  angebote, SHOW_LAENGE, ABSAGE, KRANK, TURNIER_NAH, absagbar, absage, seitenName, showChance, hype, hypeStart, showErtrag, antwort, pruefe,
+  angebote, SHOW_LAENGE, ABSAGE, KRANK, TURNIER_NAH, absagbar, absage, seitenName, tafelName, partieArt, showChance, hype, hypeStart, showErtrag, antwort, pruefe,
 };

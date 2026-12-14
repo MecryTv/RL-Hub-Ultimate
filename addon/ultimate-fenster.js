@@ -341,9 +341,9 @@
   function absageKarte(e) {
     const name = namen(e.gegner), gruende = [
       ['krank', 'I am ill', (x) => (x.gelogen ? t('You were ill not long ago. Nobody believes that again so soon.') : t('Most fans understand that. It does not work again for {n} days.', { n: zahl(R.KRANK.pause) }))],
-      ['turnier', 'The tournament comes first', (x) => (x ? t('Your fans understand that. {name} accepts less often for {n} days.', { name, n: zahl(x.sauer) }) : t('Only possible in the two weeks before a tournament.'))],
+      ['turnier', 'The tournament comes first', (x) => (x ? t('Your fans understand that. For {n} days it is harder to get a match against {name}.', { name, n: zahl(x.sauer) }) : t('Only possible in the two weeks before a tournament.'))],
       ['technik', 'Technical problems', () => t('It can happen, but some fans are annoyed.')],
-      ['lust', 'I do not feel like it', (x) => t('{name} takes that personally. Rivalry +{n}.', { name, n: zahl(Math.round(x.streit * 4)) })],
+      ['lust', 'I do not feel like it', (x) => t('That heats up the rivalry with {name}: +{n}.', { name, n: zahl(Math.round(x.streit * 4)) })],
     ];
     return karte('ab-ka', t('Call off the showmatch'), datum(e.tag), h('p.ge', null, t('against {name}', { name })), h('div.lb', null, t('Why do you call it off?')),
       h('div.ab-li', null, gruende.map(([k, text, folge]) => {
@@ -471,24 +471,6 @@
     return fx && fx.rlhu != null ? Object.values(seiten).map((s) => s.partieName(fx)).find(Boolean) || null : null;
   }
   huelle('compOf', (alt, fx) => { const name = partieName(fx); return name ? { name, kind: 'duel' } : alt(); });
-  // Where players meet, both sides carry their names, with the logo of the club. The hub always asks first which side of a match I am (sideOf)
-  // and right after that for the other club (teamById). My own side comes from mySideTeam.
-  if (['sideOf', 'teamById', 'mySideTeam'].every((name) => typeof window[name] === 'function')) {
-    let gefragt = null;
-    const umbenannt = (team, fx) => { const neu = team && R.seitenName(C(), fx, team.id); return neu ? { ...team, ...neu } : team; };
-    huelle('sideOf', (alt, fx) => { gefragt = fx || null; return alt(); });
-    huelle('teamById', (alt, id) => {
-      const fx = gefragt;
-      gefragt = null; // only for the very next question
-      if (id && id.fx) return umbenannt(alt(id.club), id.fx);
-      return fx && id !== C().userTeamId && [fx.homeId, fx.awayId].includes(id) ? umbenannt(alt(), fx) : alt();
-    });
-    huelle('mySideTeam', (alt, fx) => { const team = umbenannt(alt(), fx); gefragt = fx || null; return team; });
-    // These only search through the matches.
-    for (const name of ['nextUserFixture', 'nextFixture', 'matchToday']) if (typeof window[name] === 'function') huelle(name, (alt) => { const r = alt(); gefragt = null; return r; });
-    // The list of "Sim to this date" only keeps the club.
-    if (typeof window.simResult === 'function') huelle('simResult', (alt, fx) => { const r = alt(); return r && R.seitenName(C(), fx, r.oppId) ? { ...r, oppId: { club: r.oppId, fx } } : r; });
-  }
   // The hub assumes the club's starting three. In our matches the line-up is in the fixture.
   let gezeigt = null;
   const waehrend = (name, welche) => huelle(name, (alt) => { const f = welche(); gezeigt = partieName(f) ? f : null; try { return alt(); } finally { gezeigt = null; } });

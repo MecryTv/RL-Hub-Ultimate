@@ -22,7 +22,7 @@ const FELDER = ['intl', 'duels', 'season', 'form', 'formLossCarry', 'followers',
 const begrenzt = (n) => Math.max(0, Math.min(100, n));
 const OHNE_CAMP = () => ({ camp: null, campBonus: { rest: 0, events: [] }, campEnde: null, camps: 0 });
 
-function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, i18n, worte, version, sichern, log }) {
+function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, worte, version, sichern, log }) {
   const noetig = [['engine', engine, ENGINE], ['talk', talk, ['boostFor']], ['kickoffCalls', kickoffCalls, ['learn', 'isLearned']], ['scorebug', scorebug, ['specFor']], ['i18n', i18n, ['getLanguage']]];
   for (const [teil, modul, namen] of noetig) for (const name of namen) if (!modul || typeof modul[name] !== 'function') throw new Error(`${teil}.${name} is missing in this hub version`);
   const alt = Object.fromEntries(ENGINE.map((name) => [name, engine[name]]));
@@ -434,9 +434,21 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, i18n, worte, v
     const unser = spec && Array.isArray(spec.header) && a && zustaendig(a.state, a.fx);
     if (!unser) return spec;
     // left is always my side, in the color of my team. Whoever is drawn orange is swapped later (teamfarbe.js).
-    const seite = (x, id) => ({ ...x, ...R.seitenName(a.state, a.fx, id) }), mein = a.state.userTeamId;
+    const mein = a.state.userTeamId, seite = (x, id) => {
+      const name = R.seitenName(a.state, a.fx, id);
+      if (!name) return x;
+      // Photo and club as one picture. If that fails, the logo of the club stays.
+      let karte = null;
+      try { karte = bilder && bilder.karten(a.state, a.fx, id, (x || {}).color, { pfad: a.logoFile, dunkel: (logo) => typeof scorebug.darkCrest === 'function' && !!scorebug.darkCrest((a.shades || {})[logo]), teil: (logo) => (a.crops || {})[logo] }); } catch (e) { log(`Ultimate, player card: ${e.message}`); }
+      return { ...x, ...name, ...(karte && { logoPath: karte.gross, rlhuTafel: karte.tafel, crop: null, dark: false }) };
+    };
     return { ...spec, header: spec.header.map((z) => (z === 'KICK OFF' ? unser.titel : z)), left: seite(spec.left, mein), right: seite(spec.right, a.fx.homeId === mein ? a.fx.awayId : a.fx.homeId) };
   };
+  // The score board is much smaller than the card before the match, it has a picture of its own.
+  if (typeof scorebug.render === 'function') {
+    const { render } = scorebug, klein = (x) => (x && x.rlhuTafel ? { ...x, logoPath: x.rlhuTafel } : x);
+    scorebug.render = function (o, ...rest) { return render.call(this, o && o.spec ? { ...o, spec: { ...o.spec, left: klein(o.spec.left), right: klein(o.spec.right) } } : o, ...rest); };
+  }
   // Rocket League gets the names of the clubs from the hub, for the scoreboard and for the name of the replay. The match is in the command "arm".
   function mitNamen(befehle) {
     const arm = echt && Array.isArray(befehle) && befehle.map((b) => /^rlcareer_arm (\d+)/.exec(b)).find(Boolean), fx = arm && echt.fixtures.find((f) => f.id === Number(arm[1]));

@@ -458,17 +458,20 @@ test('the season ends with its last tournament, also if that is a World Cup or a
 });
 
 // ---- Names, length and calling off ----
-test('where players meet, a side is called like its players, with a short name like in the duels of the hub', () => {
+test('where players meet, a side is called like its players', () => {
   const s = laufend(), fx = (stage, a, b) => ({ rlhu: 1, stage, homeId: MEIN, awayId: 10, lineups: { [MEIN]: a, 10: b } });
   assert.deepEqual(R.seitenName(s, fx('showmatch', [ICH], [30]), 10), { name: 'A1', abbrev: 'A1' });
-  assert.deepEqual(R.seitenName(s, fx('showmatch', [ICH, 5], [30, 31]), MEIN), { name: 'Ich & Fünf', abbrev: 'ICFN' });
+  assert.deepEqual(R.seitenName(s, fx('showmatch', [ICH, 5], [30, 31]), MEIN), { name: 'Ich & Fünf', abbrev: 'Ich & Fünf' });
   assert.deepEqual(R.seitenName(s, fx('mans', [ICH, 5, 6], [30, 31, 32]), 10), { name: 'Team A1', abbrev: 'A1' });
-  s.players.find((p) => p.id === 30).name = '漢字';
-  assert.equal(R.seitenName(s, fx('showmatch', [ICH], [30]), 10).abbrev, 'RL');
   for (const [stage, rlhu] of [['scrim', 1], ['league', 'l1'], ['showmatch', undefined]]) assert.equal(R.seitenName(s, { ...fx(stage, [ICH], [30]), rlhu }, 10), null);
   assert.equal(R.seitenName(s, null, 10), null);
   assert.equal(R.seitenName(s, fx('showmatch', [ICH], [999]), 10), null);
   assert.equal(R.seitenName(s, fx('showmatch', [ICH], [30]), 13), null);
+});
+
+test('names are shortened until they fit into the score board of the game', () => {
+  for (const [namen, kurz] of [[['zen'], 'zen'], [['Firstkiller'], 'Firstkiller'], [['M0nkey M00n'], 'M0nkey'], [['Apples_on_Anxiety'], 'Apples'], [['ApparentlyJack'], 'Apparently'], [['zen', 'Vatira'], 'zen & Vati'], [['MecryTv', 'Sad'], 'Mec & Sad'], [['漢字漢字漢字'], '漢字漢字漢']]) assert.equal(R.tafelName(namen), kurz);
+  assert.ok(R.tafelName(['Wwwwwwwwwwwwwwww', 'Mmmmmmmmmmmmmmm']).length > 4);
 });
 
 test('a best of 3 brings fewer viewers than the longer ones', () => {

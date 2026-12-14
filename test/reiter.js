@@ -22,6 +22,7 @@ async function reiter({ sprache = 'en', ruhig = true, aenderung } = {}) {
     ...Object.fromEntries(['topbarHtml', 'previewPitchHtml', 'squadStartingIds', 'nextMatchCardHtml', 'matchPreviewHtml', 'nextUserFixture', 'previewFixture', 'tabInnerHtml', 'render'].map((name) => [name, () => ''])),
     // Like in the hub: every list asks sideOf first and then teamById.
     sideOf: () => w.S.career.userTeamId, teamById: (id) => w.S.career.teams.find((t) => t.id === id), mySideTeam: (fx) => w.teamById(w.sideOf(fx)), simResult: (fx) => ({ id: fx.id, oppId: fx.awayId }),
+    crest: (team, groesse) => `<div class="crest ${groesse || ''}">${team.logo}</div>`, crestIsDark: () => false,
     compOf: () => ({ name: 'Hub' }), isPlayerMode: () => true, showToast: (text) => meldungen.push(text), logoSrc: String, photoOf: () => null, matchMedia: () => ({ matches: ruhig }),
     I18N: { getLanguage: () => sprache, localeOf: (l) => l, tl: (text, n) => text.replace(/\{(\w+)\}/g, (_, k) => (n || {})[k]), ordinal: String, dir: () => (sprache === 'ar' ? 'rtl' : 'ltr') },
     hub: {
@@ -34,7 +35,8 @@ async function reiter({ sprache = 'en', ruhig = true, aenderung } = {}) {
   w.window = w;
   El.fokus = null;
   vm.createContext(w);
-  vm.runInContext(fensterTeile(path.join(__dirname, '..', 'addon'), {}).skripte.find((s) => s.includes('__rlhuUltimate')), w);
+  const { skripte } = fensterTeile(path.join(__dirname, '..', 'addon'), {});
+  for (const teil of ['__rlhuPartie', '__rlhuUltimate']) vm.runInContext(skripte.find((s) => s.includes(teil)), w);
   await pause();
   const knopf = (text) => { const k = alleVon('button,select').find((e) => e.dataset.f === text || e.textContent.includes(text)); assert.ok(k, `button ${text} in ${wurzel.textContent.slice(0, 600)}`); return k; };
   return {

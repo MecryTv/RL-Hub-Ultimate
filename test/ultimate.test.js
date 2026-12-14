@@ -1020,7 +1020,7 @@ test('the score bug names the players in a showmatch and keeps the logos of the 
   x.scorebug.seiten = (fx) => ({ left: team(MEIN), right: team(fx.awayId) });
   const spec = (fx) => x.scorebug.specFor({ state: x.s, fx });
   const a = spec(x.fx());
-  assert.deepEqual([a.left.name, a.left.logoPath, a.right.name, a.right.abbrev, a.right.logoPath], ['Ich & Sechs', `${MEIN}.png`, 'A1 & A2', 'A1A2', '10.png']);
+  assert.deepEqual([a.left.name, a.left.logoPath, a.right.name, a.right.abbrev, a.right.logoPath], ['Ich & Sechs', `${MEIN}.png`, 'A1 & A2', 'A1 & A2', '10.png']);
   assert.equal(spec({ bestOf: 5, homeId: MEIN, awayId: 10, eventId: 204 }).right.name, 'Club 10');
 });
 
@@ -1037,4 +1037,17 @@ test('the game gets the names of the players, and everything else stays as the h
   x.rcon.send(null);
   assert.equal(x.rcon.gesendet.at(-1)[0], null);
   assert.deepEqual(x.logs, []);
+});
+
+test('the score board gets its own picture, and without pictures the logos stay', () => {
+  const x = verabredet({}, (s, u) => { u.bilder = { karten: (_s, _fx, id) => { if (u.bilder.kaputt) throw new Error('no photo'); return { gross: `g${id}`, tafel: `t${id}` }; } }; u.scorebug.render = (o) => o.spec; });
+  x.scorebug.seiten = () => ({ left: { logoPath: 'L', crop: {}, dark: true }, right: { logoPath: 'R', crop: {}, dark: true } });
+  const spec = x.scorebug.specFor({ state: x.s, fx: x.fx() });
+  assert.deepEqual([spec.left.logoPath, spec.right.logoPath, spec.right.crop, spec.right.dark], [`g${MEIN}`, 'g10', null, false]);
+  assert.deepEqual([x.scorebug.render({ spec }).left.logoPath, x.scorebug.render({ spec }).right.logoPath], [`t${MEIN}`, 't10']);
+  x.u.bilder.kaputt = true;
+  const ohne = x.scorebug.specFor({ state: x.s, fx: x.fx() });
+  assert.deepEqual([ohne.right.logoPath, ohne.right.name], ['R', 'A2']);
+  assert.equal(x.scorebug.render({ spec: ohne }).right.logoPath, 'R');
+  assert.equal(x.logs.length, 2);
 });
