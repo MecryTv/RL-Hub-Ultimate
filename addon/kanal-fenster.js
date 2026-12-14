@@ -2,7 +2,7 @@
   // The video channel in the hub's tab "Socials" and the own staff in the tab "Agency". Decides nothing itself: the rules are in kanal.js, every action goes to ultimate.js.
   // Our pages take the place of the hub's page below its tabs. S is the hub's current data, tab the open tab.
   if (window.__rlhuKanal) return;
-  const { VOR, sprache, t, ort, zahl, geld, h, bild: foto, svg, gesicht } = bausteine;
+  const { VOR, sprache, t, ort, zahl, geld, h, bild: foto, ersatz, svg, gesicht } = bausteine;
   const noetig = ['render', 'tabInnerHtml', 'socialsHtml', 'agencyHtml', 'fifaPanelHtml', 'isPlayerMode', 'fmtFollowers', 'showToast'];
   const fehlt = noetig.filter((name) => typeof window[name] !== 'function');
   if (fehlt.length) { console.error(`[RL Hub Ultimate] Videos and staff are off, missing: ${fehlt.join()}`); return; }
@@ -68,9 +68,11 @@
 
   // ---- Pictures of the videos. Every size in them is a part of their own width. ----
   const plakette = (id, name, klasse = 'lo') => {
-    const c = R.club(C(), id);
+    const c = R.club(C(), id), ohne = () => h('em', null, name || (c || {}).name || '?');
+    if (!c || !c.logo) return ohne();
+    const img = foto(logoSrc(c.logo), 'lgi');
     // Light logos need a dark plate.
-    return c && c.logo ? h(`span.${klasse}${(S.logoLums || {})[c.logo] > 0.72 ? '.dunkel' : ''}`, null, foto(logoSrc(c.logo), 'lgi')) : h('em', null, name || (c || {}).name || '?');
+    return ersatz(img, h(`span.${klasse}${(S.logoLums || {})[c.logo] > 0.72 ? '.dunkel' : ''}`, null, img), ohne);
   };
   function arena(x) {
     const art = S.art || {}, alle = (art.backgrounds || []).filter((b) => b !== art.backgroundLight), e = (C().events || []).find((y) => y.name === x.name) || { name: x.name };
@@ -80,7 +82,7 @@
   const leistung = (x) => new Intl.ListFormat(ort(), { type: 'conjunction' }).format(Object.keys(ANZAHL).filter((k) => x[k] > 0).map((k) => t(ANZAHL[k][Math.min(x[k], 3) - 1], { n: zahl(x[k]) })));
   const GROSS = { t: ['TWO GOALS', '{n} GOALS'], p: ['{n} SAVES', '{n} SAVES'], v: ['TWO ASSISTS', '{n} ASSISTS'] };
   // Big words get smaller when they are long. --l is the length of the longest part that stays in one line.
-  const wort = (klasse, text, ganz) => h(`b.${klasse}`, { dir: window.I18N.dir(), style: { '--l': Math.max(...(ganz ? [text] : text.split(' ')).map((w) => w.length)) } }, text);
+  const wort = (klasse, text, ganz) => h(`b.${klasse}`, { dir: window.I18N.dir(), style: { '--l': Math.max(...(ganz ? [text] : text.split(' ')).map((w) => w.length)), '--g': text.length } }, text);
   function bild(x, art, riv) {
     const bg = arena(x), selbst = () => gesicht(C().userPlayerId, ich().name, true, 'av');
     const inhalt = {

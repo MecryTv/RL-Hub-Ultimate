@@ -2,7 +2,7 @@
   // The tab "Ultimate" in the hub's main window. Decides nothing itself: the rules are in regeln.js, every action goes to ultimate.js.
   // Wraps a few global functions of the hub page. S is the hub's current data, tab the open tab.
   if (window.__rlhuUltimate) return;
-  const { VOR, t, ort, zahl, geld, reihe, h, bild, svg, gesicht, sprache } = bausteine;
+  const { VOR, t, ort, zahl, geld, reihe, h, bild, ersatz, svg, gesicht, sprache } = bausteine;
   const noetig = ['render', 'topbarHtml', 'tabInnerHtml', 'compOf', 'previewPitchHtml', 'squadStartingIds', 'nextMatchCardHtml', 'matchPreviewHtml', 'nextUserFixture', 'previewFixture', 'isPlayerMode', 'showToast'];
   const fehlt = noetig.filter((name) => typeof window[name] !== 'function');
   if (fehlt.length) { console.error(`[RL Hub Ultimate] Ultimate tab is off, missing: ${fehlt.join()}`); return; }
@@ -60,7 +60,10 @@
   // Dark logos need a light plate and the other way round.
   function logo(id, klasse = 'lg') {
     const c = club(id), hell = (S.logoLums || {})[c.logo];
-    return c.logo ? h(`span.${klasse}${hell > 0.72 ? '.dunkel' : ''}`, null, bild(logoSrc(c.logo), 'lgi')) : h(`span.${klasse}.ohne`, null, c.name.slice(0, 1).toUpperCase());
+    const ohne = () => h(`span.${klasse}.ohne`, null, c.name.slice(0, 1).toUpperCase());
+    if (!c.logo) return ohne();
+    const img = bild(logoSrc(c.logo), 'lgi');
+    return ersatz(img, h(`span.${klasse}${hell > 0.72 ? '.dunkel' : ''}`, null, img), ohne);
   }
   const foto = (id, klasse) => gesicht(id, (spieler(id) || {}).name, id === C().userPlayerId, klasse);
   const karte = (klasse, titel, rechts, ...inhalt) => h(`section.k${klasse ? '.' + klasse : ''}`, null, titel && h('h3', null, h('span', null, titel), rechts != null && h('small', null, rechts)), ...inhalt);

@@ -2,7 +2,8 @@
   // Building blocks for our parts of the hub window: elements, language, pictures. Uses the hub's data (S), images (logoSrc, photoOf) and dictionary (I18N).
   const sprache = () => window.I18N.getLanguage();
   // In Arabic a name like "Atow." would show its dot in front. An invisible mark behind it keeps it at the end.
-  const halte = (x) => (typeof x === 'string' && sprache() === 'ar' ? x.replace(/[A-Za-z][.!?)]+$/, '$&\u200e') : x);
+  // Not in an Arabic sentence that ends with a Latin word: that dot belongs to the sentence.
+  const halte = (x) => (typeof x === 'string' && sprache() === 'ar' && !/[\u0600-\u06ff]/.test(x) ? x.replace(/[A-Za-z][.!?)]+$/, '$&\u200e') : x);
   const fuelle = (text, werte) => text.replace(/\{(\w+)\}/g, (_, k) => halte(werte[k]) ?? '');
   const t = (text, werte = {}) => (worte[text] ? fuelle(worte[text][sprache()] || text, werte) : window.I18N.tl(text, werte));
   const ort = () => window.I18N.localeOf(sprache());
@@ -28,6 +29,8 @@
   }
   const englisch = (text) => h('span.en', { dir: 'ltr' }, text);
   const bild = (src, klasse) => h(`img.${klasse}`, { src, alt: '' });
+  // A few clubs name a logo that the hub does not ship. Then they look like a club without one.
+  const ersatz = (img, el, ohne) => { img.addEventListener('error', () => el.replaceWith(ohne())); return el; };
 
   const svg = (inhalt, box = '0 0 48 48') => new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" aria-hidden="true">${inhalt}</svg>`, 'image/svg+xml').documentElement;
 
@@ -42,13 +45,14 @@
     return el;
   }
   function wappen(logo, name, klasse) {
-    if (!logo) return h(`span.${klasse}.ohne`, null, initialen(name));
-    const hell = (S.logoLums || {})[logo];
-    return bild(logoSrc(logo), hell != null && hell < 0.34 ? `${klasse}.aufhell` : klasse);
+    const ohne = () => h(`span.${klasse}.ohne`, null, initialen(name));
+    if (!logo) return ohne();
+    const hell = (S.logoLums || {})[logo], el = bild(logoSrc(logo), hell != null && hell < 0.34 ? `${klasse}.aufhell` : klasse);
+    return ersatz(el, el, ohne);
   }
 
   const kasten = (titel, ...inhalt) => h('section.bx', null, titel && h('h4', null, titel), ...inhalt);
   const paare = (zeilen) => h('dl.kv', null, zeilen.filter(Boolean).flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]));
 
-  return { VOR, sprache, t, ort, zahl, geld, platz, reihe, h, englisch, bild, svg, gesicht, wappen, kasten, paare };
+  return { VOR, sprache, t, ort, zahl, geld, platz, reihe, h, englisch, bild, ersatz, svg, gesicht, wappen, kasten, paare };
 }

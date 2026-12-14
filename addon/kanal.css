@@ -40,7 +40,7 @@
 .rlhu-u-ka-mini small { display: block; font-size: 13px; font-weight: 500; color: var(--text-dim); }
 .rlhu-u-ka-mini .rlhu-u-ka-mr { margin-inline-start: auto !important; white-space: nowrap; }
 
-/* Pictures: everything in parts of their own width (cqw). --l is the length of the longest word, so that long ones get smaller.
+/* Pictures: everything in parts of their own width (cqw). --l is the length of the longest word, so that long ones get smaller, --g the length of the whole text, so that three lines end above the logo.
    The biggest word ends in front of the face, or is small enough to stand above it. */
 .rlhu-u-ka-th { display: block; position: relative; container-type: inline-size; width: 100%; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: #10161c; color: #fff; text-align: left; line-height: 1; }
 .rlhu-u-ka-th > * { position: absolute; }
@@ -65,7 +65,7 @@
 .rlhu-u-ka-th-ehrlich .rlhu-u-unten { inset: auto 3cqw 4.5cqw; text-align: center; font-size: 4.6cqw; font-weight: 600; line-height: 1.25; }
 .rlhu-u-ka-th-rival .rlhu-u-halb { inset: 0; background: linear-gradient(104deg, rgba(12, 60, 84, 0.86) 0 49.6%, #fff 49.6% 50.6%, rgba(120, 40, 8, 0.86) 50.6%); }
 .rlhu-u-ka-th-rival .rlhu-u-av { width: 36cqw; height: 36cqw; left: 5cqw; top: 10cqw; border: 1cqw solid #fff; }
-.rlhu-u-ka-th-rival .rlhu-u-g3 { right: 4cqw; top: 6cqw; width: 42cqw; font-size: min(10.5cqw, 84cqw / var(--l)); text-align: right; text-shadow: 0.5cqw 0.6cqw 0 rgba(0, 0, 0, 0.75); }
+.rlhu-u-ka-th-rival .rlhu-u-g3 { right: 4cqw; top: 6cqw; width: 42cqw; font-size: min(10.5cqw, 84cqw / var(--l), 150cqw / var(--g)); text-align: right; text-shadow: 0.5cqw 0.6cqw 0 rgba(0, 0, 0, 0.75); }
 .rlhu-u-ka-th-rival .rlhu-u-lo { width: 20cqw; height: 20cqw; padding: 2cqw !important; right: 8cqw; bottom: 4cqw; }
 .rlhu-u-ka-th-rival > em { right: 8cqw; bottom: 8cqw; font-style: normal; font-weight: 700; font-size: 5cqw; }
 .rlhu-u-ka-roh .rlhu-u-ka-th { filter: grayscale(1) brightness(0.62); }

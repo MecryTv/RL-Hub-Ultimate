@@ -103,11 +103,7 @@
   function logo(id, klasse = '') {
     const c = ix.clubs.get(id), s = ix.seiten.get(id);
     const buchstabe = () => h(`span.wk.ohne${klasse}`, null, nameVon(id).slice(0, 1).toUpperCase());
-    if (c) {
-      const el = wappen(c.logo, c.name, `wk${klasse}`);
-      el.addEventListener('error', () => el.replaceWith(buchstabe())); // the hub names a few logos that it does not have
-      return el;
-    }
+    if (c) return wappen(c.logo, c.name, `wk${klasse}`);
     if (s && s.spieler.length) return foto(s.spieler.find((x) => x === ix.ich || photoOf(x)) ?? s.spieler[0], `wk.voll${klasse}`);
     return s && fahne(s.nation) ? bild(`flags/${encodeURI(fahne(s.nation))}`, `wk.voll${klasse}`) : buchstabe();
   }
