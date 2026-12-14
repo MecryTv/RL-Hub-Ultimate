@@ -51,10 +51,10 @@ function bereit(aenderung = () => {}) {
 // ---- Relationship ----
 test('levels by points, the ambassador has to say yes and two are the most', () => {
   const x = bereit();
-  const stufen = [0, 1, 2, 5, 6, 11, 12, 30].map((p) => { x.kennt('h-ikeo', p); return R.stufe(x.rl, 'h-ikeo'); });
+  const stufen = [0, 1, 2, 5, 6, 14, 15, 30].map((p) => { x.kennt('h-ikeo', p); return R.stufe(x.rl, 'h-ikeo'); });
   assert.deepEqual(stufen, [0, 0, 1, 1, 2, 2, 2, 2]);
-  assert.deepEqual([[0, 2], [3, 3], [7, 5], [12, 0]].map(([p]) => { x.kennt('h-ikeo', p); return S.fehlen(x.rl, 'h-ikeo'); }), [2, 3, 5, 0]);
-  for (const k of ['flinqo', 'zingaroo', 'orbunkel']) x.kennt(k, 12);
+  assert.deepEqual([[0, 2], [3, 3], [7, 5], [15, 0]].map(([p]) => { x.kennt('h-ikeo', p); return S.fehlen(x.rl, 'h-ikeo'); }), [2, 3, 8, 0]);
+  for (const k of ['flinqo', 'zingaroo', 'orbunkel']) x.kennt(k, 15);
   assert.equal(x.tu({ art: 's-bot', k: 'flinqo' }).ok, true);
   assert.equal(x.tu({ art: 's-bot', k: 'flinqo' }).ok, false, 'already');
   assert.equal(x.tu({ art: 's-bot', k: 'zingaroo' }).ok, true);
@@ -163,7 +163,7 @@ test('signing a job pays once, notes the days away and the brand knows me then',
   const x = bereit(), o = x.biete(), geld = x.geld();
   assert.deepEqual(x.tu({ art: 's-ja', id: o.id }), { ok: true });
   assert.equal(x.geld() - geld, 20000);
-  assert.deepEqual([spieler(x.s, ICH).absence.until, x.p('h-ikeo'), x.sp.geld.n], ['2028-02-24', 2, 20000]);
+  assert.deepEqual([spieler(x.s, ICH).absence.until, x.p('h-ikeo'), x.sp.geld.n], ['2028-02-24', 3, 20000]);
   assert.match(x.post().join(), /IKEO kennt dich jetzt/);
   assert.equal(x.tu({ art: 's-ja', id: o.id }).ok, false, 'only once');
   const zwei = x.biete({ brandId: 'nyke', brandName: 'Nyke' });
@@ -270,7 +270,7 @@ test('later: the job waits for its day, blocks others and then starts by itself'
   assert.equal(x.geld(), geld);
   x.bis('2028-03-08');
   assert.deepEqual([x.geld() - geld, x.sp.termin, spieler(x.s, ICH).absence.until], [20000, null, '2028-03-09']);
-  assert.equal(x.p('h-ikeo'), 4);
+  assert.equal(x.p('h-ikeo'), 5);
 });
 
 test('an agreed job can be called off, and is gone if the player cannot be there', () => {

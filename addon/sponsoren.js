@@ -13,7 +13,7 @@ module.exports = (R, MARKEN) => {
   // n: how much, p: share of the monthly pay
   const AUFGABEN = { post: { n: 1, p: 0.2 }, mans: { n: 2, p: 0.35 }, scrim: { n: 1, p: 0.4 }, liga: { n: 1, p: 0.4 }, show: { n: 1, p: 0.5 } };
   const FREIE_TAGE = 12; // left in the month for a task that needs an evening
-  const PUNKTE = { auftrag: 2, vertrag: 2, ziel: 3, aufgabe: 1, showsieg: 2, show: 1, verfehlt: -2, geplatzt: -2, ende: -3, showweg: -3 };
+  const PUNKTE = { auftrag: 3, vertrag: 2, ziel: 3, aufgabe: 1, showsieg: 2, show: 1, verfehlt: -2, geplatzt: -2, ende: -3, showweg: -3 };
 
   const schluessel = (o) => `h-${o.brandId}`;
   const punkte = (rl, k) => ((rl.sponsor || { marken: {} }).marken[k] || {}).p || 0;

@@ -40,7 +40,7 @@ const ZOFF_MAX = 10;
 const ZOFF_WOCHE = 0.9;
 const STAND = 5; // version of state.rlhu
 // Points from which a brand knows me, is a regular and can have me as its ambassador, and what that adds to the money (sponsoren.js).
-const BEZIEHUNG = [0, 2, 6, 12];
+const BEZIEHUNG = [0, 2, 6, 15];
 const MEHR = [0, 0, 0.1, 0.25];
 // A partner that presents a showmatch
 const PRAESENTIERT = { gage: 1.25, zuschauer: 1.1 };

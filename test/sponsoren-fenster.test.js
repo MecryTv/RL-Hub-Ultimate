@@ -211,7 +211,7 @@ test('the task of the month: posting with one click', async () => {
 test('the page with all brands: four columns, becoming ambassador and stepping down', async () => {
   const p = await oeffne({ jobs: [job(1, 'Nissen')] });
   await p.auf();
-  Object.assign(p.sp().marken, { flinqo: { p: 12 }, zingaroo: { p: 7 }, 'h-nissen': { p: 3 } });
+  Object.assign(p.sp().marken, { flinqo: { p: 15 }, zingaroo: { p: 7 }, 'h-nissen': { p: 3 } });
   p.sp().hub['h-nissen'] = { n: 'Nissen', f: '#c00', i: '#fff' };
   await p.neu();
   await p.klick('s-marken');

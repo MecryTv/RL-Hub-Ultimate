@@ -333,7 +333,7 @@
       e.p > 0 && e.stufe < 3 && balken(Math.round(weite(e.k) * 100), 100, t('Relationship: {level}', { level: t(STUFEN[e.stufe]) }))), taste(e));
     const TEXT = ['Pays the normal price. After the first job you know each other.', 'You can negotiate: more money, shorter or later.', 'Pays 10 % more. Brands from the jobs can become your partner now.', 'Pays 25 % more, and their benefit stays without a contract.'];
     return h('div.sx-vier', null, STUFEN.map((titel, i) => {
-      const hier = alle.filter((e) => e.stufe === i), leer = i === 3 ? t('From {n} points a brand asks you. Jobs bring 2, reached goals 3, tasks 1.', { n: zahl(R.BEZIEHUNG[3]) }) : t('Nobody here yet.');
+      const hier = alle.filter((e) => e.stufe === i), leer = i === 3 ? t('From {n} points a brand asks you. Jobs and reached goals bring 3, tasks 1.', { n: zahl(R.BEZIEHUNG[3]) }) : t('Nobody here yet.');
       return karte(`.sx-sp.sx-s${i}`, t(titel), i === 3 ? t('{a} of {b}', { a: zahl(hier.length), b: zahl(X.BOTSCHAFTER) }) : zahl(hier.length), absatz(t(TEXT[i]), '.sx-leise'), hier.length ? h('ul', { 'data-rolle': `marken${i}`, tabindex: 0, 'aria-label': t(titel) }, hier.map(zeile)) : absatz(leer));
     }));
   }

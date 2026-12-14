@@ -21,18 +21,18 @@ Every brand has points, kept in `rl.sponsor.marken[k]`. Brands of the hub have t
 | New | 0 | |
 | Known | 2 | Negotiating |
 | Regular | 6 | 10 % more money for jobs and new contracts. Brands of the hub can now become partners |
-| Ambassador | 12, and you say yes | 25 % more money, and the benefit of the brand stays without a contract. Two at most |
+| Ambassador | 15, and you say yes | 25 % more money, and the benefit of the brand stays without a contract. Two at most |
 
 | Event | Points |
 |---|---|
-| Job taken, new contract signed | +2 |
-| Goal of a contract reached | +3 |
+| Job taken, goal of a contract reached | +3 |
+| New contract signed | +2 |
 | Task of the month done | +1 |
 | Presented showmatch won / lost | +2 / +1 |
 | Goal missed, agreed job called off | -2 |
 | Contract ended early, presented showmatch called off | -3 |
 
-Points never fall below 0. Whoever falls below 12 stays ambassador until 6. Contracts from before this version count: 2 points, 3 more for every extension.
+Points never fall below 0. Whoever falls below 15 stays ambassador until 6. Contracts from before this version count: 2 points, 3 more for every extension.
 
 ## Jobs
 
