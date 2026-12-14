@@ -364,7 +364,7 @@
         const x = R.absage(C(), rl(), k);
         return h('button.ze', { 'data-f': `absage-${k}`, disabled: !x || imMatch(), onclick: einzeln(() => tu({ art: 'weg', id: e.id, warum: k })) }, h('span', null, h('b', null, t(text)), h('small', null, folge(x))),
           x && h('span.r', null, h(x.ab ? 'b.ab' : 'b.gut', { dir: 'ltr' }, x.ab ? `−${kurz(x.ab)}` : '0'), h('small', null, t('Followers'))));
-      })), h('button.bt.haupt', { 'data-f': 'absage-nein', onclick: () => { z.absage = null; zeichne(); } }, t('Play after all')));
+      })), e.von && window.__rlhuSponsoren && h('p.hi.li2', null, t('That costs you {n} points with {name}.', { name: e.von, n: zahl(window.__rlhuSponsoren.preis) })), h('button.bt.haupt', { 'data-f': 'absage-nein', onclick: () => { z.absage = null; zeichne(); } }, t('Play after all')));
   }
   const umschalter = () => h('div.um', { role: 'group', 'aria-label': t('View') }, [['a', t('Planner')], ['b', t('Poster')]].map(([k, text]) => h('button', { ...dran(ansicht === k), onclick: () => { ansicht = k; try { localStorage.setItem('rlhu-showmatch', k); } catch { /* then only until the next start */ } zeichne(); } }, text)));
 

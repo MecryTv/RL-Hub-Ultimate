@@ -10,6 +10,7 @@ module.exports = (R, MARKEN) => {
   const SONDER = 1.6;
   const SPAETER = 42; // days a job can be put off
   const BOTSCHAFTER = 2;
+  const ABGEBEN = 5; // points below the level of an ambassador, for whoever steps down
   // n: how much, p: share of the monthly pay
   const AUFGABEN = { post: { n: 1, p: 0.2 }, mans: { n: 2, p: 0.35 }, scrim: { n: 1, p: 0.4 }, liga: { n: 1, p: 0.4 }, show: { n: 1, p: 0.5 } };
   const FREIE_TAGE = 12; // left in the month for a task that needs an evening
@@ -37,13 +38,19 @@ module.exports = (R, MARKEN) => {
 
   // ---- Jobs ----
   const wochenende = (tag) => [0, 6].includes(new Date(`${tag}T12:00Z`).getUTCDay());
-  const beginn = (o, heute) => (o.rlhu && o.rlhu.ab > heute ? o.rlhu.ab : heute);
+  // The first day without another job and without the break after it
+  function frei(state) {
+    const { mediaFreeOn, absence } = R.spieler(state, state.userPlayerId) || {}, weg = absence && absence.until >= state.currentDate ? R.plusTage(absence.until, 1) : '';
+    return [state.currentDate, mediaFreeOn || '', weg].sort().at(-1);
+  }
+  // When a job would begin: on the agreed day, otherwise as soon as it can
+  const beginn = (state, o) => (o.rlhu && o.rlhu.ab > state.currentDate ? o.rlhu.ab : frei(state));
   const spanne = (o, ab) => Array.from({ length: o.kind === 'campaign' ? (o.weeks || 1) * 7 : o.days || 1 }, (_, i) => R.plusTage(ab, i)).filter((tag) => o.kind !== 'campaign' || wochenende(tag));
   // Tournaments the club plays or could still play.
   const wichtig = (state) => R.turniere(state).filter((x) => x.mit !== false && !x.aus && x.bis >= state.currentDate);
   const trifft = (tage, turniere) => turniere.filter((x) => tage.some((tag) => tag >= x.von && tag <= x.bis));
   // The days the player is away for this job, without the ones that are left out.
-  function tage(state, o, ab = beginn(o, state.currentDate)) {
+  function tage(state, o, ab = beginn(state, o)) {
     const alle = spanne(o, ab);
     if (!(o.rlhu && o.rlhu.frei)) return alle;
     const aus = wichtig(state);
@@ -67,11 +74,12 @@ module.exports = (R, MARKEN) => {
   const wasGeht = (state, o) => ({ geld: true, kurz: o.kind === 'campaign' ? o.weeks > 1 : o.days > 1, spaeter: starttage(state, o).length > 0 });
   // Days a job could start later, with the tournaments it hits then. A campaign starts on a Saturday.
   function starttage(state, o) {
-    const ende = R.saisonEnde(state);
-    return Array.from({ length: SPAETER }, (_, i) => R.plusTage(state.currentDate, i + 1)).filter((tag) => tag <= ende && (o.kind !== 'campaign' || new Date(`${tag}T12:00Z`).getUTCDay() === 6)).map((tag) => ({ tag, stoss: stoesse(state, o, tag) }));
+    const ende = R.saisonEnde(state), erster = frei(state);
+    return Array.from({ length: SPAETER }, (_, i) => R.plusTage(state.currentDate, i + 1)).filter((tag) => tag >= erster && tag <= ende && (o.kind !== 'campaign' || new Date(`${tag}T12:00Z`).getUTCDay() === 6)).map((tag) => ({ tag, stoss: stoesse(state, o, tag) }));
   }
-  // Until this day nothing else can be agreed.
-  const offeneAuftraege = (state) => (state.mediaOffers || []).filter((o) => !o.accepted && o.expires >= state.currentDate);
+  // A job that has been turned down keeps its place in the hub's list until it expires. Otherwise the hub would fill the place up at once, and declining would
+  // be a free new offer.
+  const offeneAuftraege = (state) => (state.mediaOffers || []).filter((o) => !o.accepted && o.expires >= state.currentDate && !(o.rlhu && o.rlhu.weg));
 
   // ---- Tasks of the month ----
   const aufgabenlohn = (v, art) => Math.max(50, Math.round(v.lohn * AUFGABEN[art].p / 50) * 50);
@@ -82,11 +90,12 @@ module.exports = (R, MARKEN) => {
   // ---- Presented showmatches: each partner once a month ----
   const praesentierbar = (rl, tag) => rl.partner.ich.plaetze.filter((v) => v && v.st === 'laeuft' && v.ende >= tag && !rl.plan.some((e) => e.marke === v.k && [...R.OFFEN, 'played'].includes(e.st) && e.tag.slice(0, 7) === tag.slice(0, 7))).map((v) => v.k);
 
-  // The red number: what waits for an answer besides the normal jobs.
-  const neu = (state, rl) => offeneAuftraege(state).filter((o) => o.rlhu && o.rlhu.sonder).length + Object.keys(rl.sponsor.marken).filter((k) => bereit(rl, k) && rl.sponsor.botschafter.length < BOTSCHAFTER).length;
+  // The red number: what waits for an answer besides the normal jobs. An invitation to be ambassador stays open, but only counts for two weeks.
+  const neu = (state, rl) => offeneAuftraege(state).filter((o) => o.rlhu && o.rlhu.sonder && !(rl.sponsor.termin && rl.sponsor.termin.id === o.id)).length
+    + (rl.sponsor.botschafter.length < BOTSCHAFTER ? Object.entries(rl.sponsor.marken).filter(([k, m]) => bereit(rl, k) && m.gefragt && R.tageBis(m.gefragt, state.currentDate) <= 14).length : 0);
 
   return {
-    PUNKTE, AUFGABEN, ZAEHLER, FREIE_TAGE, BOTSCHAFTER, GELD, schluessel, punkte, fehlen, bereit, ausHub, kenne, wochenende, spanne, tage, beginn, wichtig, stoesse, wochenenden, gage, rund,
+    PUNKTE, AUFGABEN, ZAEHLER, FREIE_TAGE, BOTSCHAFTER, ABGEBEN, frei, GELD, schluessel, punkte, fehlen, bereit, ausHub, kenne, wochenende, spanne, tage, beginn, wichtig, stoesse, wochenenden, gage, rund,
     verhandelbar, chance, chanceBei, offerte, lohnMehr, wasGeht, starttage, offeneAuftraege, aufgabenlohn, erledigt, offeneAufgaben, praesentierbar, neu,
   };
 };

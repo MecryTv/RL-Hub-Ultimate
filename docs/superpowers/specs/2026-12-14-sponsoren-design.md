@@ -32,7 +32,7 @@ Every brand has points, kept in `rl.sponsor.marken[k]`. Brands of the hub have t
 | Goal missed, agreed job called off | -2 |
 | Contract ended early, presented showmatch called off | -3 |
 
-Points never fall below 0. Whoever falls below 15 stays ambassador until 6. Contracts from before this version count: 2 points, 3 more for every extension.
+Points never fall below 0. Whoever steps down as ambassador falls back to 10. Whoever falls below 15 stays ambassador until 6. Contracts from before this version count: 2 points, 3 more for every extension.
 
 ## Jobs
 
@@ -49,6 +49,9 @@ Points never fall below 0. Whoever falls below 15 stays ambassador until 6. Cont
 - Partners can be asked for more money in the same way, once per offer or extension: 15 % more a month, same chance as for a job.
 - A job that starts later is kept in `rl.sponsor.termin`. Until then no other job can be taken. On its day the engine accepts it. If that is not possible anymore (injured, other club), it is called off without a price.
 - Leaving out a tournament: the hub respects `absence.since`. As soon as there is no day of the campaign before the tournament anymore, `since` moves behind it.
+
+- A job that has been declined keeps its place until it expires. The hub fills free places up at once, so declining would otherwise be a free new offer.
+- If the club has played a tournament match today, a job begins tomorrow. The hub looks one day back for matches I have missed.
 
 ## Tasks of the month
 
@@ -74,7 +77,7 @@ After a won RLCS tournament or an event MVP, one brand raises its offer the next
 
 ## Presented showmatches
 
-When asking for a showmatch, a running partner can present it, each of them once a month. Then the match is called "<Brand> Showmatch" everywhere, fee +25 %, viewers +10 %.
+When asking for a showmatch, a running partner can present it, each of them once a month. If the contract is ended before, or the brand already has its match in that month when another day is accepted, nobody presents it. Then the match is called "<Brand> Showmatch" everywhere, fee +25 %, viewers +10 %.
 
 ## Page
 

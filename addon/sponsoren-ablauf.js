@@ -32,7 +32,7 @@ function erstelle({ R, P, S, MARKEN, engine, post, satz, t, tweet, mansDa, log }
     if (jetzt > vorher && jetzt === 1) post(state, satz('{name} knows you now', n), satz('From now on you can negotiate their jobs: more money, fewer days or a later start.'));
     if (jetzt > vorher && jetzt === 2) post(state, satz('You are a regular of {name}', n), satz('They pay you 10 % more from now on.'), MARKEN[k] && MARKEN[k].hub && satz('They can also become your partner.'));
     if (S.bereit(rl, k) && !x.gefragt) {
-      x.gefragt = true;
+      x.gefragt = state.currentDate;
       post(state, satz('{name} wants you as ambassador', n), satz('That means 25 % more money, and the benefit of the brand stays without a contract. You can answer under Sponsors in the agency.'));
     }
   }
@@ -69,6 +69,9 @@ function erstelle({ R, P, S, MARKEN, engine, post, satz, t, tweet, mansDa, log }
     if (!antwort || antwort.ok === false) return (antwort && antwort.error) || false;
     rl.sponsor.hub[k] ||= { n: o.brandName, f: o.colour, i: o.ink };
     S.kenne(rl);
+    // The hub looks back one day for matches I have missed. What has been played today is over, so the job begins tomorrow.
+    const a = ich(state).absence;
+    if (a && a.since === state.currentDate && (state.fixtures || []).some((f) => f.played && f.date === a.since && f.eventId != null && !f.kickoff && f.duelId == null && f.wcId == null && [f.homeId, f.awayId].includes(state.userTeamId))) a.since = R.plusTage(a.since, 1);
     if (o.rlhu && o.rlhu.frei) rl.sponsor.frei = (ich(state).absence || {}).until || null;
     verdient(state, rl, o.fee);
     punkte(state, rl, k, 'auftrag');
@@ -189,10 +192,20 @@ function erstelle({ R, P, S, MARKEN, engine, post, satz, t, tweet, mansDa, log }
     if (v && v.auf && v.auf.art === 'show' && v.auf.st === 'offen') fertig(state, rl, v);
   }
   const abgesagt = (state, rl, k) => { if (k) punkte(state, rl, k, 'showweg'); };
+  // Nobody presents this showmatch anymore.
+  function ohneMarke(state, e) {
+    delete e.marke;
+    delete e.von;
+    const fx = state.fixtures.find((f) => f.rlhu === e.id);
+    if (fx) delete fx.von;
+  }
+  // The contract has been ended before the match.
+  const vertragWeg = (state, rl, k) => { for (const e of rl.plan) if (e.marke === k && R.OFFEN.includes(e.st)) ohneMarke(state, e); };
 
   // ---- What the player does. true, false or the reason why not ----
   const TWEET = ['Shoutout to {name}. Proud to have them by my side.', 'New month, same partner. Thank you, {name}.', 'Practice, coffee and {name}. That is my day.'];
-  const offener = (state, rl, id) => { const o = auftrag(state, id), x = rl.sponsor.termin; return o && !o.accepted && o.expires >= state.currentDate && !(x && x.id === id) ? o : null; };
+  const offener = (state, rl, id) => { const x = rl.sponsor.termin; return (!(x && x.id === id) && S.offeneAuftraege(state).find((o) => o.id === id)) || null; };
+  const ablehnen = (o) => { o.rlhu = { ...o.rlhu, grund: (o.rlhu || {}).grund ?? o.fee, weg: true }; };
   const aktionen = {
     // Only brings everything up to date, for example after a new agent.
     's-blick': () => true,
@@ -202,6 +215,7 @@ function erstelle({ R, P, S, MARKEN, engine, post, satz, t, tweet, mansDa, log }
       if (rl.sponsor.termin) return 'You have already agreed to another job.';
       const ab = o.rlhu && o.rlhu.ab;
       if (!(ab > state.currentDate)) return unterschreiben(state, rl, o);
+      if (ab < S.frei(state)) return false;
       o.expires = ab; // otherwise the hub clears it away before
       rl.sponsor.hub[S.schluessel(o)] ||= { n: o.brandName, f: o.colour, i: o.ink };
       rl.sponsor.termin = { id: o.id, ab, k: S.schluessel(o), n: o.brandName };
@@ -209,9 +223,9 @@ function erstelle({ R, P, S, MARKEN, engine, post, satz, t, tweet, mansDa, log }
       return true;
     },
     's-nein'(state, rl, { id }) {
-      if (!offener(state, rl, id)) return false;
-      state.mediaOffers = state.mediaOffers.filter((o) => o.id !== id);
-      return true;
+      const o = offener(state, rl, id);
+      if (o) ablehnen(o);
+      return !!o;
     },
     // One try per offer. The answer depends on the offer only, so loading the save again does not help.
     's-rede'(state, rl, { id, was, ab, k }) {
@@ -238,14 +252,18 @@ function erstelle({ R, P, S, MARKEN, engine, post, satz, t, tweet, mansDa, log }
       const x = rl.sponsor.termin;
       if (!x) return false;
       rl.sponsor.termin = null;
-      state.mediaOffers = (state.mediaOffers || []).filter((o) => o.id !== x.id);
+      const o = auftrag(state, x.id);
+      if (o) ablehnen(o);
       punkte(state, rl, x.k, 'geplatzt');
       return true;
     },
     's-post'(state, rl, { platz }) {
       const v = rl.partner.ich.plaetze[platz];
       if (!v || v.st !== 'laeuft' || !v.auf || v.auf.art !== 'post' || v.auf.st !== 'offen') return false;
+      // The hub takes followers away for a second post on the same day. This one is work.
+      const p = ich(state), vorher = p.followers;
       tweet(state, t(TWEET[Math.floor(wurf(state, 'post', v.k, v.auf.monat) * TWEET.length)], { name: name(v.k) }));
+      p.followers = Math.max(p.followers, vorher);
       fertig(state, rl, v);
       return true;
     },
@@ -260,12 +278,14 @@ function erstelle({ R, P, S, MARKEN, engine, post, satz, t, tweet, mansDa, log }
       const { botschafter } = rl.sponsor;
       if (!botschafter.some((b) => b.k === k)) return false;
       rl.sponsor.botschafter = botschafter.filter((b) => b.k !== k);
+      // Otherwise it would pay to change ambassadors before every job.
+      rl.sponsor.marken[k].p = Math.min(S.punkte(rl, k), R.BEZIEHUNG[3]) - S.ABGEBEN;
       angleichen(state, rl);
       return true;
     },
   };
 
-  return { anlegen, angleichen, tag, luecke, verdient, punkte, neuerVertrag, zaehle, show, abgesagt, aktionen };
+  return { anlegen, angleichen, tag, luecke, verdient, punkte, neuerVertrag, zaehle, show, abgesagt, ohneMarke, vertragWeg, aktionen };
 }
 
 module.exports = { erstelle };

@@ -125,7 +125,7 @@ function erstelle({ R, P, MARKEN, engine, post, satz, t, log, sp }) {
       if (summe) merke(rl, s, tag, s === 'ich' ? '{m} from your partners arrived on {date}.' : '{m} from partners went to the club on {date}.', { m: summe, date: tag });
     }
     // The raffle does not help with goals that are about followers.
-    if (laufende(rl, 'ich').some((v) => v.v === 'verlosung' && v.ende >= tag)) {
+    if (laufende(rl, 'ich').some((v) => v.v === 'verlosung' && v.ende >= tag) || ((rl.sponsor || {}).botschafter || []).some((b) => b.v === 'verlosung')) {
       const p = ich(state), neu = 500 + Math.round((p.followers || 0) * 0.003);
       p.followers = (p.followers || 0) + neu;
       for (const v of laufende(rl, 'ich')) if (v.ziel.g === 'follower') v.start += neu;
@@ -289,7 +289,7 @@ function erstelle({ R, P, MARKEN, engine, post, satz, t, log, sp }) {
       const x = rl.partner.ich, v = x.plaetze[platz], heute = state.currentDate;
       if (!v) return false;
       x.plaetze[platz] = null;
-      if (v.st === 'laeuft') { ruhe(rl, 'ich', v.k, heute, P.PAUSE.verfehlt); sp.punkte(state, rl, v.k, 'ende'); merke(rl, 'ich', heute, 'You have ended the contract with {name}. No bonus, and they will not be back for half a year.', { name: name(v.k) }); return true; }
+      if (v.st === 'laeuft') { ruhe(rl, 'ich', v.k, heute, P.PAUSE.verfehlt); sp.punkte(state, rl, v.k, 'ende'); sp.vertragWeg(state, rl, v.k); merke(rl, 'ich', heute, 'You have ended the contract with {name}. No bonus, and they will not be back for half a year.', { name: name(v.k) }); return true; }
       if (v.neu) ruhe(rl, 'ich', v.k, heute, P.PAUSE.nein);
       merke(rl, 'ich', heute, 'The place of {name} is free again.', { name: name(v.k) });
       return true;

@@ -130,9 +130,11 @@ module.exports = (R, MARKEN) => {
   const freierPlatz = (rl, k) => plaetzeVon(k).find((i) => platzFrei(rl.partner[marke(k).s].plaetze[i])) ?? null;
   function kandidaten(state, rl, seite, tag) {
     const x = rl.partner[seite], laufend = x.plaetze.filter((v) => v && !platzFrei(v));
+    // What stays through an ambassador is nothing new from anybody else.
+    const bleibt = (k) => seite === 'ich' && ((rl.sponsor || {}).botschafter || []).some((b) => b.v === marke(k).v && b.k !== k);
     const marken = new Set([...laufend, ...x.angebote].map((v) => v.k)), vorteile = new Set([...laufend, ...x.angebote].map((v) => v.v));
     // A brand of the hub only asks whoever has worked for it several times.
-    return Object.keys(MARKEN).filter((k) => marke(k).s === seite && !(marke(k).hub && R.stufe(rl, k) < 2) && !marken.has(k) && !vorteile.has(marke(k).v) && !(x.pause[k] > tag)
+    return Object.keys(MARKEN).filter((k) => marke(k).s === seite && !(marke(k).hub && R.stufe(rl, k) < 2) && !marken.has(k) && !vorteile.has(marke(k).v) && !bleibt(k) && !(x.pause[k] > tag)
       && plaetzeVon(k).some((i) => R.tageBis(tag, freiAb(x.plaetze[i], tag)) <= 30) && will(state, rl, k));
   }
   function angebot(state, rl, k, tag) {

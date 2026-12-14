@@ -278,7 +278,7 @@ test('an agreed job can be called off, and is gone if the player cannot be there
   let o = verhandelt(x, 'spaeter', {}, '2028-03-08');
   x.tu({ art: 's-ja', id: o.id });
   assert.equal(x.tu({ art: 's-weg' }).ok, true);
-  assert.deepEqual([x.sp.termin, x.p('h-ikeo'), x.s.mediaOffers.length], [null, 0, 0]);
+  assert.deepEqual([x.sp.termin, x.p('h-ikeo'), S.offeneAuftraege(x.s)], [null, 0, []]);
   assert.equal(x.tu({ art: 's-weg' }).ok, false);
   o = verhandelt(x, 'spaeter', {}, '2028-03-08');
   x.tu({ art: 's-ja', id: o.id });
@@ -295,7 +295,112 @@ test('turning down takes the offer off the list, broken requests change nothing'
   for (const a of [{ art: 's-ja' }, { art: 's-ja', id: 'x' }, { art: 's-nein', id: 1 }, { art: 's-rede', id: o.id, was: 'constructor' }, { art: 's-post', platz: 7 }, { art: 's-post' }, { art: 's-bot' }, { art: 's-botweg', k: 'flinqo' }, { art: 's-weg' }]) assert.equal(x.tu(a).ok, false, JSON.stringify(a));
   assert.equal(JSON.stringify(x.s), vorher);
   assert.equal(x.tu({ art: 's-nein', id: o.id }).ok, true);
-  assert.deepEqual([x.s.mediaOffers, x.p('h-ikeo')], [[], 0]);
+  assert.deepEqual([S.offeneAuftraege(x.s), x.p('h-ikeo'), x.s.mediaOffers.length], [[], 0, 1], 'the place stays taken, otherwise the hub would fill it up at once');
+  assert.equal(x.tu({ art: 's-ja', id: o.id }).ok, false);
+});
+
+// ---- Found in the review ----
+test('a job taken in the evening of a tournament day begins tomorrow, the matches of today are not missed', () => {
+  const x = bereit(), o = x.biete(), ab = () => spieler(x.s, ICH).absence.since;
+  const serie = (mehr) => x.s.fixtures.push({ id: 800, eventId: 203, date: HEUTE, homeId: MEIN, awayId: 10, played: true, games: [], homeWins: 1, awayWins: 0, ...mehr });
+  serie({ kickoff: true });
+  serie({ id: 801, duelId: 3 });
+  x.tu({ art: 's-ja', id: o.id });
+  assert.equal(ab(), HEUTE);
+  Object.assign(spieler(x.s, ICH), { absence: null, mediaFreeOn: null });
+  serie({ id: 802 });
+  x.tu({ art: 's-ja', id: x.biete({ brandId: 'nyke', brandName: 'Nyke' }).id });
+  assert.equal(ab(), '2028-02-24');
+});
+
+test('during the break a job can only start after it, and that is what the calendar check uses', () => {
+  const x = bereit(), o = x.biete({ expires: '2028-04-20' });
+  spieler(x.s, ICH).mediaFreeOn = '2028-03-07';
+  assert.equal(S.starttage(x.s, o)[0].tag, '2028-03-07');
+  assert.equal(S.beginn(x.s, o), '2028-03-07');
+  x.kennt('h-ikeo', 2);
+  assert.equal(x.tu({ art: 's-rede', id: o.id, was: 'spaeter', ab: '2028-03-01' }).ok, false);
+  o.rlhu = { grund: 20000, v: { was: 'spaeter', ok: true }, ab: '2028-03-01' };
+  assert.equal(x.tu({ art: 's-ja', id: o.id }).ok, false, 'agreed before the break began');
+  spieler(x.s, ICH).mediaFreeOn = '2028-03-04';
+  assert.deepEqual(S.stoesse(x.s, x.biete()).map((t) => t.name), ['RLCS 1v1 Open'], '4 and 5 March, not today');
+});
+
+test('the ambassador of a brand with a raffle gets it too', () => {
+  const x = bereit();
+  x.sp.botschafter.push({ k: 'crumbolt', v: 'verlosung', seit: HEUTE });
+  x.kennt('crumbolt', 15);
+  const vorher = spieler(x.s, ICH).followers;
+  x.bis('2028-03-01');
+  assert.equal(spieler(x.s, ICH).followers - vorher, 500 + Math.round(vorher * 0.003));
+});
+
+test('another day does not bring a second presented showmatch, and without the contract nobody presents', () => {
+  const x = bereit();
+  x.vertrag('zingaroo');
+  const frage = (ids, tag) => ({ art: 'show', ids, partner: null, tag, bo: 3, marke: 'zingaroo' });
+  const a = sicher(x, frage([26], '2028-03-08'));
+  Object.assign(a, { st: 'declined', ersatz: '2028-03-09' });
+  const b = sicher(x, frage([20], '2028-03-15'));
+  assert.equal(x.tu({ art: 'ersatz', id: a.id }).ok, true);
+  assert.deepEqual([a.marke, a.von, b.marke], [undefined, undefined, 'zingaroo']);
+  x.bis('2028-02-24');
+  const fx = x.s.fixtures.find((f) => f.rlhu === b.id);
+  assert.equal(fx.von, 'Zingaroo');
+  x.tu({ art: 'p-ende', platz: 0 });
+  assert.deepEqual([b.marke, b.von, fx.von, R.partieArt(fx)], [undefined, undefined, undefined, 'Feer Showmatch']);
+});
+
+test('the post for a partner never costs followers', () => {
+  const x = bereit((s, u) => { const { postTweet } = u.engine; u.engine.postTweet = (st, t) => { spieler(st, ICH).followers -= 1200; return postTweet(st, t); }; }), v = x.vertrag('flinqo'), vorher = spieler(x.s, ICH).followers;
+  x.aufgabe(v, 'post');
+  assert.equal(x.tu({ art: 's-post', platz: 0 }).ok, true);
+  assert.equal(spieler(x.s, ICH).followers, vorher);
+});
+
+test('stepping down has a price, so ambassadors cannot be swapped before every job', () => {
+  const x = bereit();
+  x.kennt('flinqo', 40);
+  x.tu({ art: 's-bot', k: 'flinqo' });
+  x.tu({ art: 's-botweg', k: 'flinqo' });
+  assert.equal(x.p('flinqo'), 10);
+  assert.equal(x.tu({ art: 's-bot', k: 'flinqo' }).ok, false);
+});
+
+test('the red number: not for a job that is agreed already, and an invitation counts for two weeks', () => {
+  const x = bereit(), o = x.biete();
+  o.rlhu = { grund: 20000, sonder: { was: 'titel', name: 'Open 3' }, v: { was: 'spaeter', ok: true }, ab: '2028-03-08' };
+  assert.equal(S.neu(x.s, x.rl), 1);
+  x.tu({ art: 's-ja', id: o.id });
+  assert.equal(S.neu(x.s, x.rl), 0);
+  x.sp.marken.flinqo = { p: 15, seit: HEUTE, gefragt: HEUTE };
+  assert.equal(S.neu(x.s, x.rl), 1);
+  x.sp.marken.flinqo.gefragt = '2028-02-01';
+  assert.equal(S.neu(x.s, x.rl), 0);
+});
+
+test('no brand offers a benefit that stays through an ambassador anyway, except the brand itself', () => {
+  const x = bereit(), P = require('../addon/partner.js')(R, MARKEN);
+  x.rl.partner.ich.pause = {};
+  const gleich = Object.keys(MARKEN).filter((k) => MARKEN[k].s === 'ich' && MARKEN[k].v === MARKEN.flinqo.v);
+  assert.ok(gleich.length > 1, gleich.join());
+  x.s.players.find((p) => p.id === ICH).followers = 5000000;
+  x.s.teams.find((c) => c.id === MEIN).region = 'na';
+  assert.deepEqual(P.kandidaten(x.s, x.rl, 'ich', HEUTE).filter((k) => gleich.includes(k)), gleich);
+  x.sp.botschafter.push({ k: 'flinqo', v: MARKEN.flinqo.v, seit: HEUTE });
+  assert.deepEqual(P.kandidaten(x.s, x.rl, 'ich', HEUTE).filter((k) => gleich.includes(k)), ['flinqo']);
+});
+
+test('a job instead of a presented showmatch counts like calling it off', () => {
+  const x = bereit();
+  x.vertrag('zingaroo');
+  x.kennt('zingaroo', 5);
+  const e = sicher(x, { art: 'show', ids: [26], partner: null, tag: '2028-02-26', bo: 3, marke: 'zingaroo' });
+  x.bis('2028-02-24');
+  assert.equal(e.st, 'accepted');
+  x.tu({ art: 's-ja', id: x.biete({ days: 4 }).id });
+  x.bis('2028-02-25');
+  assert.deepEqual([e.st, e.grund, x.p('zingaroo')], ['cancelled', 'away', 2]);
 });
 
 // ---- Tasks ----

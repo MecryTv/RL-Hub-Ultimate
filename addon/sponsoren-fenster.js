@@ -20,7 +20,7 @@
   // Prepared by this version of ultimate.js, in this version of the hub?
   const fertig = (s) => !!(s && s.career && s.career.rlhu && s.career.rlhu.hub === s.version && s.career.rlhu.v === R.STAND && s.career.rlhu.sponsor && s.career.rlhu.clubId === s.career.userTeamId);
   // For the page about showmatches: which partners could present one on this day, with their names
-  window.__rlhuSponsoren = { praesentierbar: (tag) => { if (!fertig(S)) return []; X.kenne(rl()); return X.praesentierbar(rl(), tag).map((k) => [k, name(k)]); } };
+  window.__rlhuSponsoren = { preis: -X.PUNKTE.showweg, praesentierbar: (tag) => { if (!fertig(S)) return []; X.kenne(rl()); return X.praesentierbar(rl(), tag).map((k) => [k, name(k)]); } };
 
   const ICON = { post: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>', tun: '<path d="M7 5l12 7-12 7z"/>', ok: '<path d="M5 12l5 5 9-10"/>', zurueck: '<path d="m14 6-6 6 6 6"/>' };
   const icon = (was) => { const el = svg(ICON[was], '0 0 24 24'); el.setAttribute('class', `${VOR}ic`); return el; };
@@ -118,7 +118,7 @@
 
   // ---- Requests: jobs of the hub and offers of partners in one list ----
   const gesperrt = () => !((S.player && S.player.sponsors) || {}).open;
-  const auftraege = () => (gesperrt() ? [] : (S.mediaOffers || C().mediaOffers || []).filter((o) => !o.accepted && o.expires >= heute()));
+  const auftraege = () => (gesperrt() ? [] : X.offeneAuftraege({ mediaOffers: S.mediaOffers || C().mediaOffers, currentDate: heute() }));
   const zugesagt = () => sp().termin;
   // Why no job can be taken right now, null if it can.
   function zu(o) {
@@ -180,13 +180,14 @@
   function jobBahn(o) {
     const z = zugesagt(), jetzt = o || (z && auftraege().find((y) => y.id === z.id)), a = ich().absence, frei = ich().mediaFreeOn, pause = (b, c) => block(b, c, 'sx-b-pa', t('Break, no jobs'));
     if (a && a.media && a.until >= heute()) {
-      const tage = Array.from({ length: R.tageBis(heute(), a.until) + 1 }, (_, i) => R.plusTage(heute(), i)).filter((d) => R.fehlt(a, d));
+      const daheim = sp().frei === a.until ? X.wichtig(C()) : [], tage = Array.from({ length: R.tageBis(heute(), a.until) + 1 }, (_, i) => R.plusTage(heute(), i)).filter((d) => R.fehlt(a, d) && !daheim.some((y) => d >= y.von && d <= y.bis));
       return [...gruppen(tage).map(([b, c]) => block(b, c, 'sx-b-jo')), ...(frei > heute() ? [pause(R.plusTage(a.until, 1), R.plusTage(frei, -1))] : [])];
     }
-    if (!jetzt || (frei > heute() && zu(jetzt))) return frei > heute() ? [pause(heute(), R.plusTage(frei, -1))] : [];
+    const davor = frei > heute() ? [pause(heute(), R.plusTage(frei, -1))] : [];
+    if (!jetzt) return davor;
     // While "later" is selected, the chosen day counts. Days that are left out stay visible.
-    const ab = ui.was === 'spaeter' && ui.ab ? ui.ab : X.beginn(jetzt, heute()), tage = X.spanne(jetzt, ab), weg = jetzt.rlhu && jetzt.rlhu.frei, wichtig = X.wichtig(C()), raus = R.plusTage(tage.at(-1), 1);
-    return [...gruppen(tage).map(([b, c]) => block(b, c, wichtig.some((y) => y.von <= c && y.bis >= b) ? (weg ? 'sx-b-jo.sx-b-raus' : 'sx-b-jo.sx-b-weg') : 'sx-b-jo')), pause(raus, R.plusTage(raus, (C().realism >= 1 ? 30 : 7) - 1))];
+    const ab = ui.was === 'spaeter' && ui.ab ? ui.ab : X.beginn(C(), jetzt), tage = X.spanne(jetzt, ab), weg = jetzt.rlhu && jetzt.rlhu.frei, wichtig = X.wichtig(C()), raus = R.plusTage(ab, jetzt.kind === 'campaign' ? jetzt.weeks * 7 : jetzt.days);
+    return [...davor, ...gruppen(tage).map(([b, c]) => block(b, c, wichtig.some((y) => y.von <= c && y.bis >= b) ? (weg ? 'sx-b-jo.sx-b-raus' : 'sx-b-jo.sx-b-weg') : 'sx-b-jo')), pause(raus, R.plusTage(raus, (C().realism >= 1 ? 30 : 7) - 1))];
   }
   function kalender(o) {
     const beginn = R.montag(heute()), lang = WOCHEN * 7, ende = R.plusTage(beginn, lang), x = (tag) => Math.max(0, Math.min(100, R.tageBis(beginn, tag) / lang * 100)), camp = rl().camp;
@@ -228,14 +229,14 @@
   }
 
   function auftragLesen(x) {
-    const { o, k } = x, z = zugesagt(), ab = X.beginn(o, heute()), firma = { name: o.brandName };
+    const { o, k } = x, z = zugesagt(), ab = X.beginn(C(), o), spaeter = !!(o.rlhu && o.rlhu.ab > heute()), firma = { name: o.brandName };
     const geplant = X.tage(C(), o, ui.was === 'spaeter' && ui.ab ? ui.ab : ab).filter((tag) => rl().plan.some((e) => R.OFFEN.includes(e.st) && e.tag === tag) || ((rl().liga || {}).belegt || []).includes(tag));
     // The letter comes from the hub as HTML, only its paragraphs are taken over as text.
     const mail = () => (typeof window.sponsorMailHtml === 'function' ? h('div.sx-brief', { 'data-rolle': 'brief', tabindex: 0, 'aria-label': t('Letter') }, [...new DOMParser().parseFromString(window.sponsorMailHtml(o), 'text/html').querySelectorAll('p')].map((p) => h('p', { dir: 'auto' }, p.textContent))) : null);
-    const oben = [kopf(platte(vomAuftrag(o), o.brandId, '.sx-g'), o.brandName, t(o.short)), leiter(k), anlass(x.sonder), fakten([t('Fee'), geld(o.fee)], [t('You are away'), wegText(o)], x.gebucht || ab > heute() ? [t('Starts on'), kurzTag(x.gebucht ? z.ab : ab)] : [t('Still open'), tageText(o.expires)])];
-    const warnung = absatz(x.stoss.length ? t('You would miss {events}. Your club plays without you, and your coach will not forget that.', { events: x.stoss.map(kurzName).join(', ') }) : geplant.length ? t('You have something planned on {date} and could not be there.', { date: geplant.map(kurzTag).join(', ') }) : null, '.sx-warn');
-    if (x.gebucht) return karte('.sx-d', null, null, oben, absatz(t('You have agreed. On {date} it starts by itself, and the money comes on the same day.', { date: tagText(z.ab) })), warnung, mail(), fuss(doppelt('weg', t('Call off'), t('That costs you 2 points with {name}.', firma), t('Call it off'), () => tu({ art: 's-weg' }))));
-    const ja = ab > heute() ? t('Agree for {date}', { date: kurzTag(ab) }) : t('Accept {m}', { m: geld(o.fee) });
+    const oben = [kopf(platte(vomAuftrag(o), o.brandId, '.sx-g'), o.brandName, t(o.short)), leiter(k), anlass(x.sonder), fakten([t('Fee'), geld(o.fee)], [t('You are away'), wegText(o)], x.gebucht || spaeter ? [t('Starts on'), kurzTag(x.gebucht ? z.ab : ab)] : [t('Still open'), tageText(o.expires)])];
+    const warnung = absatz(x.stoss.length ? t(x.stoss.some((y) => !['duel', 'cup'].includes(y.art)) ? 'You would miss {events}. Your club plays without you, and your coach will not forget that.' : 'You would miss {events}.', { events: x.stoss.map(kurzName).join(', ') }) : geplant.length ? t('You have something planned on {date} and could not be there.', { date: geplant.map(kurzTag).join(', ') }) : null, '.sx-warn');
+    if (x.gebucht) return karte('.sx-d', null, null, oben, absatz(t('You have agreed. On {date} it starts by itself, and the money comes on the same day.', { date: tagText(z.ab) })), warnung, mail(), fuss(doppelt('weg', t('Call off'), t('That costs you {n} points with {name}.', { ...firma, n: zahl(-X.PUNKTE.geplatzt) }), t('Call it off'), () => tu({ art: 's-weg' }))));
+    const ja = spaeter ? t('Agree for {date}', { date: kurzTag(ab) }) : t('Accept {m}', { m: geld(o.fee) });
     return karte('.sx-d', null, null, oben, warnung, verhandeln(x), !ui.was && mail(), fuss(absatz(x.zu, '.sx-leise'), reihen(
       neben('nein', t('Decline'), () => tu({ art: 's-nein', id: o.id })), X.verhandelbar(rl(), o) && neben('reden', t('Negotiate'), () => reden(x), { disabled: imMatch() || !ui.was || (ui.was === 'spaeter' && !ui.ab) }),
       gross('ja', ja, () => tu({ art: 's-ja', id: o.id }, () => sage(t('Signed with {name}.', firma))), { disabled: imMatch() || !!x.zu }))));
@@ -253,7 +254,7 @@
     const geht = X.wasGeht(C(), o), frei = o.kind === 'campaign' && stoss.length, tage = ui.was === 'spaeter' ? X.starttage(C(), o) : [], berater = sp().berater;
     if (ui.was === 'spaeter' && !ui.ab) ui.ab = (tage.find((d) => !d.stoss.length) || tage[0] || {}).tag || null;
     const unter = {
-      geld: () => t('{a} instead of {b}', { a: geld(X.rund(o.fee * X.GELD)), b: geld(o.fee) }), spaeter: () => t('On a day you choose'),
+      geld: () => t('{a} instead of {b}', { a: geld(X.gage(rl(), { ...o, rlhu: { ...o.rlhu, geld: true } })), b: geld(o.fee) }), spaeter: () => t('On a day you choose'),
       kurz: () => (frei ? t('Free for {event}, you miss no match', { event: stoss.map(kurzName).join(', ') }) : o.kind === 'campaign' ? t('One weekend less') : t('One day less')),
     };
     return [h('div.lb', null, t('Negotiate, one try. If they say no, the offer stays as it is.')),
@@ -291,7 +292,7 @@
     if (laufend) {
       return karte('.sx-d', null, null, oben, h('div.sx-zi.sx-frei', null, h('span', null, zielText(ziel)), h('span', null, weit)), balken(stand, ziel.n, zielText(ziel)),
         absatz(stand >= ziel.n ? t('Goal reached. {m} bonus follow at the end of the contract.', { m: bonus }) : t('If you reach the goal, there is a bonus of {m} at the end.', { m: bonus })), vorteil(v.v), absatz(`${t('Contract until')} ${tagText(v.ende)}.`, '.sx-leise'),
-        fuss(letztes, meins && doppelt('weg', t('End the contract'), t('Really end the contract? The bonus is gone then, and {name} will not be back for half a year.', { name: name(v.k) }), t('End it'), ende)));
+        fuss(letztes, meins && doppelt('weg', t('End the contract'), `${t('Really end the contract? The bonus is gone then, and {name} will not be back for half a year.', { name: name(v.k) })} ${t('That costs you {n} points with {name}.', { name: name(v.k), n: zahl(-X.PUNKTE.ende) })}`, t('End it'), ende)));
     }
     const ergebnis = { geschafft: () => [h('b.gut', null, t('Goal reached.')), ' ', meins ? t('{m} bonus is on your account.', { m: bonus }) : t('{m} bonus for the club.', { m: bonus })], verfehlt: () => [h('b.ab', null, t('Goal missed:')), ' ', weit, '. ', t('No bonus.')], ohne: () => [t('No tournament in that time, so there is no result.')] }[v.st]();
     if (!meins) return karte('.sx-d', null, null, oben, absatz(ergebnis), v.neu && absatz(t('{name} extends on Monday.', { name: trainer() })), fuss(letztes));
@@ -329,7 +330,7 @@
       if (X.bereit(rl(), k)) return platzDa ? knopf('kl.sx-gold', `bot-${k}`, einzeln(() => tu({ art: 's-bot', k }, () => sage(t('You are the ambassador of {name} now.', { name: m.n })), `amt-${k}`)), {}, t('Become ambassador')) : h('em', null, t('Both places taken'));
       return h('em', null, stand);
     }
-    const zeile = (e) => h('li', null, platte(e.m, e.hubs ? e.k.slice(2) : null, '.sx-k'), h('span.sx-am', null, h('b', null, eigen(e.m.n)), h('small', null, !e.hubs && e.stufe === 0 && e.weit < 1 ? sucht(e.k) : MARKEN[e.k] && (!e.hubs || e.stufe > 1) ? t(VORTEIL[MARKEN[e.k].v][1]) : t('Jobs')),
+    const zeile = (e) => h('li', null, platte(e.m, e.hubs ? e.k.slice(2) : null, '.sx-k'), h('span.sx-am', null, h('b', null, eigen(e.m.n)), h('small', null, e.stufe === 3 && ui.weg === e.k ? t('You fall back to {n} points.', { n: zahl(R.BEZIEHUNG[3] - X.ABGEBEN) }) : !e.hubs && e.stufe === 0 && e.weit < 1 ? sucht(e.k) : MARKEN[e.k] && (!e.hubs || e.stufe > 1) ? t(VORTEIL[MARKEN[e.k].v][1]) : t('Jobs')),
       e.p > 0 && e.stufe < 3 && balken(Math.round(weite(e.k) * 100), 100, t('Relationship: {level}', { level: t(STUFEN[e.stufe]) }))), taste(e));
     const TEXT = ['Pays the normal price. After the first job you know each other.', 'You can negotiate: more money, shorter or later.', 'Pays 10 % more. Brands from the jobs can become your partner now.', 'Pays 25 % more, and their benefit stays without a contract.'];
     return h('div.sx-vier', null, STUFEN.map((titel, i) => {
@@ -394,7 +395,8 @@
     for (const x of el.querySelectorAll('[data-rolle]')) x.scrollTop = x.dataset.rolle === 'brief' ? 0 : rollen.get(x.dataset.rolle) || 0;
     el.scrollTop = oben;
     // If the button is gone, the selected request gets the focus, otherwise the first button of the page.
-    const ziel = an && (el.querySelector(`[data-f="${an}"]`) || el.querySelector(`[data-f="w-${ui.wahl[ui.seite]}"]`) || el.querySelector('[data-f]'));
+    const nimm = (wahl) => { const x = el.querySelector(wahl); return x && !x.disabled ? x : null; };
+    const ziel = an && (nimm(`[data-f="${an}"]`) || nimm(`[data-f="w-${ui.wahl[ui.seite]}"]`) || nimm('[data-f]'));
     if (ziel) ziel.focus({ preventScroll: true });
   }
   addEventListener('resize', () => { const el = wurzel(); if (el) zoomen(el); });

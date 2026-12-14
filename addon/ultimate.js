@@ -121,6 +121,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
   }
   function absagen(state, e, grund) {
     streichen(state, e, grund);
+    // Working for another brand on that day was my own decision.
+    if (grund === 'away' && e.marke && ((ich(state) || {}).absence || {}).media) sponsoren.abgesagt(state, state.rlhu, e.marke);
     post(state, satz(e.art === 'scrim' ? 'Scrim against {name} cancelled' : 'Showmatch against {name} cancelled', { name: name(state, e) }), satz(R.TEXT.weg[grund]));
   }
 
@@ -577,6 +579,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       // The earliest day for a request is the day after tomorrow, here the opponent has already agreed.
       if (R.planbar(state, rl, neu.tag, R.ABENDE[e.art], e.id, 1) || R.pruefe(state, neu)) return nein('This day is no longer free.');
       Object.assign(e, { tag: e.ersatz, ersatz: null, grund: null });
+      if (e.marke && !Sp.praesentierbar(rl, e.tag).includes(e.marke)) sponsoren.ohneMarke(state, e);
       zusagen(state, e);
       return { ok: true };
     },
