@@ -106,8 +106,9 @@
     const monate = [];
     for (let m = start; m < bis; m = R.plusTage(`${m.slice(0, 8)}28`, 4).slice(0, 8) + '01') monate.push(h('span.mo', { style: { 'inset-inline-start': `${x(m)}%` } }, datum(m, { month: 'short' })));
     const zu = gesperrt(), naechstes = alle.find((e) => e.von > heute());
-    const tabs = [['scrims', t('Scrims')], ['show', t('Showmatches')], ['camp', t('Bootcamp')], ...Object.entries(seiten).map(([k, s]) => [k, s.titel])].map(([k, text]) => h('button', { ...dran(z.seite === k), onclick: () => gehZu(k) }, text));
+    const tabs = [['scrims', t('Scrims')], ['show', t('Showmatches')], ['camp', t('Bootcamp')], ...Object.entries(seiten).map(([k, s]) => [k, s.titel]), ...(window.__rlhuWiki ? [['wiki', t('Wiki')]] : [])].map(([k, text]) => h('button', { ...dran(z.seite === k), onclick: () => gehZu(k) }, text));
     const eigen = seiten[z.seite] && seiten[z.seite].stand();
+    if (z.seite === 'wiki') return h('section.k.sb', null, h('div.st', null, tabs), window.__rlhuWiki.kopf());
     return h('section.k.sb', null, h('div.st', null, tabs),
       eigen ? h(`div.lage${eigen.zu ? '.zu' : ''}`, null, h('b', null, h('span', null, eigen.titel)), h('span', null, eigen.text)) : h(`div.lage${zu ? '.zu' : ''}`, null, h('b', null, zu ? t('Locked: {event}', { event: zu.name }) : naechstes ? t('Free until {date}', { date: datum(R.plusTage(naechstes.von, -1)) }) : t('Free')),
         h('span', null, zu ? t('Free again from {date}', { date: datum(R.freiAb(C(), heute())) }) : naechstes ? t('Then: {event}', { event: naechstes.name }) : '')),
@@ -399,7 +400,7 @@
         return;
       }
       if (!z.tag || z.tag < R.plusTage(heute(), 2) || z.tag > R.plusTage(R.montag(heute()), R.WOCHEN * 7 - 1)) z.tag = Array.from({ length: R.WOCHEN * 7 }, (_, i) => R.plusTage(heute(), i + 2)).find((tag) => R.planbar(C(), rl(), tag, 1) === null) || R.plusTage(heute(), 2);
-      el.replaceChildren(h('div.innen', null, h('div.kopf', null, leiste(), z.seite === 'show' && umschalter()), seiten[z.seite] ? seiten[z.seite].seite() : z.seite === 'show' ? showmatches() : z.seite === 'camp' ? bootcamp() : scrims()));
+      el.replaceChildren(h('div.innen', null, h('div.kopf', null, leiste(), z.seite === 'show' && umschalter()), seiten[z.seite] ? seiten[z.seite].seite() : z.seite === 'show' ? showmatches() : z.seite === 'camp' ? bootcamp() : z.seite === 'wiki' ? window.__rlhuWiki.seite() : scrims()));
     } catch (e) {
       console.error('[RL Hub Ultimate] Ultimate tab', e);
       el.replaceChildren(h('div.innen', null, karte('start', 'Ultimate', null, h('p', null, t('This page could not be shown. The rest of the hub is not affected.')))));
