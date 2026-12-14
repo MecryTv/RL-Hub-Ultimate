@@ -403,10 +403,10 @@ test('a save from the first dev version gets the new fields', () => {
   Object.assign(rl, { v: 1, rivale: 30, abst: 77 });
   delete rl.zoff; delete rl.postBis; delete rl.rivalenListe;
   x.weiter();
-  assert.deepEqual([rl.v, rl.rivale, rl.abst, rl.rivalenListe, rl.zoff], [3, undefined, 77, [30, 31], {}]);
+  assert.deepEqual([rl.v, rl.rivale, rl.abst, rl.rivalenListe, rl.zoff], [R.STAND, undefined, 77, [30, 31], {}]);
   rl.v = 1;
   assert.deepEqual(x.tu({ art: 'start' }), { ok: true });
-  assert.equal(rl.v, 3, 'opening the tab is enough as well');
+  assert.equal(rl.v, R.STAND, 'opening the tab is enough as well');
 });
 
 test('a new hub version: a copy before the first write, even if the tab stays closed', () => {
@@ -621,8 +621,8 @@ test('every missing function turns the feature off without touching the others',
 });
 
 // ---- Data of earlier versions, the new season ----
-// What 0.2.0 has written: everything without partners and bootcamps.
-const alt020 = (x) => { const rl = x.s.rlhu; Object.assign(rl, { v: 2 }); for (const k of ['partner', 'camp', 'campBonus', 'campEnde', 'camps', 'kopie']) delete rl[k]; return rl; };
+// What 0.2.0 has written: everything without partners, bootcamps, channel and staff.
+const alt020 = (x) => { const rl = x.s.rlhu; Object.assign(rl, { v: 2 }); for (const k of ['partner', 'camp', 'campBonus', 'campEnde', 'camps', 'kopie', 'kanal', 'team']) delete rl[k]; return rl; };
 
 test('a save from 0.2.0 keeps its dates, rivals and points and gets partners', () => {
   const x = start();
@@ -632,9 +632,9 @@ test('a save from 0.2.0 keeps its dates, rivals and points and gets partners', (
   Object.assign(rl, { zoff: { 33: 4 }, abst: 71 });
   const { v: _v, heute: _h, ...vorher } = structuredClone(rl);
   assert.deepEqual(x.tu({ art: 'start' }), { ok: true });
-  const { v, heute, partner, camp, campBonus, campEnde, camps, kopie, ...nachher } = rl;
+  const { v, heute, partner, camp, campBonus, campEnde, camps, kopie, kanal, team, ...nachher } = rl;
   assert.deepEqual(nachher, vorher);
-  assert.deepEqual([v, kopie, camp, campBonus, campEnde, camps], [3, 3, null, { rest: 0, events: [] }, null, 0]);
+  assert.deepEqual([v, kopie, camp, campBonus, campEnde, camps], [R.STAND, R.STAND, null, { rest: 0, events: [] }, null, 0]);
   assert.deepEqual([partner.ich.angebote.length, partner.club.angebote.length], [3, 3]);
 });
 
@@ -687,7 +687,7 @@ test('a fault during the first setup of the partners heals by itself', () => {
   assert.deepEqual([rl.v, rl.partner], [2, undefined]);
   assert.match(x.logs.join(), /once/);
   x.weiter();
-  assert.deepEqual([rl.v, rl.partner.ich.angebote.length], [3, 3]);
+  assert.deepEqual([rl.v, rl.partner.ich.angebote.length], [R.STAND, 3]);
 });
 
 test('after a day with an older version contracts and a paid bootcamp are still there', () => {
@@ -698,7 +698,7 @@ test('after a day with an older version contracts and a paid bootcamp are still 
   x.tu({ art: 'camp', montag: '2028-03-06', ort: 1 });
   rl.v = 2; // what 0.2.0 does with data it does not know
   x.weiter();
-  assert.deepEqual([rl.v, rl.camp && rl.camp.montag, rl.partner.ich.plaetze.some((v) => v && v.k === o.k)], [3, '2028-03-06', true]);
+  assert.deepEqual([rl.v, rl.camp && rl.camp.montag, rl.partner.ich.plaetze.some((v) => v && v.k === o.k)], [R.STAND, '2028-03-06', true]);
 });
 
 test('joining a club between two days: the next action already knows it', () => {
@@ -745,7 +745,73 @@ test('a fault in our part does not keep the season from starting', () => {
   y.tu({ art: 'start' });
   alt020(y);
   y.engine.startNextSeason(y.s);
-  assert.deepEqual([y.s.season, y.s.rlhu.v, y.logs], [3, 3, []], 'an old save on the last day of the season');
+  assert.deepEqual([y.s.season, y.s.rlhu.v, y.logs], [3, R.STAND, []], 'an old save on the last day of the season');
+});
+
+// What 0.3.x has written: partners and bootcamps, but no channel and no staff.
+const alt031 = (x) => { const rl = x.s.rlhu; rl.v = 3; for (const k of ['kanal', 'team', 'kopie']) delete rl[k]; return rl; };
+
+test('a save with partners keeps everything and gets an empty channel', () => {
+  const x = start((s) => { s.wallet.balance = 100000; s.duels.events = []; });
+  x.tu({ art: 'start' });
+  x.tu({ art: 'p-ja', k: x.s.rlhu.partner.ich.angebote[0].k, stufe: 1 });
+  x.tu({ art: 'camp', montag: '2028-03-06', ort: 1 });
+  sicher(x, { art: 'scrim', club: 13, tag: '2028-03-01', bo: 5, fokus: 'team' });
+  const rl = alt031(x), geld = x.s.wallet.balance, ohne = ({ v: _v, kopie: _k, kanal: _ka, team: _t, ...rest }) => structuredClone(rest), vorher = ohne(rl);
+  assert.deepEqual(x.tu({ art: 'start' }), { ok: true });
+  assert.deepEqual(ohne(rl), vorher);
+  assert.equal(x.s.wallet.balance, geld);
+  assert.deepEqual([rl.v, rl.kopie], [R.STAND, R.STAND]);
+  assert.deepEqual(rl.kanal, { abos: 0, videos: [], stapel: [], naechste: 1, benutzt: ['e202', 'e203'], showBis: null, erster: true, summe: { videos: 0, auf: 0 }, einnahmen: { monat: '2028-02', geld: 0 }, letztes: null });
+  assert.deepEqual(rl.team, { heute: '2028-02-23', monat: '2028-02', leute: { cutter: null, thumb: null, social: null, analyst: null }, ton: 'respekt', ziel: { event: null, clubs: [] }, pause: false, post: null });
+});
+
+test('a day after the update without any staff is the same as before', () => {
+  const a = start();
+  a.tu({ art: 'start' });
+  const b = { s: structuredClone(a.s) };
+  alt031(b);
+  for (const { s } of [a, b]) for (let i = 0; i < 20; i++) a.engine.advance(s, a.rand, 'day');
+  const ohne = (s) => { const { rlhu: { kanal: _k, team: _t, ...rlhu }, ...rest } = structuredClone(s); return { ...rest, rlhu }; };
+  assert.deepEqual(ohne(b.s), ohne(a.s));
+  assert.equal(a.s.social.mine, undefined, 'nobody posts anything');
+});
+
+test('a save from version 1 goes through all steps', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  const rl = alt020(x);
+  rl.v = 1;
+  delete rl.zoff; delete rl.postBis;
+  x.weiter();
+  assert.deepEqual([rl.v, !!rl.partner, rl.camps, rl.team.leute.cutter, rl.kanal.videos], [R.STAND, true, 0, null, []]);
+});
+
+test('the update to the channel makes one copy of the career', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  alt031(x);
+  x.weiter(); x.weiter(); x.tu({ art: 'start' });
+  assert.equal(x.gesichert.length, 2);
+  assert.deepEqual([x.gesichert[1].rlhu.kanal, !!x.gesichert[1].rlhu.partner], [undefined, true]);
+});
+
+test('a fault in the channel does not keep the season from starting, and partners are still paid', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  ohnePartner(x);
+  const pt = x.s.rlhu.partner, geld = x.s.wallet.balance;
+  pt.ich.plaetze[0] = { k: 'flinqo', v: 'zuschauer', seit: '2028-02-23', ende: '2028-12-31', lohn: 1000, raten: 9, stufe: 1, ziel: { g: 'shows', n: 5 }, sicher: 0, start: 0, r: 0, st: 'laeuft' };
+  x.s.rlhu.kanal = null;
+  x.s.rlhu.team = { heute: 'kaputt' };
+  x.s.fixtures = [];
+  for (let i = 0; i < 10; i++) x.weiter();
+  assert.equal(x.s.currentDate, '2028-03-04');
+  assert.equal(x.s.wallet.balance - geld, 1000);
+  x.engine.startNextSeason(x.s);
+  assert.deepEqual([x.s.season, x.s.currentDate], [3, '2028-10-01']);
+  assert.ok(x.s.wallet.balance - geld > 1000);
+  assert.ok(x.logs.length > 0);
 });
 
 test('a manager career and a career without our data stay untouched', () => {

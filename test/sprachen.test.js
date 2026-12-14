@@ -25,7 +25,7 @@ test('the scripts for the hub window are valid, even with special characters in 
   const { css, skripte } = fensterTeile(addon, { marke: '+ "Ultimate" </script>' });
   assert.ok(css.includes('.rlhu-marke') && css.includes('.rlhu-profil'));
   for (const s of skripte) assert.doesNotThrow(() => new Function(`${s};0`));
-  assert.deepEqual(fensterTeile(addon, {}, false).skripte.length, skripte.length - 2, 'without their part in the main process there is no Ultimate tab and there are no partners');
+  assert.deepEqual(fensterTeile(addon, {}, false).skripte.length, skripte.length - 3, 'without their part in the main process there is no Ultimate tab, there are no partners and no channel');
 });
 
 test('every text of the Ultimate tab is translated, by us or by the hub', () => {
@@ -51,4 +51,30 @@ test('every text of the Ultimate tab is translated, by us or by the hub', () => 
   const partner = [...texte(lies('partner-ablauf.js')), ...texte(lies('partner-fenster.js')), ...gemerkt, ...Object.values(MARKEN).flatMap((m) => [m.br, m.brief]), ...Object.values(VORTEIL).flat()].filter(Boolean);
   assert.ok(gemerkt.length > 15 && partner.length > 200, `${gemerkt.length} ${partner.length}`);
   for (const text of partner) assert.ok(worte[text] || vomHub.has(text), text);
+});
+
+// ---- Video channel and staff ----
+const { LEUTE, POSTS, KOMMENTARE } = require('../addon/leute.js');
+// Everything that looks like a text: titles, jobs and the last event are stored as keys.
+const saetze = (code) => [...code.matchAll(/(?<=\bt\()'([^'\n]+)'|'((?:[A-Z][a-zA-Z]|\{[a-z]+\}[ ,:]|[a-z]+ \{)[^'\n]*)'/g)].map((m) => m[1] || m[2]).filter((x) => !['Enter', 'Escape', 'UTC'].includes(x));
+const desKanals = [
+  ...['kanal.js', 'kanal-ablauf.js', 'kanal-fenster.js'].flatMap((datei) => saetze(fs.readFileSync(path.join(addon, datei), 'utf8'))),
+  ...Object.values(LEUTE).flat().map((p) => p.t), ...Object.values(POSTS).flat(), ...Object.values(KOMMENTARE).flat(),
+];
+
+test('every text of the video channel and the staff is translated', () => {
+  const vomHub = new Set(['Agency', 'Posts', 'Followers', 'Views', 'Best of {n}', 'Group stage', 'Upper bracket', 'Lower bracket', 'Quarter-final', 'Semi-final', 'Final']);
+  assert.ok(desKanals.length > 170, String(desKanals.length));
+  for (const text of desKanals) assert.ok(worte[text] || vomHub.has(text), text);
+  assert.ok(Object.values(KOMMENTARE).every((liste) => liste.length >= 8));
+});
+
+test('no text of the channel contains Y as a name or YouTube', () => {
+  for (const englisch of desKanals) {
+    for (const [code, text] of Object.entries({ en: englisch, ...worte[englisch] })) {
+      assert.doesNotMatch(text, /youtube/i);
+      // In Spanish it is also a word ("and"), as a capital letter only at the beginning of a sentence.
+      assert.doesNotMatch(text, code === 'es' ? /[\p{Ll},] Y(?!\p{L})/u : /(?<!\p{L})Y(?!\p{L})/u, `${code}: ${text}`);
+    }
+  }
 });

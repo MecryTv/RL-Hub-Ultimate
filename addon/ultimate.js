@@ -8,6 +8,9 @@ const P = require('./partner.js')(R, MARKEN);
 const M = require('./mans.js')(R);
 const L = require('./liga.js')(R);
 const { erstelle } = require('./partner-ablauf.js');
+const { LEUTE, POSTS } = require('./leute.js');
+const K = require('./kanal.js')(R, LEUTE);
+const kanalAblauf = require('./kanal-ablauf.js');
 
 const ENGINE = ['advance', 'nextUserSeries', 'startNextSeason', 'setDayNote', 'applyUserResult', 'simulateFixture', 'simulateNextGame', 'forfeitUserSeries', 'talkBoostFor', 'userSideId', 'grantXp', 'postTweet', 'pushNews', 'handleFor'];
 const BLEIBT = 50; // ended entries
@@ -184,17 +187,26 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       if (!rl.partner) try { ablauf.anlegen(state, rl); } catch (e) { delete rl.partner; throw e; }
       rl.v = 3;
     }
+    if (rl.v < 4) {
+      kanal.anlegen(state, rl);
+      rl.v = 4;
+    }
   }
   // Without the add-on time went on. Partners wait for it.
   function luecke(state, rl) { if (rl.partner) ablauf.luecke(state, rl, R.tageBis(rl.partner.heute || rl.heute, state.currentDate)); }
   // Before anything else uses our data: a time without the add-on, an older version, a new club.
-  const ABGLEICH = [luecke, anpassen, clubWechsel];
+  const ABGLEICH = [luecke, (state, rl) => { if (rl.team) kanal.luecke(state, rl); }, anpassen, clubWechsel];
 
   // ---- Partners ----
   const ablauf = erstelle({ R, P, MARKEN, engine, post, satz, t, log });
 
-  const geldDazu = (state, n) => { if (state.wallet) state.wallet.balance += n; };
+  // ---- Video channel and own staff ----
+  const kanal = kanalAblauf.erstelle({ R, K, LEUTE, POSTS, post, satz, t, tweet: alt.postTweet, hype: hypen, log });
+  // Is the date going to change with the next step? Not while a match of the player is open or the season is over.
+  const tagEndet = (state) => !state.sacked && !state.freeAgency && state.currentDate < R.saisonEnde(state) && !state.fixtures.some((f) => !f.played && f.date <= state.currentDate && alt.userSideId(state, f) != null);
+
   // ---- Mans and league ----
+  const geldDazu = (state, n) => { if (state.wallet) state.wallet.balance += n; };
   const grantXp = (state, n) => alt.grantXp(state, n);
   const mans = require('./mans-ablauf.js').erstelle({ R, M, post, satz, neuePartie, grantXp, geldDazu });
   const liga = require('./liga-ablauf.js').erstelle({ R, L, post, satz, neuePartie, grantXp, geldDazu, abstimmen: (rl, n) => { rl.abst = begrenzt(rl.abst + n); } });
@@ -237,6 +249,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     ablauf.clubWechsel(rl);
     mans.clubWechsel(state, rl);
     liga.clubWechsel(state, rl);
+    if (rl.team) kanal.clubWechsel(rl);
   }
   // Checks everything that is still open against today. true: the player should have a look.
   function pruefen(state, rl) {
@@ -264,12 +277,14 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       versuch(() => neueStarter(state, rl, gestern));
       versuch(() => ablauf.ergebnisse(state, rl, gestern));
       versuch(() => campVerbrauchen(state, rl, gestern));
+      versuch(() => kanal.sammeln(state, rl, gestern));
       versuch(() => { for (const e of rl.plan) if (e.st === 'waiting' && e.angefragt < rl.heute) { antworten(state, rl, e); neu = true; } });
       if (R.montag(rl.heute) === rl.heute) versuch(() => woche(state, rl, rl.heute));
       versuch(() => camp(state, rl, rl.heute));
       versuch(() => ablauf.tag(state, rl, rl.heute));
       if (rl.liga) versuch(() => liga.tag(state, rl, rl.heute));
       if (rl.mans) versuch(() => mans.tag(state, rl, rl.heute));
+      versuch(() => kanal.tag(state, rl, rl.heute));
     }
     versuch(() => posts(state, rl));
     versuch(() => pruefen(state, rl));
@@ -285,6 +300,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     // "next" jumps up to 200 days inside the hub. Answers arrive in between, so walk day by day.
     let r;
     for (let i = 0; i < (wie === 'next' ? 200 : 1); i++) {
+      try { if (tagEndet(state)) kanal.abend(state, state.rlhu); } catch (e) { log(`Ultimate, evening: ${e.stack}`); }
       r = alt.advance.call(this, state, rand, wie === 'next' ? 'day' : wie, ...rest);
       const neu = nachholen(state);
       if (r.stopped !== 'day') return r;
@@ -306,6 +322,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       for (const f of ABGLEICH) versuch(() => f(state, state.rlhu));
       versuch(() => ablauf.ergebnisse(state, state.rlhu, state.currentDate));
       versuch(() => liga.abschliessen(state, state.rlhu));
+      versuch(() => kanal.sammeln(state, state.rlhu, state.currentDate));
     });
     const r = alt.startNextSeason.call(this, state, ...rest);
     versuch(() => {
@@ -320,6 +337,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       rl.partner.serien = [];
       rl.campBonus.events = [];
     });
+    versuch(() => { if (aktiv(state)) kanal.sprung(state, state.rlhu); });
     return r;
   };
   engine.userSideId = function (state, ...rest) { return alt.userSideId.call(this, merke(state), ...rest); };
@@ -379,6 +397,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     rl.shows = [...rl.shows, { ids: e.gegner, tag: e.tag, wir, sie, a: tore(fx.homeId === state.userTeamId ? 'homeLines' : 'awayLines'), b: tore(fx.homeId === state.userTeamId ? 'awayLines' : 'homeLines') }].slice(-200);
     rl.rivalenListe = R.rivalenListe(state, rl);
     e.ertrag = { ...x, zuschauer: alle.zuschauer };
+    try { kanal.show(state, rl, e, fx); } catch (fehler) { log(`Ultimate, channel: ${fehler.stack}`); }
     post(state, satz('Showmatch against {name}: {a}-{b}', werte), satz('{n} viewers, {f} new followers and {m}.', { n: alle.zuschauer, f: x.follower, m: x.geld }));
     const schlagzeile = { me: ich(state).name, name: werte.name, a: Math.max(wir, sie), b: Math.min(wir, sie), host: R.GASTGEBER, n: alle.zuschauer, bo: e.bo };
     alt.pushNews(state, eigene(state, fx, 'news'), { category: 'result', playerId: state.userPlayerId, teamId: state.userTeamId, ...nachricht(state, { headline: [satz(gewonnen ? '{me} wins the {host} showmatch against {name} {a}-{b}' : '{me} loses the {host} showmatch against {name} {b}-{a}', schlagzeile)], body: [satz('{n} people watched the best of {bo}.', schlagzeile)] }) });
@@ -440,6 +459,15 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     rl.plan.push(e);
     return { ok: true };
   }
+  // One action before a showmatch, by the player or by their social media manager.
+  function hypen(state, rl, e, was) {
+    e.aktionen[was] = state.currentDate;
+    if (was === 'clip' && R.hat(rl, 'clip')) e.extra = 10;
+    const werte = { name: name(state, e), date: datum(e.tag), n: e.bo, host: R.GASTGEBER };
+    if (was === 'stream') alt.grantXp(state, XP_STREAM * (R.hat(rl, 'stream') ? 3 : 1));
+    else alt.postTweet(state, t({ ank: 'Showmatch against {name} on {date}. Best of {n}, hosted by {host}. Be there!', wort: 'I heard you, {name}. We settle it on the pitch.', clip: 'Found a clip from our last match, {name}. Ready for the next one?' }[was], werte));
+    if (was === 'wort') for (const g of e.gegner) rl.extra[g] = (rl.extra[g] || 0) + R.RIVALE_WORT;
+  }
   const istTag = (x) => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x));
 
   const aktionen = {
@@ -484,12 +512,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       const e = eintrag(state, id), heute = state.currentDate;
       if (!e || e.art !== 'show' || e.st !== 'accepted' || e.tag <= heute || !R.HYPE[was] || e.aktionen[was]) return nein(GEHT_NICHT);
       if (Object.values(e.aktionen).filter((tag) => tag === heute).length >= (R.hat(rl, 'aktion') ? 2 : 1)) return nein('You can only do one of these per day.');
-      e.aktionen[was] = heute;
-      if (was === 'clip' && R.hat(rl, 'clip')) e.extra = 10;
-      const werte = { name: name(state, e), date: datum(e.tag), n: e.bo, host: R.GASTGEBER };
-      if (was === 'stream') alt.grantXp(state, XP_STREAM * (R.hat(rl, 'stream') ? 3 : 1));
-      else alt.postTweet(state, t({ ank: 'Showmatch against {name} on {date}. Best of {n}, hosted by {host}. Be there!', wort: 'I heard you, {name}. We settle it on the pitch.', clip: 'Found a clip from our last match, {name}. Ready for the next one?' }[was], werte));
-      if (was === 'wort') for (const g of e.gegner) rl.extra[g] = (rl.extra[g] || 0) + R.RIVALE_WORT;
+      hypen(state, rl, e, was);
       return { ok: true };
     },
     camp(state, rl, { montag, ort: wohin }) {
@@ -508,6 +531,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
       return { ok: true };
     },
     ...Object.fromEntries(Object.entries({ ...ablauf.aktionen, ...mans.aktionen, ...liga.aktionen }).map(([art, f]) => [art, (state, rl, daten) => (f(state, rl, daten) ? { ok: true } : nein(GEHT_NICHT))])),
+    ...Object.fromEntries(Object.entries(kanal.aktionen).map(([art, f]) => [art, (state, rl, daten) => { const a = f(state, rl, daten); return a === true ? { ok: true } : nein(a || GEHT_NICHT); }])),
   };
   engine.setDayNote = function (state, tag, text, ...rest) {
     merke(state);
