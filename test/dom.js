@@ -21,6 +21,8 @@ class El {
   klick() { assert.equal(this.attr.disabled, undefined, `${this.textContent} is disabled`); for (const f of this.hoert.click || []) f({ target: this }); }
   focus() { El.fokus = this; }
   showModal() { this.offen = true; }
+  get firstElementChild() { return this.children[0] || null; }
+  getBoundingClientRect() { return { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 }; }
   scrollTo() {} close() {}
 }
 const pause = () => new Promise((f) => setTimeout(f, 20));

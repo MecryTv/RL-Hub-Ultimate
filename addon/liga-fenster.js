@@ -10,7 +10,7 @@
 
   const l = () => rl().liga, mein = () => C().userTeamId, meine = () => L.divisionVon(l(), mein()), D = () => l().div[meine()] || null, gruppe = () => L.gruppeVon(D(), mein());
   const iso = (text) => (sprache() === 'ar' ? `\u2066${text}\u2069` : text), kurz = (tag) => datum(tag, { day: 'numeric', month: 'short' });
-  const vorzeichen = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`, gebiet = (id) => (C().regions || []).find((r) => r.id === club(id).region) || { id: club(id).region || '', name: '' };
+  const vorzeichen = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`, gebiet = (id) => (C().regions || []).find((r) => r.id === club(id).region) || { id: club(id).region || '', name: '' }, gebietName = (id) => { const { name } = gebiet(id); return name ? t(name) : ''; };
   // Strength of all clubs, worked out once per state of the career.
   const staerke = (id) => { if (!kraft || kraft.s !== S) kraft = { s: S, alle: new Map(L.welt(C()).map((c) => [c.id, c.s])) }; return kraft.alle.get(id) || 0; };
   const platz = (id = mein(), d = D()) => L.ordnen(d.g[L.gruppeVon(d, id)], d.tab).indexOf(id) + 1;
@@ -23,7 +23,7 @@
   const knopf = (klasse, rolle, f, text, mehr = {}) => h(`button.${klasse}`, { 'data-f': rolle, onclick: f, ...mehr }, text);
   const gehe = (sicht) => () => { if (sicht !== ui.sicht) aus(); Object.assign(ui, { sicht, div: meine(), n: null }); zeichne(); };
   const stand = (a, b) => h('span.li-st', null, h('i', null, zahl(a)), ':', h('i', null, zahl(b)));
-  const region = (id) => h('small.li-rg', { dir: 'ltr', title: gebiet(id).name }, gebiet(id).short || String(gebiet(id).id).toUpperCase());
+  const region = (id) => h('small.li-rg', { dir: 'ltr', title: gebietName(id) }, gebiet(id).short || String(gebiet(id).id).toUpperCase());
   const wappen = (id, klasse = '') => logo(id, `li-lo${klasse}`);
   const schild = (k, klein, div = meine(), jahr = l().jahr) => h(`span.li-sch.li-f-${TITEL[k][1]}${klein ? '.li-klein' : ''}`, { dir: 'ltr' }, !klein && h('b', null, (spieler(C().userPlayerId) || {}).name), h('em', null, L.titelText(k, div, jahr)));
   const pokal = (klasse = '') => {
@@ -50,7 +50,7 @@
   // ---- The match, before and after ----
   function seiteVon(id, klein) {
     const leute = klein ? [] : R.kader(C(), id), mich = C().userPlayerId, fx = partie(), drei = fx && fx.lineups[id] ? fx.lineups[id] : id === mein() ? [mich, ...leute.map((p) => p.id).filter((x) => x !== mich)].slice(0, 3) : leute.slice(0, 3).map((p) => p.id);
-    return h('div.li-se', null, wappen(id, '.li-gross'), h('h4', null, club(id).name), h('p', null, gebiet(id).name), h('p', null, t('Strength {n}', { n: zahl(Math.round(staerke(id))) })),
+    return h('div.li-se', null, wappen(id, '.li-gross'), h('h4', null, club(id).name), h('p', null, gebietName(id)), h('p', null, t('Strength {n}', { n: zahl(Math.round(staerke(id))) })),
       !klein && h('ul', null, drei.map((x) => h('li', null, foto(x, 'li-fo'), h('b', null, (spieler(x) || { name: '?' }).name), h('span', null, zahl((spieler(x) || {}).rating))))));
   }
   function gegen(g, siege, klein) {
@@ -209,7 +209,7 @@
     const starte = () => { aus(); if (RUHIG()) { fertig(); return; } ui.n = 0; ziehen(); };
     const uns = !gezogen ? '' : erste ? t('Your group: {x}', { x: BUCH[f[i][1]] }) : n > (i ^ 1) ? t('Your opponent: {name}', { name: club(f[i ^ 1][0]).name }) : '';
     const links = [h('h3', null, h('span', null, t(erste ? 'Draw of the groups' : 'Draw of the bracket'))), h('p.li-hd', null, t(erste ? 'Every group gets one club out of every pot.' : 'Winners meet a fourth, seconds meet a third. Never two clubs of the same group.')),
-      h(`div.li-ku${jetzt && jetzt[0] === mein() ? '.li-kich' : ''}`, null, jetzt ? wappen(jetzt[0], '.li-gross') : h('span.li-frage', null, '?')), h('h2', null, jetzt ? club(jetzt[0]).name : ''), h('p.li-wo', null, jetzt ? reihe(gebiet(jetzt[0]).name, erste && t('Group {x}', { x: BUCH[jetzt[1]] })) : ''), h('p.li-uns', null, uns),
+      h(`div.li-ku${jetzt && jetzt[0] === mein() ? '.li-kich' : ''}`, null, jetzt ? wappen(jetzt[0], '.li-gross') : h('span.li-frage', null, '?')), h('h2', null, jetzt ? club(jetzt[0]).name : ''), h('p.li-wo', null, jetzt ? reihe(gebietName(jetzt[0]), erste && t('Group {x}', { x: BUCH[jetzt[1]] })) : ''), h('p.li-uns', null, uns),
       h('div.li-kn', null, ende ? [knopf('bt.haupt', 'fertig', gehe('uebersicht'), t('Go on')), knopf('bt.li-zweit', 'nochmal', starte, t('Watch again'))] : ui.laeuft ? knopf('bt.li-zweit', 'ueberspringen', fertig, t('Skip')) : knopf('bt.haupt', 'ziehen', starte, t('Start the draw')))];
     if (!erste) return h('div.li-lo2.li-zwei', null, h('section.k.li-lo1', null, links), h('section.k.li-bs', null, h('div.li-kleiner', null, baumBild(d, 830, n))));
     const rest = topf == null ? [] : f.slice(n).filter((_, k) => Math.floor((n + k) / L.GRUPPEN) === topf).map(([id]) => id).sort((a, b) => staerke(b) - staerke(a) || a - b);

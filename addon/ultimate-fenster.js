@@ -405,9 +405,12 @@
       el.replaceChildren(h('div.innen', null, karte('start', 'Ultimate', null, h('p', null, t('This page could not be shown. The rest of the hub is not affected.')))));
     }
     zoomen(el); // again, in small windows there is now a scroll bar
-    // With many tabs the season bar is short. A name that would touch the one before is left out.
+    // With many tabs the season bar is short. A name that would touch "Today" or the one before is left out.
+    const jetzt = [...el.querySelectorAll(`.${VOR}heute`)].map((x) => x.firstElementChild.getBoundingClientRect());
     let ende = -Infinity;
-    for (const [e, r] of [...el.querySelectorAll(`.${VOR}ev em`)].map((x) => [x, x.getBoundingClientRect()]).sort((x, y) => x[1].left - y[1].left)) { if (r.left < ende + 4) e.style.visibility = 'hidden'; else ende = r.right; }
+    for (const [e, r] of [...el.querySelectorAll(`.${VOR}ev em`)].map((x) => [x, x.getBoundingClientRect()]).sort((x, y) => x[1].left - y[1].left)) {
+      if (r.left < ende + 4 || jetzt.some((j) => r.left < j.right + 4 && r.right > j.left - 4)) e.style.visibility = 'hidden'; else ende = r.right;
+    }
     for (const x of el.querySelectorAll('[data-rolle]')) [x.scrollTop, x.scrollLeft] = merken.get(x.dataset.rolle) || [0, 0];
     el.scrollTop = oben;
     if (fokus >= 0) { const ziel = name ? el.querySelector(`[data-f="${name}"]`) : el.querySelectorAll('button,select')[fokus]; if (ziel) ziel.focus({ preventScroll: true }); }
