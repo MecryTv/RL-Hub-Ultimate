@@ -648,7 +648,6 @@
   "You go up to division {n}": {"de":"Aufstieg in Division {n}","es":"Ascenso a la división {n}","pt":"Acesso à divisão {n}","fr":"Montée en division {n}","ar":"صعود إلى الدرجة {n}"},
   "Your titles are in your profile now. Pick one there for Rocket League.": {"de":"Deine Titel stehen jetzt im Profil. Dort suchst du dir einen für Rocket League aus.","es":"Tus títulos ya están en tu perfil. Elige allí uno para Rocket League.","pt":"Seus títulos já estão no perfil. Escolha lá um para o Rocket League.","fr":"Vos titres sont dans votre profil. Choisissez-y celui pour Rocket League.","ar":"ألقابك الآن في ملفك الشخصي. اختر منها لقبًا لـ Rocket League."},
   "The league is already running": {"de":"Die Liga läuft schon","es":"La liga ya está en marcha","pt":"A liga já está em andamento","fr":"La ligue a déjà commencé","ar":"الدوري بدأ بالفعل"},
-  "Season {y}": {"de":"Saison {y}","es":"Temporada {y}","pt":"Temporada {y}","fr":"Saison {y}","ar":"موسم {y}"},
   "Overview": {"de":"Übersicht","es":"Resumen","pt":"Visão geral","fr":"Aperçu","ar":"نظرة عامة"},
   "Groups": {"de":"Gruppen","es":"Grupos","pt":"Grupos","fr":"Groupes","ar":"المجموعات"},
   "Bracket": { "de": "Turnierbaum", "es": "Cuadro", "pt": "Chave", "fr": "Tableau", "ar": "شجرة البطولة" },
@@ -1127,5 +1126,10 @@
   "From {n} points a brand asks you. Jobs and reached goals bring 3, tasks 1.": { "de": "Ab {n} Punkten fragt dich eine Marke. Aufträge und erreichte Ziele bringen 3, Aufgaben 1.", "es": "Desde {n} puntos te lo pide una marca. Los encargos y los objetivos dan 3, las tareas 1.", "pt": "A partir de {n} pontos uma marca convida você. Trabalhos e metas dão 3, tarefas 1.", "fr": "Dès {n} points, une marque vous sollicite. Missions et objectifs : 3, tâches : 1.", "ar": "ابتداءً من {n} نقطة تطلبك العلامة. المهمة والهدف بثلاث نقاط، ومهمة الشهر بنقطة." },
   "That costs you {n} points with {name}.": { "de": "Das kostet dich {n} Punkte bei {name}.", "es": "Te cuesta {n} puntos con {name}.", "pt": "Isso custa {n} pontos com {name}.", "fr": "Cela vous coûte {n} points auprès de {name}.", "ar": "يكلفك ذلك {n} نقاط لدى {name}." },
   "You fall back to {n} points.": { "de": "Du fällst auf {n} Punkte zurück.", "es": "Vuelves a {n} puntos.", "pt": "Você volta a {n} pontos.", "fr": "Vous retombez à {n} points.", "ar": "تعود إلى {n} نقاط." },
-  "You would miss {events}.": { "de": "Du würdest {events} verpassen.", "es": "Te perderías {events}.", "pt": "Você perderia {events}.", "fr": "Vous manqueriez {events}.", "ar": "سيفوتك {events}." }
+  "You would miss {events}.": { "de": "Du würdest {events} verpassen.", "es": "Te perderías {events}.", "pt": "Você perderia {events}.", "fr": "Vous manqueriez {events}.", "ar": "سيفوتك {events}." },
+  "Spring {y}": { "de": "Frühjahr {y}", "es": "Primavera {y}", "pt": "Primavera {y}", "fr": "Printemps {y}", "ar": "ربيع {y}" },
+  "Fall {y}": { "de": "Herbst {y}", "es": "Otoño {y}", "pt": "Outono {y}", "fr": "Automne {y}", "ar": "خريف {y}" },
+  "The next league begins on {date}.": { "de": "Die nächste Liga beginnt am {date}.", "es": "La próxima liga empieza el {date}.", "pt": "A próxima liga começa em {date}.", "fr": "La prochaine ligue commence le {date}.", "ar": "يبدأ الدوري القادم في {date}." },
+  "The next league begins in October.": { "de": "Die nächste Liga beginnt im Oktober.", "es": "La próxima liga empieza en octubre.", "pt": "A próxima liga começa em outubro.", "fr": "La prochaine ligue commence en octobre.", "ar": "يبدأ الدوري القادم في أكتوبر." },
+  "This league is already over": { "de": "Diese Liga ist schon vorbei", "es": "Esta liga ya ha terminado", "pt": "Esta liga já terminou", "fr": "Cette ligue est déjà terminée", "ar": "انتهى هذا الدوري بالفعل" }
 }

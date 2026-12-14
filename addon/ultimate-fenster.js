@@ -498,5 +498,34 @@
     return alt(dabei.slice(), dabei.length || anzahl);
   });
 
+  // ---- The hub's calendar ----
+  // My league matches only become matches of the hub on the day itself. The calendar shows them before, with the club I play, and every day of the league has a mark.
+  let ligaTage = null; // once per drawing
+  const ligaKalender = () => {
+    if (ligaTage && ligaTage.s === S) return ligaTage.tage;
+    let tage = {};
+    try { if (seiten.liga && window.isPlayerMode() && fertig(S) && rl().liga) tage = seiten.liga.kalender(); } catch (e) { console.error('[RL Hub Ultimate] League in the calendar', e); }
+    ligaTage = { s: S, tage };
+    return tage;
+  };
+  const sicher = (text) => String(text).replace(/[&<>"]/g, (z2) => `&#${z2.charCodeAt(0)};`);
+  const ligaText = ({ text, gegner, stand: erg }) => ['Ultimate League', [text, gegner != null && t('against {name}', { name: club(gegner).name })].filter(Boolean).join(' '), erg].filter(Boolean).join(', ');
+  // Some clubs from other regions have a logo the hub does not ship. Then their first letter stands there.
+  addEventListener('error', ({ target: img }) => { if (img && img.tagName === 'IMG' && img.closest('.cb-vs, .cal-vs')) img.replaceWith(h('b', { title: img.alt || null }, (img.alt || '?').slice(0, 1).toUpperCase())); }, true);
+  let gross = false; // the big calendar has room for the name of the day
+  for (const name of ['calendarCardHtml', 'calBigGridHtml', 'dayPanelHtml']) {
+    if (typeof window[name] !== 'function') continue;
+    huelle(name, (alt) => {
+      const c = S && S.career, echte = c && c.fixtures, tage = Object.entries(ligaKalender()).filter(([tag, x]) => x.gegner != null && !(echte || []).some((f) => f.date === tag && f.stage === 'league'));
+      gross = name === 'calBigGridHtml';
+      if (!tage.length) try { return alt(); } finally { gross = false; }
+      c.fixtures = [...echte, ...tage.map(([date, x]) => ({ id: `liga-${date}`, date, homeId: c.userTeamId, awayId: x.gegner, played: !!x.stand, games: [] }))];
+      try { return alt(); } finally { c.fixtures = echte; gross = false; }
+    });
+  }
+  if (typeof window.dayMarksHtml === 'function') huelle('dayMarksHtml', (alt, tag) => { const x = ligaKalender()[tag]; return x ? `${alt()}<span class="${VOR}kal-liga" title="${sicher(ligaText(x))}">${sicher(gross ? x.text : t('League'))}</span>` : alt(); });
+  // The panel beside the big calendar says which match it is.
+  if (typeof window.dayPanelHtml === 'function') huelle('dayPanelHtml', (alt, tag) => { const x = ligaKalender()[tag]; return x ? alt().replace(/(<div class="cb-when">[\s\S]*?<\/div>)/, (zeile) => `${zeile}<div class="cb-when">${sicher(ligaText(x))}</div>`) : alt(); });
+
   if (typeof S !== 'undefined' && S && S.career) window.render();
 }

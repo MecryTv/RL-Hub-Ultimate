@@ -22,7 +22,7 @@
   let laedt = false, wieder = 0;
   const C = () => S.career, hier = () => weg.at(-1);
   const imMatch = () => C().pendingMatch != null;
-  const stand = (c) => [c.currentDate, (c.fixtures || []).filter((f) => f.played).length, (c.players || []).reduce((n, p) => (n * 31 + p.teamId) | 0, 0), archiv.size, ...(({ liga, mans } = {}) => [liga ? `${liga.tag}-${liga.ko}` : '', !!mans])(c.rlhu)].join();
+  const stand = (c) => [c.currentDate, (c.fixtures || []).filter((f) => f.played).length, (c.players || []).reduce((n, p) => (n * 31 + p.teamId) | 0, 0), archiv.size, ...(({ liga, mans } = {}) => [liga ? `${liga.teil}-${liga.tag}-${liga.ko}` : '', !!mans])(c.rlhu)].join();
 
   function aktuell() {
     const c = C(), wer = [S.saveId, c.startDate, c.userPlayerId].join();
@@ -271,9 +271,11 @@
   }
 
   // ---- Ultimate League: one page per division ----
+  // Which of the two leagues of the season
+  const ligaZeit = (l) => (l.teil ? t(l.teil === 'spring' ? 'Spring {y}' : 'Fall {y}', { y: l.jahr }) : l.jahr);
   const ligaStufe = (i) => h(`span.stufe.${i ? 'tB' : 'tA'}`, { dir: 'ltr' }, i ? 'B-Tier' : 'A-Tier');
   const division = (i) => t('Division {n}', { n: zahl(i + 1) }), zuLiga = (i, text = division(i)) => link('liga', i, text);
-  const ligaGruppen = (d, letzteDivision) => h('div.zwei', null, d.gruppen.map((g) => h('div', null, h('h4', null, t('Group {x}', { x: g.name })), tabelle(['Place', 'Club', z('Wins'), z('Losses'), z('Points')], g.tabelle.map((y, i) => h(`tr${i < 4 ? '.oben' : !letzteDivision && g.tabelle.length <= 8 && i === g.tabelle.length - 1 ? '.raus' : ''}`, null,
+  const ligaGruppen = (d, letzteDivision) => h('div.zwei', null, d.gruppen.map((g) => h('div', null, h('h4', null, t('Group {x}', { x: g.name })), tabelle(['Place', 'Club', z('Wins'), z('Losses'), z('Points')], g.tabelle.map((y, i) => h(`tr${i < 4 ? '.oben' : !letzteDivision && i === g.tabelle.length - 1 ? '.raus' : ''}`, null,
     h('td.mitte', null, zahl(i + 1)), h('td', null, mitLogo(y.seite)), zelle(zahl(y.siege)), zelle(zahl(y.niederlagen)), zelle(h('b', null, zahl(y.punkte)))))))));
   const ligaBaum = (d) => d.baum && h('div.ligabaum', null, d.baum.map((runde, r) => h('div', null, h('b.ligarunde', null, t(['Round of 16', 'Quarterfinals', 'Semifinals', 'Final'][r]), h('small', null, tagMonat(ix.liga.runden[r]))), runde.map((m) => {
     const sieger = m.stand && (m.stand[0] > m.stand[1] ? m.a : m.b);
@@ -377,9 +379,9 @@
         kasten(englisch(x.voll), plakatBild(x), 'Tournament information', FAKTEN.turnier(x), p && [h('h4', null, t('Final')), h('div.endspiel', null, begegnung(f, 'kasten'))]), text, [['turniere', t('Tournaments')], ...(x.region ? [['turniere', t('Tournaments in this region: {region}', { region: gebiet(x.region) }), x.region]] : [])]);
     },
     liga({ id }) {
-      const l = ix.liga, d = l.div[id], f = d.baum && d.baum[3][0], sieger = f && f.stand && (f.stand[0] > f.stand[1] ? f.a : f.b), meine = d.clubs.some((c) => ix.clubs.has(c) && ix.clubs.get(c).kader.includes(ix.ich)), name = [englisch('Ultimate League'), ' ', h('small', null, l.jahr)];
+      const l = ix.liga, d = l.div[id], f = d.baum && d.baum[3][0], sieger = f && f.stand && (f.stand[0] > f.stand[1] ? f.a : f.b), meine = d.clubs.some((c) => ix.clubs.has(c) && ix.clubs.get(c).kader.includes(ix.ich)), name = [englisch('Ultimate League'), ' ', h('small', null, ligaZeit(l))];
       const beste = meine && l.statistik.length > 0 && tabelle(['Player', z('Games played'), z('Goals'), z('Assists'), z('Saves'), z('Per game')], l.statistik.filter((x) => ix.spieler.has(x.id)).slice(0, 12).map((x) => reihe(x.id === ix.ich, h('td', null, mitFlagge(x.id)), ['spiele', 'tore', 'vorlagen', 'paraden'].map((k) => zelle(zahl(x[k]))), zelle(eineStelle(x.tore / x.spiele)))));
-      return artikel([name, ' ', h('small', null, division(id))], null, [teil('Playoffs', ligaBaum(d)), teil('Group stage', ligaGruppen(d, id === l.div.length - 1)), beste && teil('Statistics', beste), linkbox([englisch('Ultimate League'), ' ', l.jahr], [[t('Divisions'), l.div.map((_, i) => (i === id ? h('strong', null, division(i)) : zuLiga(i)))]])],
+      return artikel([name, ' ', h('small', null, division(id))], null, [teil('Playoffs', ligaBaum(d)), teil('Group stage', ligaGruppen(d, id === l.div.length - 1)), beste && teil('Statistics', beste), linkbox([englisch('Ultimate League'), ' ', ligaZeit(l)], [[t('Divisions'), l.div.map((_, i) => (i === id ? h('strong', null, division(i)) : zuLiga(i)))]])],
         kasten(englisch('Ultimate League'), null, 'Tournament information', [['Date', spanne(l.von, l.bis)], ['Tier', ligaStufe(id)], ['Region', t('Worldwide')], ['Format', englisch('3v3')], ['Participants', zahl(d.clubs.length)], ['Winner', sieger != null && sieger !== false && mitLogo(sieger)]]),
         sieger ? satz('{club} won {event} in the final against {other}.', { club: zuSeite(sieger), event: englisch('Ultimate League'), other: zuSeite(sieger === f.a ? f.b : f.a) }) : null, [['turniere', t('Tournaments')]]);
     },
@@ -394,7 +396,7 @@
     },
     turniere() {
       const f = hier().filter, alleT = [...W.kommende(ix, f === 'alle' ? ix.region : f).reverse(), ...W.laufende(ix), ...W.gespielte(ix)].filter((x) => !x.region || imFilter(x.region));
-      const l = ix.liga, eigene = l && f === 'alle' && h('section.teil', null, h('h3', null, englisch('Ultimate League'), ' ', l.jahr), tabelle(['Tier', 'Division', 'Date', z('Participants'), 'Winner'], l.div.map((d, i) => {
+      const l = ix.liga, eigene = l && f === 'alle' && h('section.teil', null, h('h3', null, englisch('Ultimate League'), ' ', ligaZeit(l)), tabelle(['Tier', 'Division', 'Date', z('Participants'), 'Winner'], l.div.map((d, i) => {
         const e = d.baum && d.baum[3][0], erster = e && e.stand ? (e.stand[0] > e.stand[1] ? e.a : e.b) : null;
         return reihe(d.clubs.some((c) => ix.clubs.has(c) && ix.clubs.get(c).kader.includes(ix.ich)), h('td', null, ligaStufe(i)), h('td', null, zuLiga(i)), tag(spanne(l.von, l.bis)), zelle(zahl(d.clubs.length)), h('td', null, erster != null && mitLogo(erster)));
       })));

@@ -12,9 +12,10 @@ const z = (...x) => R.wuerfel('test', ...x);
 const gleich = (a, b) => assert.deepEqual([...a].sort((x, y) => x - y), [...b].sort((x, y) => x - y));
 
 // ---- Divisions ----
-test('all clubs into divisions of 32, a small rest joins the last one', () => {
+test('all clubs into divisions of 32, a small rest shares with the last one', () => {
   const groessen = (n) => L.einteilen(clubs(n)).map((d) => d.length);
-  assert.deepEqual(groessen(172), [32, 32, 32, 32, 44]);
+  assert.deepEqual(groessen(172), [32, 32, 32, 32, 22, 22]);
+  assert.deepEqual([groessen(33), groessen(47), groessen(48), groessen(32), groessen(0)], [[17, 16], [24, 23], [32, 16], [32], [0]]);
   assert.deepEqual(groessen(176), [32, 32, 32, 32, 32, 16]);
   assert.deepEqual(groessen(20), [20]);
   assert.deepEqual(L.einteilen(clubs(64))[1][0], 33, 'by strength');
@@ -39,6 +40,19 @@ test('up, down, and clubs that come and go', () => {
   gleich(L.neuEinteilen(alt, alle.slice(0, 40)).flat(), alle.slice(0, 40).map((c) => c.id));
 });
 
+test('two smaller divisions at the end keep their size and their order over many leagues', () => {
+  const alle = clubs(172), z0 = z('auf und ab');
+  let div = L.einteilen(alle);
+  for (let i = 0; i < 20; i++) {
+    const vier = (c) => c.slice().sort(() => z0() - 0.5).slice(0, 8);
+    const alt = div.map((c) => { const x = vier(c); return { c, hoch: x.slice(0, 4), runter: x.slice(4) }; }), neu = L.neuEinteilen(alt, alle);
+    assert.deepEqual(neu.map((c) => c.length), [32, 32, 32, 32, 22, 22]);
+    gleich(neu.flat(), alle.map((c) => c.id));
+    for (let k = 0; k < 5; k++) { for (const id of alt[k].runter) assert.ok(neu[k + 1].includes(id)); for (const id of alt[k + 1].hoch) assert.ok(neu[k].includes(id)); }
+    div = neu;
+  }
+});
+
 // ---- Draws ----
 test('first draw: one club of every pot in every group, and always the same', () => {
   const alle = clubs(32), { g, folge } = L.gruppenLosen(alle, z('los'));
@@ -47,7 +61,7 @@ test('first draw: one club of every pot in every group, and always the same', ()
   assert.deepEqual(folge.map(([id, i]) => g[i].includes(id)), Array(32).fill(true));
   assert.deepEqual(L.gruppenLosen(alle, z('los')), { g, folge });
   assert.notDeepEqual(L.gruppenLosen(alle, z('anders')).g, g);
-  assert.deepEqual(L.gruppenLosen(clubs(44), z('gross')).g.map((x) => x.length), [11, 11, 11, 11]);
+  assert.deepEqual(L.gruppenLosen(clubs(22), z('klein')).g.map((x) => x.length).sort(), [5, 5, 6, 6]);
 });
 
 test('second draw: never two clubs of the same group, one winner in every quarter', () => {
@@ -61,31 +75,48 @@ test('second draw: never two clubs of the same group, one winner in every quarte
 });
 
 test('the schedule: everybody against everybody, nobody twice on a day', () => {
-  for (const n of [4, 5, 7, 8, 11]) {
-    const plan = L.spielplan(n), paare = {}, daheim = Array(n).fill(0);
-    for (const tag of plan) { assert.equal(new Set(tag.flat()).size, tag.length * 2); for (const [a, b] of tag) { paare[[a, b].sort((x, y) => x - y)] = (paare[[a, b].sort((x, y) => x - y)] || 0) + 1; daheim[a]++; } }
+  for (const n of [4, 5, 6, 7, 8]) {
+    const plan = L.spielplan(n), paare = {};
+    for (const tag of plan) { assert.equal(new Set(tag.flat()).size, tag.length * 2); for (const [a, b] of tag) { paare[[a, b].sort((x, y) => x - y)] = (paare[[a, b].sort((x, y) => x - y)] || 0) + 1; } }
     assert.equal(Object.keys(paare).length, (n * (n - 1)) / 2);
-    assert.deepEqual(new Set(Object.values(paare)), new Set([n > 8 ? 1 : 2]));
-    if (n === 8) assert.deepEqual([plan.length, daheim], [14, Array(8).fill(7)]);
+    assert.deepEqual(new Set(Object.values(paare)), new Set([n === 4 ? 2 : 1]));
+    assert.ok(plan.length <= L.SPIELTAGE);
+    if (n === 8) assert.equal(plan.length, 7);
   }
 });
 
 // ---- Dates ----
-test('18 match days in order, none near a tournament, the final before the Worlds', () => {
-  const turniere = R.turniere(laufend()), t = L.termine(turniere), alle = [...t.tage, ...t.ko];
-  assert.deepEqual([t.tage.length, t.ko.length], [14, 4]);
-  assert.deepEqual([t.los1, ...t.tage, t.los2, ...t.ko], [t.los1, ...t.tage, t.los2, ...t.ko].sort());
-  assert.equal(new Set(alle).size, 18);
-  for (const d of alle) for (const x of turniere) assert.ok(d < R.plusTage(x.von, -2) || d > R.plusTage(x.bis, 1), `${d} ${x.name}`);
-  assert.ok(R.tageBis(t.ko[3], '2028-09-13') >= 8);
-  assert.equal(t.los1, '2028-01-26');
+test('two leagues a season: one before Christmas, one from January on, none near a tournament', () => {
+  const basis = R.turniere(laufend()), turnier = (art, von, bis) => ({ art, name: art, von, bis });
+  const kalender = {
+    normal: basis,
+    // Like in the hub: after a World Cup the season only begins in the middle of October.
+    cup: [...basis, turnier('cup', '2027-10-10', '2027-10-17'), turnier('open', '2027-11-17', '2027-11-19')],
+    voll: [turnier('open', '2027-11-13', '2027-11-15'), turnier('open', '2028-01-15', '2028-01-17'), turnier('open', '2028-01-29', '2028-01-31'), turnier('major', '2028-02-18', '2028-02-22'), turnier('open', '2028-03-25', '2028-03-27'), turnier('worlds', '2028-09-13', '2028-09-18')],
+  };
+  for (const [name, turniere] of Object.entries(kalender)) {
+    for (const [teil, von, bis] of [['fall', '2027-10-01', '2027-12-19'], ['spring', '2028-01-02', '2028-04-15']]) {
+      const t = L.termine(turniere, teil), reihe = [t.los1, ...t.tage, t.los2, ...t.ko], tage = [...t.tage, ...t.ko], wo = `${name} ${teil} ${reihe}`;
+      assert.deepEqual([t.tage.length, t.ko.length, new Set(reihe).size], [7, 4, 13], wo);
+      assert.deepEqual(reihe, reihe.slice().sort(), wo);
+      assert.ok(reihe[0] >= von && reihe.at(-1) <= bis, wo);
+      for (const d of tage) for (const x of turniere) assert.ok(d < R.plusTage(x.von, -2) || d > R.plusTage(x.bis, 1), `${wo}: ${d} ${x.name}`);
+      for (let i = 1; i < tage.length; i++) assert.ok(R.tageBis(tage[i - 1], tage[i]) >= 3, wo);
+    }
+  }
+  assert.ok(L.termine(kalender.cup, 'fall').los1 >= '2027-10-17', 'not before the season of the hub');
+  assert.deepEqual(['2027-10-01', '2027-12-31', '2028-01-01', '2028-09-20'].map((d) => L.teilAm(basis, d)), ['fall', 'fall', 'spring', 'spring']);
 });
 
-test('no league without the Worlds or with too few Wednesdays', () => {
-  const alle = R.turniere(laufend());
-  assert.equal(L.termine(alle.filter((x) => x.art !== 'worlds')), null);
-  assert.equal(L.termine([]), null);
-  assert.equal(L.termine(alle.map((x) => (x.art === 'worlds' ? { ...x, von: '2028-04-20', bis: '2028-04-24' } : x))), null);
+test('no league without the Worlds or with too few free days', () => {
+  const alle = R.turniere(laufend()), voll = (von, bis) => [...alle, { art: 'open', name: 'lang', von, bis }];
+  for (const teil of ['fall', 'spring']) {
+    assert.equal(L.termine(alle.filter((x) => x.art !== 'worlds'), teil), null);
+    assert.equal(L.termine([], teil), null);
+  }
+  assert.equal(L.termine(voll('2027-10-20', '2027-12-05'), 'fall'), null);
+  assert.equal(L.termine(voll('2028-01-20', '2028-08-01'), 'spring'), null);
+  assert.equal(L.teilAm([], '2028-03-01'), 'fall');
 });
 
 // ---- Matches of the others ----
@@ -119,7 +150,8 @@ test('points: three for a clear win, two and one for 3:2', () => {
 });
 
 test('titles and prize money by division', () => {
-  assert.equal(L.titelText('meister', 0, 2028), 'ULTIMATE LEAGUE 2028 CHAMPION');
-  assert.equal(L.titelText('paraden', 2, 2028), 'DIVISION 3 2028 GOLDEN GLOVE');
-  assert.deepEqual([L.praemie('meister', 0), L.praemie('finalist', 1), L.praemie('mvp', 4), L.praemie('mvp', 6)], [15000, 4000, 200, 200]);
+  assert.equal(L.titelText('meister', 0, 2028, 'spring'), 'ULTIMATE LEAGUE SPRING 2028 CHAMPION');
+  assert.equal(L.titelText('paraden', 2, 2028, 'fall'), 'DIVISION 3 FALL 2028 GOLDEN GLOVE');
+  assert.equal(L.titelText('mvp', 0, 2028), 'ULTIMATE LEAGUE 2028 MVP', 'from before there were two');
+  assert.deepEqual([L.praemie('meister', 0), L.praemie('finalist', 1), L.praemie('mvp', 4), L.praemie('mvp', 6)], [15000, 4000, 200, 100]);
 });

@@ -223,7 +223,7 @@ function gespielteTurniere(state, saisons) {
 // Titles of the Ultimate League (liga-ablauf.js). Rocket League has no look of its own for them, they borrow that of an RLCS title.
 const ligaTitel = (state) => ((state.rlhu && state.rlhu.liga && state.rlhu.liga.titel) || []).map((t) => {
   const art = TITEL[t.k === 'meister' ? 'worlds_champion' : 'regional_champion'];
-  return { key: `rlhu:liga:${t.k}:${t.div}:${t.jahr}`, id: art.id, text: t.text, modus: 'League', stufe: art.stufe, jahr: t.jahr, saison: t.season, turnier: 'Ultimate League', datum: t.datum };
+  return { key: ['rlhu:liga', t.k, t.div, t.jahr, t.teil].filter((x) => x != null).join(':'), id: art.id, text: t.text, modus: 'League', stufe: art.stufe, jahr: t.jahr, saison: t.season, turnier: 'Ultimate League', datum: t.datum };
 });
 
 function zusatzTitel(state, archiv) {

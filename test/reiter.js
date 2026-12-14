@@ -23,6 +23,9 @@ async function reiter({ sprache = 'en', ruhig = true, aenderung } = {}) {
     // Like in the hub: every list asks sideOf first and then teamById.
     sideOf: () => w.S.career.userTeamId, teamById: (id) => w.S.career.teams.find((t) => t.id === id), mySideTeam: (fx) => w.teamById(w.sideOf(fx)), simResult: (fx) => ({ id: fx.id, oppId: fx.awayId }),
     crest: (team, groesse) => `<div class="crest ${groesse || ''}">${team.logo}</div>`, crestIsDark: () => false,
+    // The calendar: which clubs I meet on which day
+    ...Object.fromEntries(['calBigGridHtml', 'calendarCardHtml'].map((name) => [name, () => w.S.career.fixtures.filter((f) => [f.homeId, f.awayId].includes(w.S.career.userTeamId)).map((f) => `${f.date}:${f.homeId === w.S.career.userTeamId ? f.awayId : f.homeId}:${!!f.played}`).sort().join()])),
+    dayMarksHtml: () => 'MARKS', dayPanelHtml: () => '<div class="cb-when">HUB</div>',
     compOf: () => ({ name: 'Hub' }), isPlayerMode: () => true, showToast: (text) => meldungen.push(text), logoSrc: String, photoOf: () => null, matchMedia: () => ({ matches: ruhig }),
     I18N: { getLanguage: () => sprache, localeOf: (l) => l, tl: (text, n) => text.replace(/\{(\w+)\}/g, (_, k) => (n || {})[k]), ordinal: String, dir: () => (sprache === 'ar' ? 'rtl' : 'ltr') },
     hub: {

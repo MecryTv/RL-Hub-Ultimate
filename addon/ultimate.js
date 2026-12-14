@@ -198,6 +198,11 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       sponsoren.anlegen(state, rl);
       rl.v = 5;
     }
+    if (rl.v < 6) {
+      // Better no league than half a one, the page begins a new one then.
+      try { liga.umstellen(state, rl); } catch (e) { log(`Ultimate, league: ${e.stack}`); delete rl.liga; }
+      rl.v = 6;
+    }
   }
   // Without the add-on time went on. Partners wait for it.
   function luecke(state, rl) {

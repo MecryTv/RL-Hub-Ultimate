@@ -38,7 +38,7 @@ const TON = { callout: 2, cocky: 1, respect: -1 };
 const TON_ANDERE = 0.75;
 const ZOFF_MAX = 10;
 const ZOFF_WOCHE = 0.9;
-const STAND = 5; // version of state.rlhu
+const STAND = 6; // version of state.rlhu
 // Points from which a brand knows me, is a regular and can have me as its ambassador, and what that adds to the money (sponsoren.js).
 const BEZIEHUNG = [0, 2, 6, 15];
 const MEHR = [0, 0, 0.1, 0.25];

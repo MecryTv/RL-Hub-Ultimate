@@ -2,6 +2,16 @@
 
 As of 2026-12-13, task W-0009. Status: draft 1 chosen by the user and extended on their wish (worldwide, draws, tournament tree). Approved by the user on 2026-12-13 ("Ja, weiter zum Wiki").
 
+**Changed on 2026-12-14 [user]:** the league runs twice a year, and its matches stand in the hub's calendar. What differs from the text below:
+
+- A season of the hub goes from October to September. The first league (`teil: 'fall'`) ends before Christmas, the second one (`'spring'`) begins on 2 January and ends in March. Each has its own draws, tree, promotion, relegation and titles (`ULTIMATE LEAGUE SPRING 2028 CHAMPION`). On 1 January, or with the new season of the hub, the next one takes over.
+- 7 matchdays instead of 14, everybody plays everybody once. With the knockout that is 11 match days per league and 22 a year, before there were 18. Two leagues with 18 each would be too many next to the RLCS.
+- Matchdays on Wednesdays, the knockout on Wednesdays and Saturdays. Spring counts forward from January, autumn backward from the last free Saturday before 20 December. After a World Cup in October the season begins later, then a few matchdays are on Saturdays.
+- A rest of less than 16 clubs shares with the last division instead of joining it. Today that is 32, 32, 32, 32, 22 and 22, so no group has more than eight clubs.
+- The hub's calendar only knows a match on the day itself. Until then the window adds the known opponents while the calendar is drawn, and marks every day of the league. Nothing of that is stored.
+- Who opens the page for the first time after the final is told when the next league begins.
+- Saves from 0.4.0 with the one league of before keep their titles, dates and money. Their running league ends, they join the one of today.
+
 Legend: **[user]** means the user decided this. **[proposal]** was added by Claude and is approved with this document.
 
 ## What this is about
@@ -127,7 +137,7 @@ Matchdays and draws are calendar days. `nachholen` plays the matches of others w
 
 - **Only the own region:** smaller and closer to the first draft, but the user wants the whole world.
 - **Divisions of eight without groups:** then nothing is drawn. Not taken.
-- **Two seasons a year:** 36 matches a year next to the RLCS are too many. Not taken.
+- **Two seasons a year:** 36 matches a year next to the RLCS are too many. Not taken at first, came on 2026-12-14 with shorter groups.
 - **Evenings of the week for league matches:** would punish scrims and Mans for a date nobody chose. Not taken.
 - **The Hub's engine for all matches:** 88 series a day cost about a second and change form and followers of everybody. Not taken.
 

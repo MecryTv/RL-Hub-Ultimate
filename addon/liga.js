@@ -3,16 +3,17 @@
 // Runs in the main process (liga-ablauf.js) and in the hub window (liga-fenster.js). R are the rules of regeln.js.
 // A club is { id, s: strength, p: its best three as { id, s } }. A row of a table is [played, won, lost, points, games, goals, form], the last two counted as won minus lost.
 module.exports = (R) => {
-  const DIVISION = 32, MINDESTENS = 16, GRUPPEN = 4, GROESSE = 8, SPIELTAGE = 14, WEITER = 4;
+  const DIVISION = 32, MINDESTENS = 16, GRUPPEN = 4, SPIELTAGE = 7, WEITER = 4;
+  const NAME = { fall: 'FALL', spring: 'SPRING' }; // two leagues in every season of the hub: the first ends before Christmas, the second begins in January
   const RUNDEN = ['Round of 16', 'Quarterfinal', 'Semifinal', 'Final'], SIEGE = [3, 3, 3, 4]; // games to win
   const PUNKTE = { 0: [3, 0], 1: [3, 0], 2: [2, 1] }; // by the games of the loser
   const XP = { sieg: 100, niederlage: 50 }, ABSTIMMUNG = 4;
-  const ANTEIL = [1, 0.5, 0.3, 0.2, 0.1], PRAEMIE = { meister: 15000, finalist: 8000, einzel: 2000 }; // by division
+  const ANTEIL = [1, 0.5, 0.3, 0.2, 0.1, 0.05], PRAEMIE = { meister: 15000, finalist: 8000, einzel: 2000 }; // by division
   // The text in the game is always English, like all titles in Rocket League. feld: column of the statistics.
   const TITEL = {
     meister: { text: 'CHAMPION' }, finalist: { text: 'FINALIST' }, mvp: { text: 'MVP', feld: 4 }, tore: { text: 'TOP SCORER', feld: 1 }, vorlagen: { text: 'PLAYMAKER', feld: 2 }, paraden: { text: 'GOLDEN GLOVE', feld: 3 }, ungeschlagen: { text: 'UNBEATEN' },
   };
-  const titelText = (k, div, jahr) => `${div ? `DIVISION ${div + 1}` : 'ULTIMATE LEAGUE'} ${jahr} ${TITEL[k].text}`;
+  const titelText = (k, div, jahr, teil) => [div ? `DIVISION ${div + 1}` : 'ULTIMATE LEAGUE', NAME[teil], jahr, TITEL[k].text].filter(Boolean).join(' ');
   const praemie = (k, div) => Math.round((PRAEMIE[k] || PRAEMIE.einzel) * (ANTEIL[div] ?? ANTEIL.at(-1)));
 
   const summe = (liste) => liste.reduce((a, b) => a + b, 0);
@@ -29,20 +30,33 @@ module.exports = (R) => {
       return { id: c.id, s: summe(p.map((x) => x.s)) / 3, p };
     });
   }
-  // By strength into divisions of 32, a rest of less than 16 joins the last one. Only for the first season, later there is promotion and relegation.
-  function einteilen(clubs) {
-    const l = nachStaerke(clubs), n = Math.max(1, Math.floor(l.length / DIVISION) + (l.length % DIVISION >= MINDESTENS ? 1 : 0));
-    return Array.from({ length: n }, (_, i) => l.slice(i * DIVISION, i === n - 1 ? undefined : (i + 1) * DIVISION).map((c) => c.id));
+  // Divisions of 32. A rest of 16 or more is a division of its own, a smaller one shares with the last division, so that no group has more than eight clubs.
+  function groessen(n) {
+    const voll = Math.floor(n / DIVISION), rest = n % DIVISION, s = Array(voll).fill(DIVISION);
+    if (!voll) return [n];
+    if (!rest) return s;
+    if (rest >= MINDESTENS) return [...s, rest];
+    s.pop();
+    return [...s, Math.ceil((DIVISION + rest) / 2), Math.floor((DIVISION + rest) / 2)];
   }
-  // alt: [{ c: ids, hoch: ids, runter: ids }] of the last season, clubs: the world of today. Whoever is gone is replaced by the strongest new club, else by the best of the division below.
+  // By strength, only for the first league. Later there is promotion and relegation.
+  function einteilen(clubs) {
+    const l = nachStaerke(clubs).map((c) => c.id);
+    return groessen(l.length).map((n) => l.splice(0, n));
+  }
+  // alt: [{ c: ids, hoch: ids, runter: ids }] of the last league, clubs: the world of today. Whoever is gone is replaced by the strongest new club, else by the best of the division below.
   function neuEinteilen(alt, clubs) {
-    const da = new Map(clubs.map((c) => [c.id, c])), bleibt = alt.map((d, i) => d.c.filter((id) => !(i > 0 && d.hoch.includes(id)) && !(i < alt.length - 1 && d.runter.includes(id))));
+    const da = new Map(clubs.map((c) => [c.id, c])), soll = groessen(clubs.length), bleibt = alt.map((d, i) => d.c.filter((id) => !(i > 0 && d.hoch.includes(id)) && !(i < alt.length - 1 && d.runter.includes(id))));
     const div = bleibt.map((c, i) => [...c, ...(alt[i + 1] ? alt[i + 1].hoch : []), ...(i > 0 ? alt[i - 1].runter : [])].filter((id) => da.has(id)));
-    const drin = new Set(div.flat()), neu = nachStaerke(clubs.filter((c) => !drin.has(c.id))).map((c) => c.id), beste = (ids) => nachStaerke(ids.map((id) => da.get(id)))[0].id;
-    for (let i = 0; i < div.length - 1; i++) while (div[i].length < DIVISION && (neu.length || div[i + 1].length)) { const id = neu.length ? neu.shift() : beste(div[i + 1]); if (div[i + 1].includes(id)) div[i + 1].splice(div[i + 1].indexOf(id), 1); div[i].push(id); }
-    div[div.length - 1].push(...neu);
-    const letzte = nachStaerke(div.pop().map((id) => da.get(id))).map((c) => c.id);
-    if (letzte.length >= DIVISION + MINDESTENS) div.push(letzte.slice(0, DIVISION), letzte.slice(DIVISION)); else if (letzte.length >= MINDESTENS || !div.length) div.push(letzte); else div[div.length - 1].push(...letzte);
+    const drin = new Set(div.flat()), neu = nachStaerke(clubs.filter((c) => !drin.has(c.id))).map((c) => c.id), ordnung = (ids) => nachStaerke(ids.map((id) => da.get(id))).map((c) => c.id);
+    while (div.length > soll.length) { const c = div.pop(); div.at(-1).push(...c); }
+    while (div.length < soll.length) div.push([]);
+    const schiebe = (id, von, nach) => { div[von].splice(div[von].indexOf(id), 1); div[nach].push(id); };
+    for (let i = 0; i < div.length - 1; i++) {
+      while (div[i].length > soll[i]) schiebe(ordnung(div[i]).at(-1), i, i + 1);
+      while (div[i].length < soll[i]) { const k = div.findIndex((c, n) => n > i && c.length); if (neu.length) div[i].push(neu.shift()); else if (k > 0) schiebe(ordnung(div[k])[0], k, i); else break; }
+    }
+    div.at(-1).push(...neu);
     return div;
   }
 
@@ -61,7 +75,7 @@ module.exports = (R) => {
       return w.flatMap((x, i) => [[x.id, l[i].id], [z[i].id, d[i].id]]);
     }
   }
-  // Everybody against everybody by the circle method, the second half with sides changed. A group with more than eight clubs only plays one round.
+  // Everybody against everybody by the circle method. A small group plays a second round with sides changed if there are enough matchdays.
   function spielplan(n) {
     const r = Array.from({ length: n + (n % 2) }, (_, i) => (i < n ? i : null)), tage = [];
     for (let t = 0; t < r.length - 1; t++) {
@@ -73,19 +87,38 @@ module.exports = (R) => {
       tage.push(tag);
       r.splice(1, 0, r.pop());
     }
-    return n > GROESSE ? tage : [...tage, ...tage.map((tag) => tag.map(([a, b]) => [b, a]))];
+    return tage.length * 2 > SPIELTAGE ? tage : [...tage, ...tage.map((tag) => tag.map(([a, b]) => [b, a]))];
   }
 
   // ---- Dates ----
-  // turniere: from regeln.js. Only Wednesdays away from every tournament, the knockout before the Worlds. null: no league in this season.
-  function termine(turniere) {
-    const welten = turniere.find((x) => x.art === 'worlds'), erster = turniere.find((x) => x.art === 'open'), plus = R.plusTage, wochentag = (d) => new Date(`${d}T12:00Z`).getUTCDay();
-    if (!welten || !erster || welten.von <= erster.bis) return null;
-    const frei = (d) => !turniere.some((x) => d >= plus(x.von, -2) && d <= plus(x.bis, 1)) && !(d.slice(5) >= '12-20' || d.slice(5) <= '01-02');
-    const zurueck = (d, w) => { do d = plus(d, -1); while (d > erster.bis && (wochentag(d) !== w || !frei(d))); return d; };
-    const finale = zurueck(plus(welten.von, -7), 6), halb = zurueck(plus(finale, -3), 3), viertel = zurueck(plus(halb, -3), 3), achtel = zurueck(plus(viertel, -3), 3), los2 = zurueck(achtel, 6), mi = [];
-    for (let d = plus(erster.bis, 1); d < los2; d = plus(d, 1)) if (wochentag(d) === 3 && frei(d)) mi.push(d);
-    return mi.length < SPIELTAGE ? null : { los1: plus(erster.von, -3), tage: Array.from({ length: SPIELTAGE }, (_, i) => mi[Math.round((i * (mi.length - 1)) / (SPIELTAGE - 1))]), los2, ko: [achtel, viertel, halb, finale] };
+  // turniere: from regeln.js. A season of the hub goes from October to the Worlds in September, its year is that of the Worlds.
+  const jahrVon = (turniere) => { const w = turniere.find((x) => x.art === 'worlds'); return w ? Number(w.von.slice(0, 4)) : null; };
+  // On this day the league in spring takes over.
+  const wechsel = (turniere) => (jahrVon(turniere) ? `${jahrVon(turniere)}-01-01` : null);
+  const teilAm = (turniere, tag) => (wechsel(turniere) && tag >= wechsel(turniere) ? 'spring' : 'fall');
+  // Matchdays on Wednesdays, the knockout on Wednesdays and Saturdays, always away from every tournament. null: there are not enough days.
+  function termine(turniere, teil) {
+    const jahr = jahrVon(turniere), plus = R.plusTage, MI = 3, SA = 6;
+    if (!jahr) return null;
+    const frei = (d) => !turniere.some((x) => d >= plus(x.von, -2) && d <= plus(x.bis, 1));
+    const alle = (von, bis, w) => { const l = []; for (let d = von; d <= bis; d = plus(d, 1)) if (new Date(`${d}T12:00Z`).getUTCDay() === w && frei(d)) l.push(d); return l; };
+    let tage, ko;
+    if (teil === 'spring') {
+      const bis = `${jahr}-08-01`, mi = alle(`${jahr}-01-03`, bis, MI), sa = alle(`${jahr}-01-03`, bis, SA), nach = (liste, d) => d && liste.find((x) => x > d);
+      tage = mi.slice(0, SPIELTAGE);
+      const achtel = mi[SPIELTAGE], viertel = nach(sa, achtel), halb = nach(mi, viertel);
+      ko = [achtel, viertel, halb, nach(sa, halb)];
+    } else {
+      // From the end backwards, the final is before Christmas. In some years the season only begins after a World Cup in October.
+      const von = [`${jahr - 1}-10-01`, ...turniere.map((x) => x.bis).filter((d) => d < `${jahr - 1}-11-01`)].sort().at(-1), bis = `${jahr - 1}-12-19`, mi = alle(plus(von, 3), bis, MI), sa = alle(plus(von, 3), bis, SA), vor = (liste, d) => d && liste.filter((x) => x < d).at(-1);
+      const finale = sa.at(-1), halb = vor(mi, finale), viertel = vor(sa, halb), achtel = vor(mi, viertel), rest = (liste) => (achtel ? liste.filter((d) => d <= plus(achtel, -4)) : []);
+      ko = [achtel, viertel, halb, finale];
+      tage = rest(mi).slice(-SPIELTAGE);
+      // A short autumn also needs a few Saturdays.
+      if (tage.length < SPIELTAGE) tage = [...tage, ...rest(sa).slice(tage.length - SPIELTAGE)].sort();
+    }
+    if (tage.length < SPIELTAGE || ko.some((d) => !d)) return null;
+    return { los1: [plus(tage[0], -3), teil === 'spring' ? `${jahr}-01-02` : ''].sort().at(-1), tage, los2: plus(ko[0], -2), ko };
   }
 
   // ---- A match the others play ----
@@ -154,7 +187,7 @@ module.exports = (R) => {
   const koPartie = (d, clubId, r) => (d && d.baum && d.baum[r] ? d.baum[r].find((m) => m[0] === clubId || m[1] === clubId) || null : null);
 
   return {
-    DIVISION, MINDESTENS, GRUPPEN, GROESSE, SPIELTAGE, WEITER, RUNDEN, SIEGE, PUNKTE, XP, ABSTIMMUNG, TITEL, titelText, praemie,
-    welt, nachStaerke, einteilen, neuEinteilen, gruppenLosen, baumLosen, spielplan, termine, partie, serienchance, neueZeile, eintragen, ordnen, beste, divisionVon, gruppeVon, gegnerAm, koPartie,
+    DIVISION, MINDESTENS, GRUPPEN, SPIELTAGE, WEITER, RUNDEN, SIEGE, PUNKTE, XP, ABSTIMMUNG, TITEL, titelText, praemie,
+    welt, nachStaerke, einteilen, neuEinteilen, gruppenLosen, baumLosen, spielplan, wechsel, teilAm, termine, partie, serienchance, neueZeile, eintragen, ordnen, beste, divisionVon, gruppeVon, gegnerAm, koPartie,
   };
 };

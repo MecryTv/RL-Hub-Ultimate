@@ -77,7 +77,7 @@ test('the contracts from before count, goals and their end change the relationsh
   delete rl.partner.zaehler.mans;
   rl.v = 4;
   x.tu({ art: 's-blick' });
-  assert.deepEqual([rl.v, rl.sponsor.marken.flinqo.p, rl.partner.zaehler.mans], [5, 8, 0]);
+  assert.deepEqual([rl.v, rl.sponsor.marken.flinqo.p, rl.partner.zaehler.mans], [R.STAND, 8, 0]);
   assert.equal(rl.partner.ich.plaetze[0].k, 'flinqo');
   assert.equal(R.stufe(rl, 'flinqo'), 2);
   x.tu({ art: 'p-ende', platz: 0 });

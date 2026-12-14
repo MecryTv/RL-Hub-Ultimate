@@ -100,7 +100,7 @@ function liga(l) {
     baum: d.baum && d.baum.map((runde, k) => runde.map((m, n) => ({ a: m[0], b: m[1], stand: m[2] == null ? null : [m[2], m[3]], partie: m[2] == null ? null : dazu(`l${i}-${k}-${n}`, ko[k], m, k === 3 ? 7 : 5) }))),
   }));
   const statistik = Object.entries(l.st).map(([id, [spiele, tore, vorlagen, paraden]]) => ({ id: Number(id), spiele, tore, vorlagen, paraden })).sort((a, b) => b.tore - a.tore || a.spiele - b.spiele);
-  return { jahr: String(l.jahr), saison: l.season, von: l.termine.los1, bis: ko[3], runden: ko, div, statistik, partien };
+  return { jahr: String(l.jahr), teil: l.teil || null, saison: l.season, von: l.termine.los1, bis: ko[3], runden: ko, div, statistik, partien };
 }
 const ligaVon = (ix, club) => {
   if (!ix.liga) return null;
@@ -294,7 +294,7 @@ function suche(ix, text, n = 8) {
   ix.register ||= [
     ...[...ix.spieler.values()].map((p) => ({ typ: 'spieler', id: p.id, name: p.name, rang: p.staerke || 0 })),
     ...[...ix.clubs.values()].map((c) => ({ typ: 'club', id: c.id, name: c.name, rang: 60 + (c.punkte || 0) })),
-    ...(ix.liga ? ix.liga.div.map((_, i) => ({ typ: 'liga', id: i, name: `Ultimate League ${ix.liga.jahr}, Division ${i + 1}`, rang: 80 - i })) : []),
+    ...(ix.liga ? ix.liga.div.map((_, i) => ({ typ: 'liga', id: i, name: ['Ultimate League', { fall: 'Fall', spring: 'Spring' }[ix.liga.teil], `${ix.liga.jahr}, Division ${i + 1}`].filter(Boolean).join(' '), rang: 80 - i })) : []),
     ...[...ix.turniere.values()].map((t) => ({ typ: 'turnier', id: t.key, name: `${t.voll} ${t.jahr}`, rang: stufe(t) === 'S' ? 90 : 50 })),
   ].map((x) => ({ ...x, nackt: nackt(x.name) }));
   return ix.register.filter((x) => x.nackt.includes(q)).sort((a, b) => b.nackt.startsWith(q) - a.nackt.startsWith(q) || b.rang - a.rang).slice(0, n);

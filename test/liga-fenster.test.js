@@ -31,7 +31,7 @@ const liga = async ({ tag, ...o } = {}) => {
 test('in the middle of a season the page says that the league is already running', async () => {
   const x = await liga();
   assert.deepEqual(x.aktionen.map((a) => a.art), ['liga']);
-  x.hatText('The league is already running', `Matchdays your group has already played: ${x.l().tag}.`, 'Titles of this season', 'Worldwide, 64 clubs', 'Season', 'ULTIMATE LEAGUE 2028 CHAMPION');
+  x.hatText('The league is already running', `Matchdays your group has already played: ${x.l().tag}.`, 'Titles of this season', 'Worldwide, 64 clubs', 'Spring 2028', 'ULTIMATE LEAGUE SPRING 2028 CHAMPION');
   await x.klick('neu');
   x.hatText(`Matchday ${x.l().tag + 1}`, 'Chance to win: ', `Results of matchday ${x.l().tag}`, 'Your next matches');
   assert.equal(x.alleVon('.rlhu-u-li-tab').length, 1);
@@ -54,7 +54,7 @@ test('groups and bracket of every division', async () => {
 });
 
 test('the draw is shown club by club, the same every time', async () => {
-  const x = await liga({ tag: '2028-01-25' });
+  const x = await liga({ tag: '2028-01-01' });
   x.hatText('Draw of the groups');
   x.weiter();
   await x.neu();
@@ -73,7 +73,7 @@ test('the draw is shown club by club, the same every time', async () => {
 });
 
 test('a running draw can be skipped, and stops when the page is left', async () => {
-  const x = await liga({ tag: '2028-01-25', ruhig: false });
+  const x = await liga({ tag: '2028-01-01', ruhig: false });
   x.weiter();
   await x.neu();
   await x.klick('zum-los');
@@ -99,14 +99,14 @@ test('a matchday: the match, its result, and on', async () => {
   await x.klick('sim');
   x.hatText('Won', '+3 points', 'You: goals 3, assists 0, saves 0', `Results of matchday ${n}`);
   await x.klick('weiter');
-  x.hatText(`Matchday ${n + 1}`);
+  x.hatText('Draw of the bracket');
   await x.klick('Scrims');
   assert.ok(x.alleVon('.rlhu-u-ei').some((e) => e.textContent === 'League'));
   assert.deepEqual(x.fehler, []);
 });
 
 test('the second draw, the tree, and the end of the season', async () => {
-  const x = await liga({ tag: '2028-01-25' });
+  const x = await liga({ tag: '2028-01-01' });
   await x.bis(x.l().termine.los2);
   await x.klick('zum-los');
   await x.klick('ziehen');
@@ -123,7 +123,7 @@ test('the second draw, the tree, and the end of the season', async () => {
 });
 
 test('out of the tree: the league goes on without me', async () => {
-  const x = await liga({ tag: '2028-01-25' });
+  const x = await liga({ tag: '2028-01-01' });
   await x.bis(x.l().termine.los2);
   x.tu({ art: 'liga-gesehen', was: 'los2' });
   for (let i = 0; i < 60 && !x.partie(); i++) x.weiter();
@@ -136,6 +136,46 @@ test('out of the tree: the league goes on without me', async () => {
   await x.bis('2028-09-10');
   x.hatText('Out in: Round of 16', 'Won by ');
   assert.ok(L.koPartie(x.l().div[L.divisionVon(x.l(), MEIN)], MEIN, 0));
+});
+
+test('the page before and after: when the next league begins, and a league that was over before the first visit', async () => {
+  const x = await liga({ tag: '2028-05-01' });
+  x.hatText('This league is already over', 'The next league begins in October.');
+  assert.doesNotMatch(x.text(), /Out in|You are champions|already running/);
+  await x.klick('zum-baum');
+  assert.equal(x.alleVon('.rlhu-u-li-o').length, 0);
+  const y = await liga({ tag: '2027-12-01' });
+  y.hatText('Fall 2027', 'ULTIMATE LEAGUE FALL 2027 CHAMPION');
+  await y.bis('2027-12-28');
+  y.hatText('Season over', 'The next league begins on Sun, January 2.');
+  await y.bis('2028-01-01');
+  y.hatText('Spring 2028', 'Draw of the groups');
+  assert.deepEqual([...x.fehler, ...y.fehler], []);
+});
+
+test("the hub's calendar shows my league matches before they are matches of the hub", async () => {
+  const x = await liga({ tag: '2028-01-01' }), k = () => x.w.S.career.fixtures, zeig = (f, ...a) => x.w[f](...a);
+  assert.match(zeig('dayMarksHtml', '2028-01-02'), /title="Ultimate League, Draw of the groups">League</);
+  assert.match(zeig('dayMarksHtml', '2028-01-05'), /Matchday 1"/, 'without an opponent before the draw');
+  assert.equal(zeig('dayMarksHtml', '2028-01-06'), 'MARKS');
+  assert.equal(zeig('calBigGridHtml'), '', 'no club before the draw');
+  x.weiter();
+  await x.neu();
+  const { tage, ko } = x.l().termine, d = x.l().div[L.divisionVon(x.l(), MEIN)], gegner = tage.map((_, i) => L.gegnerAm(d, MEIN, i)), vorher = k().length;
+  assert.equal(zeig('calBigGridHtml'), tage.map((tag, i) => `${tag}:${gegner[i]}:false`).join());
+  assert.equal(zeig('calendarCardHtml'), zeig('calBigGridHtml'));
+  assert.equal(k().length, vorher, 'only while the calendar is drawn');
+  assert.match(zeig('dayPanelHtml', tage[2]), new RegExp(`<div class="cb-when">HUB</div><div class="cb-when">Ultimate League, Matchday 3 against ${R.club(x.s, gegner[2]).name}</div>`));
+  assert.match(zeig('dayMarksHtml', ko[3]), /Final"/);
+  for (let i = 0; i < 60 && !x.partie(); i++) x.weiter();
+  await x.neu();
+  assert.equal(zeig('calBigGridHtml').split(',').filter((z) => z.startsWith(tage[0])).length, 1, 'today there is the real match');
+  x.engine.simulateFixture(x.s, x.partie(), x.rand);
+  x.weiter();
+  await x.neu();
+  assert.ok(zeig('calBigGridHtml').startsWith(`${tage[0]}:${gegner[0]}:true,`), 'the hub has cleared the match away, the calendar still knows it');
+  assert.match(zeig('dayMarksHtml', tage[0]), /, 3:0"/);
+  assert.deepEqual(x.fehler, []);
 });
 
 test('no league, no club, another language', async () => {
@@ -158,7 +198,7 @@ test('no league, no club, another language', async () => {
 });
 
 test('strength and chance are those of my real line-up, with me in it', async () => {
-  const x = await liga({ tag: '2028-01-25' });
+  const x = await liga({ tag: '2028-01-01' });
   x.tu({ art: 'liga-gesehen', was: 'los1' });
   for (let i = 0; i < 60 && !x.partie(); i++) x.weiter();
   const zeig = async (rating) => { Object.assign(x.s.players.find((p) => p.id === ICH), { rating, form: 0 }); await x.neu(); return [Number(/Strength (\d+)/.exec(x.text())[1]), Number(/Chance to win: (\d+)/.exec(x.text())[1])]; };
@@ -173,7 +213,7 @@ test('strength and chance are those of my real line-up, with me in it', async ()
 
 test('after the final there is no next round and no bracket that goes on', async () => {
   for (const [wir, sie, text] of [[4, 1, 'You are champions'], [1, 4, 'You lost the final']]) {
-    const x = await liga({ tag: '2028-01-25' });
+    const x = await liga({ tag: '2028-01-01' });
     await x.bis(x.l().termine.ko[2]);
     Object.assign(x.l(), { offen: null, ergebnis: { art: 'ko', n: 3, gegner: 101, wir, sie, punkte: null, ich: null, mvp: null, div: 0 } });
     x.s.fixtures = x.s.fixtures.filter((f) => !f.rlhu || f.played);
@@ -219,7 +259,7 @@ test('a club that joined too late for a division says so, without titles of a di
 });
 
 test('the head of the tab does not announce a match that is not mine', async () => {
-  const x = await liga({ tag: '2028-01-25' });
+  const x = await liga({ tag: '2028-01-01' });
   await x.bis(x.l().termine.los2);
   x.tu({ art: 'liga-gesehen', was: 'los2' });
   const paar = L.koPartie(x.l().div[0], MEIN, 0);
@@ -230,7 +270,7 @@ test('the head of the tab does not announce a match that is not mine', async () 
 });
 
 test('a second click of a double click does not skip the draw', async () => {
-  const x = await liga({ tag: '2028-01-25', ruhig: false });
+  const x = await liga({ tag: '2028-01-01', ruhig: false });
   x.weiter();
   await x.neu();
   await x.klick('zum-los');
@@ -262,7 +302,7 @@ test('the note about the running league counts only the matchdays before me, and
 });
 
 test('with the keyboard the focus goes on to the next button', async () => {
-  const x = await liga({ tag: '2028-01-25' });
+  const x = await liga({ tag: '2028-01-01' });
   x.weiter();
   await x.neu();
   await x.klick('zum-los');
@@ -281,7 +321,7 @@ test('a page that fails leaves the other pages reachable', async () => {
 });
 
 test('a screen reader hears my place in the draw and the result of my match', async () => {
-  const x = await liga({ tag: '2028-01-25' });
+  const x = await liga({ tag: '2028-01-01' });
   x.weiter();
   await x.neu();
   await x.klick('zum-los');

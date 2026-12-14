@@ -1,5 +1,5 @@
 'use strict';
-// The league day by day, through the real ultimate.js and a small stand-in for the hub. Today is 2028-02-23, a Wednesday.
+// The league day by day, through the real ultimate.js and a small stand-in for the hub. Today is 2028-02-23, a Wednesday: six of seven matchdays of the spring league are over.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const R = require('../addon/regeln.js');
@@ -51,7 +51,7 @@ test('nothing is written before the page is opened. Then the season so far is ca
   const l = x.l();
   assert.equal(einmal(l), 64);
   assert.deepEqual(l.div.map((d) => d.c.length), [32, 32]);
-  assert.equal(l.termine.los1, '2028-01-26');
+  assert.deepEqual([l.teil, l.termine.los1, l.termine.ko.at(-1)], ['spring', '2028-01-02', '2028-03-18']);
   assert.equal(l.tag, l.termine.tage.filter((d) => d < '2028-02-24').length);
   assert.ok(l.tag > 0 && l.neu);
   for (const d of l.div) assert.deepEqual(summen(d), Array(4).fill([1, 0, 0]));
@@ -90,7 +90,7 @@ test('a matchday moves out of the way of a date that is already planned', () => 
   sicher(x, { art: 'scrim', club: 13, tag, bo: 5, fokus: 'team' });
   x.tu({ art: 'liga' });
   assert.ok(!x.l().termine.tage.includes(tag), tag);
-  assert.equal(new Set(x.l().termine.tage).size, 14);
+  assert.equal(new Set(x.l().termine.tage).size, 7);
   assert.deepEqual(x.l().termine.tage, x.l().termine.tage.slice().sort());
 });
 
@@ -177,25 +177,25 @@ test('300 days at once are the same as day by day, apart from my own matches', (
 });
 
 test('won through: champion, unbeaten, money, and one message for each', () => {
-  const x = bereit({ aenderung: (s) => { s.currentDate = '2028-01-25'; s.fixtures = []; } });
+  const x = bereit({ aenderung: (s) => { s.currentDate = '2028-01-01'; s.fixtures = []; } });
   assert.deepEqual([x.l().tag, x.l().neu, x.l().div[0].g], [0, 0, null]);
   assert.deepEqual(x.weiter(), { stopped: 'rlhu' }, 'the first draw');
   assert.match(x.post().at(-1), /^Ultimate League: /);
   const geld = x.s.wallet.balance, div = L.divisionVon(x.l(), MEIN);
   x.bis(x.l().termine.los2);
   assert.equal(x.zeile()[2], 0);
-  assert.ok(x.l().titel.some((t) => t.k === 'ungeschlagen' && t.jahr === 2028 && t.div === div));
+  assert.ok(x.l().titel.some((t) => t.k === 'ungeschlagen' && t.jahr === 2028 && t.teil === 'spring' && t.div === div));
   x.bis('2028-09-10');
   assert.equal(x.l().titel.at(-1).k, 'meister');
   assert.equal(x.l().titel.filter((t) => t.k === 'meister').length, 1);
   assert.equal(x.s.wallet.balance - geld, x.l().titel.reduce((n, t) => n + L.praemie(t.k, t.div), 0));
-  assert.ok(x.s.inbox.some((m) => m.body.includes(L.titelText('meister', div, 2028))));
+  assert.ok(x.s.inbox.some((m) => m.body.includes(L.titelText('meister', div, 2028, 'spring'))));
   assert.deepEqual(x.l().div.map((d) => d.baum[3][0].slice(2).some((n) => n === 4)), [true, true], 'the final is a best of seven');
   assert.deepEqual(x.logs, []);
 });
 
 test('who loses everything is out after the groups, the league goes on', () => {
-  const x = bereit({ aenderung: (s) => { s.currentDate = '2028-01-25'; s.fixtures = []; } });
+  const x = bereit({ aenderung: (s) => { s.currentDate = '2028-01-01'; s.fixtures = []; } });
   const verliere = (fx) => { while (!fx.played) x.engine.applyUserResult(x.s, fx, { wir: false }, x.rand); };
   x.bis('2028-09-10', verliere);
   assert.deepEqual([x.zeile()[1], x.zeile()[3]], [0, 0]);
@@ -214,7 +214,7 @@ test('a fault on a matchday does not stop partners and scrims', () => {
 });
 
 test('loading again on the day of the draw gives the same groups', () => {
-  const x = bereit({ aenderung: (s) => { s.currentDate = '2028-01-25'; s.fixtures = []; } }), kopie = JSON.parse(JSON.stringify(x.s));
+  const x = bereit({ aenderung: (s) => { s.currentDate = '2028-01-01'; s.fixtures = []; } }), kopie = JSON.parse(JSON.stringify(x.s));
   x.weiter();
   const y = start((s) => { for (const k of Object.keys(s)) delete s[k]; Object.assign(s, kopie); });
   y.weiter();
@@ -247,9 +247,9 @@ test('four go up, the last of every group goes down, nobody is lost over ten sea
   assert.deepEqual(x.logs, []);
   for (const id of auf) assert.ok(l.div[0].c.includes(id));
   for (const id of ab) assert.ok(l.div[1].c.includes(id));
-  assert.deepEqual([l.season, l.jahr, l.tag, l.ko, l.div[0].g, l.div.map((d) => d.c.length)], [3, 2029, 0, 0, null, [32, 32]]);
+  assert.deepEqual([l.season, l.teil, l.jahr, l.tag, l.ko, l.div[0].g, l.div.map((d) => d.c.length)], [3, 'fall', 2028, 0, 0, null, [32, 32]]);
   assert.equal(l.historie.length, 1);
-  assert.deepEqual([l.historie[0].season, l.historie[0].div], [2, div]);
+  assert.deepEqual([l.historie[0].season, l.historie[0].teil, l.historie[0].div], [2, 'spring', div]);
   for (let i = 0; i < 10; i++) {
     const weg = x.s.teams.find((c) => c.id >= 100).id, id = 900 + i;
     x.s.teams = x.s.teams.filter((c) => c.id !== weg);
@@ -272,6 +272,85 @@ test('the season of the hub starts even if the league fails', () => {
   assert.ok(x.logs.length > 0);
 });
 
+// ---- Twice a year ----
+test('after the league in autumn comes the one in spring: new draw, up and down, own titles', () => {
+  const x = bereit();
+  x.bis('2028-09-10');
+  x.engine.startNextSeason(x.s, x.rand);
+  x.bis('2028-12-31');
+  const alt = structuredClone(x.l()), auf = alt.div[1].baum[2].flatMap((m) => m.slice(0, 2));
+  assert.deepEqual([alt.teil, alt.jahr, alt.tag, alt.ko, alt.fertig], ['fall', 2028, 7, 4, true]);
+  x.bis('2029-01-01');
+  const l = x.l();
+  assert.deepEqual([l.teil, l.jahr, l.season, l.tag, l.ko, l.div[0].g, l.neu, l.heute], ['spring', 2029, 3, 0, 0, null, 0, '2029-01-01']);
+  assert.equal(einmal(l), 64);
+  for (const id of auf) assert.ok(l.div[0].c.includes(id));
+  assert.deepEqual(l.titel, alt.titel, 'the titles stay');
+  assert.deepEqual(l.historie.map((h) => [h.season, h.teil]), [[2, 'spring'], [3, 'fall']]);
+  const n = x.post().length;
+  x.weiter();
+  assert.ok(x.post().length > n && l.div[0].g, 'the draw of the groups, with a message');
+  assert.notDeepEqual(l.div[0].g, alt.div[0].g);
+  x.bis('2029-09-10');
+  assert.deepEqual([x.l().tag, x.l().ko], [7, 4]);
+  const meister = x.l().titel.filter((t) => t.k === 'meister').map((t) => t.text.replace(/^(DIVISION \d|ULTIMATE LEAGUE) /, ''));
+  assert.deepEqual(meister, ['SPRING 2028 CHAMPION', 'FALL 2028 CHAMPION', 'SPRING 2029 CHAMPION']);
+  assert.deepEqual(x.logs, []);
+});
+
+test('a date that was planned in December stays, the new matchday moves', () => {
+  const x = bereit();
+  x.bis('2028-09-10');
+  x.engine.startNextSeason(x.s, x.rand);
+  x.bis('2028-12-20');
+  const tag = L.termine(R.turniere(x.s), 'spring').tage[0], e = sicher(x, { art: 'scrim', club: 13, tag, bo: 5, fokus: 'team' });
+  x.bis('2029-01-02');
+  assert.equal(e.st, 'accepted');
+  assert.ok(!x.l().termine.tage.includes(tag), tag);
+  assert.equal(x.l().termine.tage.length, 7);
+});
+
+test('days without the add-on over New Year: the league in spring begins anyway, nothing is counted twice', () => {
+  const x = bereit();
+  x.bis('2028-09-10');
+  x.engine.startNextSeason(x.s, x.rand);
+  x.bis('2028-11-20');
+  x.s.fixtures = x.s.fixtures.filter((f) => f.played);
+  x.s.currentDate = '2029-01-12';
+  x.engine.nextUserSeries(x.s, x.rand);
+  const l = x.l();
+  assert.deepEqual([l.teil, l.heute, l.historie.length], ['spring', '2029-01-12', 2]);
+  assert.equal(l.tag, l.termine.tage.filter((d) => d < '2029-01-12').length);
+  for (const d of l.div) for (const id of d.c) assert.equal(d.tab[id][0], l.tag);
+  assert.deepEqual(x.logs, []);
+});
+
+test('opened for the first time after the final: the page knows that nothing of it was mine', () => {
+  const x = bereit({ offen: false });
+  x.bis('2028-05-01');
+  x.tu({ art: 'liga' });
+  assert.deepEqual([x.l().zuSpaet, x.l().ko, x.l().titel], [true, 4, []]);
+  x.bis('2028-09-10');
+  x.engine.startNextSeason(x.s, x.rand);
+  assert.deepEqual([x.l().teil, x.l().zuSpaet, x.l().ko], ['fall', false, 0]);
+});
+
+test('a save with the one league of before keeps its titles and gets the new one', () => {
+  const x = bereit(), rl = x.s.rlhu, l = x.l(), titel = [{ k: 'mvp', div: 0, jahr: 2027, season: 1, datum: '2027-08-01', text: 'ULTIMATE LEAGUE 2027 MVP' }], vorher = l.div.map((d) => d.c);
+  Object.assign(l, { v: 1, titel, naechste: 7 });
+  delete l.teil;
+  l.termine.tage = Array.from({ length: 14 }, (_, i) => R.plusTage('2028-02-02', 7 * i));
+  rl.v = 5;
+  assert.deepEqual(x.tu({ art: 'start' }), { ok: true });
+  const neu = x.l();
+  assert.deepEqual([rl.v, neu.v, neu.teil, neu.titel, neu.naechste, neu.termine.tage.length], [R.STAND, 2, 'spring', titel, 7, 7]);
+  assert.deepEqual(neu.div.map((d) => d.c), vorher);
+  assert.equal(neu.tag, 6);
+  x.bis('2028-09-10');
+  assert.equal(x.l().ko, 4);
+  assert.deepEqual(x.logs, []);
+});
+
 // ---- Never stands still ----
 test('opened on a day without a match of mine, the league goes on', () => {
   const ohneMich = (x, tag) => { spieler(x.s, ICH).absence = { until: tag }; };
@@ -285,8 +364,8 @@ test('opened on a day without a match of mine, the league goes on', () => {
     assert.equal(l.offen, null);
     let eigene = 0;
     x.bis('2028-09-10', (fx) => { eigene++; x.engine.simulateFixture(x.s, fx, x.rand); });
-    if (wann === 'tage') assert.ok(eigene > 8, String(eigene));
-    assert.deepEqual([x.l().tag, x.l().ko], [14, 4]);
+    assert.ok(eigene <= 4, String(eigene));
+    assert.deepEqual([x.l().tag, x.l().ko], [7, 4]);
     assert.deepEqual(x.logs, []);
   }
 });
@@ -302,26 +381,26 @@ test('a fault on one day is made up for on the next one, without counting anythi
   assert.equal(x.l().tag, n + 1);
   for (const d of x.l().div) for (const id of d.c) assert.equal(d.tab[id][0], n + 1);
   x.bis('2028-09-10');
-  assert.deepEqual([x.l().tag, x.l().ko], [14, 4]);
+  assert.deepEqual([x.l().tag, x.l().ko], [7, 4]);
 });
 
 test('a season that began without the add-on gets its league', () => {
-  for (const spaeter of ['2028-10-03', '2029-01-20']) {
+  for (const [spaeter, teil, jahr, ende] of [['2028-10-03', 'fall', 2028, '2028-12-31'], ['2028-11-20', 'fall', 2028, '2028-12-31'], ['2029-01-20', 'spring', 2029, '2029-09-10']]) {
     const x = bereit();
     x.bis('2028-09-10');
     naechsteSaison(x.s);
     x.s.currentDate = spaeter;
     x.weiter();
     const l = x.l();
-    assert.deepEqual([l.season, l.jahr], [3, 2029], spaeter);
+    assert.deepEqual([l.season, l.teil, l.jahr], [3, teil, jahr], spaeter);
     assert.equal(einmal(l), 64);
     assert.equal(l.titel.filter((t) => t.k === 'meister').length, 1, 'the title of the old season stays, once');
     const n = l.termine.tage.filter((d) => d < x.s.currentDate).length;
     assert.deepEqual([l.tag, l.neu], [n, n], spaeter);
     let eigene = 0;
-    x.bis('2029-09-10', (fx) => { eigene++; x.engine.simulateFixture(x.s, fx, x.rand); });
-    assert.ok(eigene > 5, String(eigene));
-    assert.deepEqual([l.tag, l.ko], [14, 4]);
+    x.bis(ende, (fx) => { eigene++; x.engine.simulateFixture(x.s, fx, x.rand); });
+    assert.ok(eigene > 2, String(eigene));
+    assert.deepEqual([l.tag, l.ko], [7, 4]);
     assert.deepEqual(x.logs, []);
   }
 });

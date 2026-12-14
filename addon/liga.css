@@ -113,7 +113,6 @@
 .rlhu-u-li-g4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; min-height: 0; align-content: start; }
 .rlhu-u-li-rahmen { box-shadow: inset 0 0 0 2px var(--ak); }
 .rlhu-u-li-g4 .rlhu-u-li-tab td { height: 56px; }
-.rlhu-u-li-gross4 .rlhu-u-li-tab td { height: 43px; }
 .rlhu-u-li-g4 .rlhu-u-li-cl b { max-width: 180px; }
 .rlhu-u-li-s:has(.rlhu-u-li-g4) { grid-template-rows: 44px auto auto; align-content: start; }
 .rlhu-u-li-g5 { padding: 8px 18px 12px; }
@@ -185,3 +184,8 @@
 .rlhu-u-st:has(> :nth-child(5)) { gap: 0; padding-inline: 12px 2px !important; }
 .rlhu-u-st:has(> :nth-child(5)) button { padding: 0 12px; }
 [lang="ar"] .rlhu-u-st:has(> :nth-child(5)) button { font-size: 16px; padding: 0 8px; letter-spacing: 0; }
+
+/* Mark on the days of the league in the hub's own calendar, outside of our frame */
+.rlhu-u-kal-liga { display: inline-block; padding: 0 5px; border-radius: 3px; background: #ffd257; color: #2a1d00; font: 800 11px/16px "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: normal; text-transform: none; white-space: nowrap; }
+/* In the big calendar it says which day it is. Long names are cut, the whole one is in the tooltip and beside the calendar. */
+.cb-cell .rlhu-u-kal-liga { max-width: 112px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; line-height: 17px; vertical-align: top; }
