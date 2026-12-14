@@ -18,7 +18,8 @@
     const neu = team && R.seitenName(C(), fx, team.id);
     if (!neu) return team;
     const ids = fx.lineups[team.id], clubs = [...new Set(ids.map((id) => (R.spieler(C(), id) || {}).teamId))].map((id) => R.club(C(), id)).filter(Boolean);
-    return { ...team, ...neu, rlhuKarte: {
+    // The short name stays the one of the club, the hub uses it for its kit.
+    return { ...team, name: neu.name, rlhuKarte: {
       leute: ids.map(person), farbe: team.colorHex || (team.colors || [])[0],
       clubs: clubs.map((c) => ({ name: c.name, kurz: c.abbrev, logo: c.logo && window.logoSrc(c.logo), dunkel: typeof window.crestIsDark === 'function' && !!window.crestIsDark(c), teil: (S.logoCrops || {})[c.logo] })),
     } };

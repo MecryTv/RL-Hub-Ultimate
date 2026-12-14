@@ -11,7 +11,7 @@ My own take on **RL Career Hub** for Rocket League. It starts the normal hub and
 ## What it adds
 
 - **Scrims:** The new "Ultimate" tab fills the weeks between tournaments. Pick a club, a day and a focus and ask for a scrim. Scrims make your three play better together and show you your next opponents. Careful, they get to know you too.
-- **Showmatches:** Challenge other pros to a 1v1 or 2v2 in front of an audience. Build up hype, win followers and money, and climb the ranking.
+- **Showmatches:** Challenge other pros to a 1v1 or 2v2 in front of an audience, best of 3, 5 or 7. The score board shows the photos and names of the players. You can call a match off until it starts, and the reason you give decides what that costs. Build up hype, win followers and money, and climb the ranking.
 - **Rivals:** Up to three rivals come from your own career: close series, lost finals, showmatches and how sharp you get at each other on social media.
 - **Partners:** Brands want to work with you and your club. You find them in the tab "Agency" under "Sponsors", next to the hub's own jobs. They pay every month, bring a benefit such as more XP or more viewers, and add a bonus if you reach the goal you promised. 40 invented brands, each looking for something else.
 - **Videos:** Your own channel in the tab "Socials". After every tournament, and once a month after a showmatch, your editor turns your best match into a video. You choose one of three pictures if you have a thumbnail designer, then views, subscribers, followers and money come in over seven days. Now and then one goes viral.

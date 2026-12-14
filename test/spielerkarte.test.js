@@ -92,6 +92,7 @@ test('in the hub the card takes the place of the logo, in the RLCS it stays', as
   assert.ok(gross.includes('rlhu-k-lang') && gross.includes('rlhu-k-kurz') && gross.includes('Adler'));
   assert.ok(klein.includes('crest logo small') && !klein.includes('>Adler<') && klein.includes('title="A2, Adler"'));
   assert.ok(w.crest(w.mySideTeam(fx), 'big').includes('Chamäleons'));
+  assert.equal(w.mySideTeam(fx).abbrev, x.s.teams.find((t) => t.id === MEIN).abbrev, 'the kit is still the one of the club');
   assert.equal(w.crest(gegner({ id: 1, homeId: MEIN, awayId: 10 }), 'big'), '<div class="crest big">10.png</div>');
   assert.deepEqual(x.fehler, []);
 });

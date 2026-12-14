@@ -58,7 +58,7 @@ States: `waiting`, `accepted`, `declined`, `played`, `cancelled`.
 - A declined request has a reason. In 60 % of the cases it also has another day: the first free one within the seven days after the requested day. One click accepts it immediately. The offer stays open until the day before.
 - Each answer and each result creates one message in the Hub's inbox. The automatic "Advance" stops when an answer arrives, so no offer is missed.
 - A waiting request can be withdrawn for free.
-- An accepted entry can be cancelled until the day before. A scrim costs 10 % chance with that club for 30 days. A showmatch costs 1 % of your followers.
+- An accepted entry can be cancelled until the day before. A scrim costs 10 % chance with that club for 30 days. What a showmatch costs depends on the reason, see below.
 - **Daily check.** Every waiting or accepted entry is checked each day against the rules above. If it could no longer be planned for its day, it is cancelled with a message and without a penalty. This covers a day that becomes locked (for example after a move to another region), your absence, fewer than two available teammates for a scrim, a partner who left, an opponent who retired, has no club or joined yours, and the end of the season.
 - If you change clubs, scrims and 2v2 showmatches are cancelled, a 1v1 stays. If an opponent changes clubs, the showmatch stays and uses the new club.
 
@@ -93,7 +93,11 @@ Choices: opponent, day, best of 3, 5 or 7 (factor 0.6, 1, 1.4) and one focus. Si
 
 ### Showmatches
 
-Hosted by "Feer", 1v1 or 2v2, best of 5 or 7.
+Hosted by "Feer", 1v1 or 2v2, best of 3, 5 or 7. A best of 3 brings 30 % fewer viewers. [user, 2026-12-14]
+
+**Names and photos** [user, 2026-12-14]. Both sides are called like their players, not like the clubs. The photo of the player takes the place of the logo, in 2v2 both share it. Below it a band with the logo and the name of the club, on the small score board in the game its short name. The same goes for the Mans, where three players are "Team" and the captain. The hub's own 1v1 and 2v2 do it with names only.
+
+**Calling off** [user, 2026-12-14]. Until the first game is played, also on the day itself, with one of four reasons: ill (0.5 % of the followers, again within 60 days 2 %), the tournament comes first (free, only within 14 days before one, the opponent accepts 10 points less often for 30 days), technical problems (1 %), no desire to play (2 %, rivalry +5).
 
 **Rivals.** Calculated from the whole career, across archived seasons: per series played against a player 1 point, semifinal 2, final 3, doubled for 1v1/2v2 tournaments, +2 for a defeat, +1 if it went to the last game, and 0.7 times the value for earlier seasons. The add-on stores extra points on top: +2.5 for every showmatch against them, won or lost, +1.25 for a reply during the hype, and the points from posts. "Rivalry" from 0 to 100 is the same score, 25 points are 100. So a showmatch adds 10 and a reply 5.
 
