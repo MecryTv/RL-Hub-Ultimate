@@ -58,6 +58,13 @@ test('works without an archive and on the first day of a career', () => {
   assert.deepEqual([leer.spieler.size, leer.partien.size, leer.turniere.size], [1, 0, 0]);
 });
 
+test('without a region of its own a career is at home where its club is', () => {
+  const ix = index((c, a) => { delete c.userRegion; delete a.userRegion; c.userTeamId = 11; });
+  assert.deepEqual([ix.region, ix.turniere.get('2-200').voll, ix.turniere.get('1-100').region], ['eu', 'Open 1 EU', 'eu']);
+  const ohne = index((c) => { delete c.userRegion; delete c.userTeamId; });
+  assert.deepEqual([ohne.region, ohne.turniere.get('2-200').region], [null, null]);
+});
+
 test('a region that does not exist any more is left out', () => {
   const ix = index((c) => { c.regions = c.regions.slice(0, 1); });
   assert.deepEqual([ix.clubs.get(12).region, ix.turniere.get('2-200').region, ix.turniere.get('2-200').voll], [null, null, 'Open 1']);

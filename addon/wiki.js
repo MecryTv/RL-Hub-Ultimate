@@ -57,10 +57,12 @@ function saison(s) {
     if (c.id < SEITE && !c.national) clubs.set(c.id, { id: c.id, name: c.name, logo: c.logo || null, region: c.region || null });
     else if (!c.national) seiten.set(c.id, { name: c.name, spieler: c.playerIds || [] });
   }
+  // A new career has no region of its own yet, then it is the one of the club.
+  const daheim = s.userRegion || (clubs.get(s.userTeamId) || {}).region || null;
   const intl = s.intl || {};
   for (const n of intl.nations || []) seiten.set(`n${n.id}`, { name: n.name, nation: n.nation, spieler: [] });
   const gezeigt = (liste) => (liste || []).filter((e) => !e.skipped);
-  for (const e of gezeigt(s.events)) turniere.push(turnier(e, nr, `${nr}-${e.mode ? 'd' : ''}${e.id}`, e.regionId || (e.kind === 'open' && !e.mode && s.userRegion) || null, seiten));
+  for (const e of gezeigt(s.events)) turniere.push(turnier(e, nr, `${nr}-${e.mode ? 'd' : ''}${e.id}`, e.regionId || (e.kind === 'open' && !e.mode ? daheim : null), seiten));
   // After a move to another region the hub can have the same tournament in both lists.
   const eigene = new Set(turniere.map((t) => `${t.region} ${t.name}`));
   for (const [region, liste] of Object.entries(s.regionEvents || {})) for (const e of gezeigt(liste)) if (!eigene.has(`${region} ${e.name}`)) turniere.push(turnier(e, nr, `${nr}-r${e.id}`, region, seiten));
@@ -68,7 +70,7 @@ function saison(s) {
   // No scrims and showmatches (rlhu) and nothing from the hub's kickoff mode
   const partien = (s.fixtures || []).filter((f) => f.played && !f.kickoff && f.rlhu == null && (f.eventId ?? f.duelId ?? f.wcId) != null).map((f) => partie(f, nr, pokale));
   const spieler = (s.players || []).map((p) => ({ id: p.id, name: p.name, alter: p.age ?? null, club: clubs.has(p.teamId) ? p.teamId : null, werte: p.season || {} }));
-  return { nr, bis: s.endDate || null, clubs, seiten, turniere, partien, spieler };
+  return { nr, daheim, bis: s.endDate || null, clubs, seiten, turniere, partien, spieler };
 }
 
 // The running season in the format of the archive. The hub leaves last season's tournaments in regionEvents.
@@ -76,7 +78,7 @@ function laufend(c) {
   const d = c.duels && (c.duels.season == null || c.duels.season === c.season) ? c.duels : {}, events = c.events || [];
   const beginn = events.map((e) => e.startDate).sort()[0];
   return {
-    season: c.season, userRegion: c.userRegion, endDate: c.currentDate, teams: [...(c.teams || []), ...(d.sides || [])], players: c.players, fixtures: c.fixtures, events: [...events, ...(d.events || [])], intl: c.intl,
+    season: c.season, userRegion: c.userRegion, userTeamId: c.userTeamId, endDate: c.currentDate, teams: [...(c.teams || []), ...(d.sides || [])], players: c.players, fixtures: c.fixtures, events: [...events, ...(d.events || [])], intl: c.intl,
     regionEvents: Object.fromEntries(Object.entries(c.regionEvents || {}).map(([r, l]) => [r, l.filter((e) => beginn && e.startDate >= beginn)])),
   };
 }
@@ -116,7 +118,7 @@ function mans(c, id) {
 function sammle(c, fruehere = []) {
   const saisons = [...fruehere.filter((s) => s.nr < c.season), saison(laufend(c))].sort((a, b) => a.nr - b.nr);
   const ix = {
-    heute: c.currentDate, saison: c.season, ich: c.userPlayerId ?? null, region: c.userRegion || null, regionen: new Map((c.regions || []).map((r) => [r.id, { name: r.name, kurz: r.short || r.id.toUpperCase() }])),
+    heute: c.currentDate, saison: c.season, ich: c.userPlayerId ?? null, region: saisons.at(-1).daheim, regionen: new Map((c.regions || []).map((r) => [r.id, { name: r.name, kurz: r.short || r.id.toUpperCase() }])),
     ende: saisons.map((s) => [s.nr, s.bis]), clubs: new Map(), seiten: new Map(), spieler: new Map(), turniere: new Map(), partien: new Map(), vonSpieler: new Map(), vonSeite: new Map(), vonTurnier: new Map(),
   };
   const bekannt = (region) => (ix.regionen.has(region) ? region : null);

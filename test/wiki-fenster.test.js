@@ -162,6 +162,14 @@ test('the Ultimate League has a page per division, its matches are in the lists,
   gesund(x);
 });
 
+test('an open without a known region is not called worldwide', async () => {
+  const x = await fenster({ aendern: (c) => { delete c.userRegion; delete c.userTeamId; } });
+  x.gehe('turnier', '2-202');
+  assert.doesNotMatch(x.text(), /Weltweit/);
+  x.gehe('turnier', '2-201');
+  assert.match(x.text(), /Region Weltweit/);
+});
+
 test('the games of a match open with a click and close with a second one, a click beside it and Escape', async () => {
   const x = await fenster({ aendern: gross }), offen = () => x.suche((k) => k.className.includes('rlhu-w-einzeln')).length;
   x.gehe('turnier', '2-300');

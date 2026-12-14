@@ -297,7 +297,7 @@
       return [['Region', c.region && gebiet(c.region)], [englisch('Ultimate League'), l && [zuLiga(l.div), komma(), t('Place {n}', { n: zahl(l.platz) })]], ['Manager', c.leiter && eigen(c.leiter)], ['Strength', staerke > 0 && h('b', null, staerke)], ['World ranking', r && t('Place {n}', { n: zahl(r.platz) })], ['World ranking points', r && zahl(c.punkte)],
         ['Followers', c.follower && zahl(c.follower)], ['Prize money', preis > 0 && betrag(preis)]];
     },
-    turnier: (x) => [['Date', spanne(x.von, x.bis)], ['Tier', stufe(x)], ['Region', x.region ? gebiet(x.region) : t('Worldwide')], ['Format', englisch(`${x.modus}v${x.modus}`)], ['Prize money', W.topf(x) > 0 && betrag(W.topf(x))], ['Participants', teilnehmerZahl(x) > 0 && zahl(teilnehmerZahl(x))],
+    turnier: (x) => [['Date', spanne(x.von, x.bis)], ['Tier', stufe(x)], ['Region', x.region ? gebiet(x.region) : !['open', 'duell'].includes(x.art) && t('Worldwide')], ['Format', englisch(`${x.modus}v${x.modus}`)], ['Prize money', W.topf(x) > 0 && betrag(W.topf(x))], ['Participants', teilnehmerZahl(x) > 0 && zahl(teilnehmerZahl(x))],
       ['Winner', W.sieger(x) != null && mitLogo(W.sieger(x))], ['Best player', x.mvp != null && mitFlagge(x.mvp)]],
     partie: (p) => [['Tournament', p.turnier ? zuTurnier(ix.turniere.get(p.turnier)) : p.pokal && englisch(p.pokal)], ['Date', dat(p.tag)], ['Format', englisch(t('Bo{n}', { n: p.bo }))], ['Winner', mitLogo(p.hs > p.gs ? p.heim : p.gast)], ['Best player', p.mvp != null && mitFlagge(p.mvp)]],
   };
