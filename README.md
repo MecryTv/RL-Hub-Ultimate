@@ -32,7 +32,7 @@ My own take on **RL Career Hub** for Rocket League. It starts the normal hub and
 
 Every week has three free evenings. A scrim takes one, a showmatch two. The other side answers the next day and can say no or suggest another day. Accepted dates show up in all calendars of the hub with their name and later their result, just like your Mans, bootcamps and sponsor jobs, and on the day you play or simulate them like any other match. Nothing can be planned on RLCS tournament days. The results never touch your RLCS ranking, statistics, form or the trust of your coach.
 
-The tab, the sponsors, the videos and your team are available in player careers. They are the only parts that write to your save, so the first time you open one of them it stores a copy of your career in the `backups` folder of the installation first. To go back, close the hub and put that file into `%APPDATA%\rl-career-hub\saves`.
+The tab, the sponsors, the videos and your team are available in player careers. They are the only parts that write to your save. This begins as soon as you open a career, so that the league can start without you, and a copy of the career is stored in the `backups` folder of the installation first. To go back, close the hub and put that file into `%APPDATA%\rl-career-hub\saves`.
 
 ## Install
 

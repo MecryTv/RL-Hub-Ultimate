@@ -7,18 +7,18 @@ const { fensterTeile } = require('../addon/main.js');
 const { start, ohnePartner } = require('./umgebung.js');
 const { El, pause } = require('./dom.js');
 
-async function reiter({ sprache = 'en', ruhig = true, aenderung } = {}) {
+// offen: the tab the hub shows first. With neu nobody has opened anything of ours in this career yet.
+async function reiter({ sprache = 'en', ruhig = true, aenderung, offen = 'ultimate', neu = false } = {}) {
   const x = start(aenderung);
   x.rufe.sprache = sprache;
-  assert.deepEqual(x.tu({ art: 'start' }), { ok: true });
-  ohnePartner(x);
+  if (!neu) { assert.deepEqual(x.tu({ art: 'start' }), { ok: true }); ohnePartner(x); }
   const fehler = [], meldungen = [], aktionen = [], wurzel = Object.assign(new El('div'), { clientWidth: 1868, clientHeight: 800 }), nav = new El('div'), body = new El('body');
   const daten = () => ({ ok: true, version: '0.2.0', saveId: 'a', career: structuredClone(x.s) });
   const alleVon = (wahl) => wurzel.alle().slice(1).filter((e) => (wahl === 'button,select' ? ['button', 'select'].includes(e.tag) : e.passt(wahl)));
   wurzel.querySelectorAll = alleVon;
   const simuliere = (id) => { const fx = x.s.fixtures.find((f) => f.id === id); x.engine.simulateFixture(x.s, fx, x.rand); };
   const w = {
-    Intl, setTimeout, clearTimeout, console: { error: (...a) => fehler.push(a.map((e) => e.stack || e).join(' ')) }, S: daten(), tab: 'ultimate', previewSide: 'mine', addEventListener() {}, localStorage: { getItem: () => null, setItem() {} },
+    Intl, setTimeout, clearTimeout, console: { error: (...a) => fehler.push(a.map((e) => e.stack || e).join(' ')) }, S: daten(), tab: offen, previewSide: 'mine', addEventListener() {}, localStorage: { getItem: () => null, setItem() {} },
     ...Object.fromEntries(['topbarHtml', 'previewPitchHtml', 'squadStartingIds', 'nextMatchCardHtml', 'matchPreviewHtml', 'nextUserFixture', 'previewFixture', 'tabInnerHtml', 'render'].map((name) => [name, () => ''])),
     // Like in the hub: every list asks sideOf first and then teamById.
     sideOf: () => w.S.career.userTeamId, teamById: (id) => w.S.career.teams.find((t) => t.id === id), mySideTeam: (fx) => w.teamById(w.sideOf(fx)), simResult: (fx) => ({ id: fx.id, oppId: fx.awayId }),

@@ -462,6 +462,15 @@
   const huelle = (name, f) => { const alt = window[name]; window[name] = function (...a) { return f((...b) => alt.apply(this, b.length ? b : a), ...a); }; };
   const unserTab = () => { try { return tab === TAB && window.isPlayerMode(); } catch { return false; } };
 
+  // Without our data there is no league and nothing of ours in the calendar, so a career gets it as soon as it is open, whatever page is shown.
+  // Once per career. If it fails, the pages say so when they are opened, and try it again there.
+  let versucht = null;
+  function vonSelbst() {
+    if (!S || !S.career || !window.isPlayerMode() || fertig(S) || laeuft || imMatch() || versucht === S.saveId) return;
+    versucht = S.saveId;
+    tu({ art: 'start' });
+  }
+
   huelle('tabInnerHtml', (alt) => (unserTab() ? `<div class="${VOR}ult"></div>` : alt()));
   huelle('render', (alt) => {
     const r = alt();
@@ -472,7 +481,7 @@
         knopf.className = tab === TAB ? 'active' : '';
         nav.append(knopf);
       }
-      if (unserTab()) zeichne(); else { sage(); if (seiten[z.seite]) seiten[z.seite].aus(); }
+      if (unserTab()) zeichne(); else { sage(); if (seiten[z.seite]) seiten[z.seite].aus(); vonSelbst(); }
     } catch (e) { console.error('[RL Hub Ultimate] Ultimate tab', e); }
     return r;
   });
