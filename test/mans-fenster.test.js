@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { reiter, pause } = require('./reiter.js');
 const { ICH, MEIN } = require('./laufend.js');
+const R = require('../addon/regeln.js');
 
 const mans = async (o) => { const x = await reiter(o); await x.klick('Mans'); await pause(); return Object.assign(x, { m: x.s.rlhu.mans }); };
 const warte = async (f) => { for (let i = 0; i < 40 && !f(); i++) await pause(); assert.ok(f(), 'did not happen'); };
@@ -154,4 +155,40 @@ test('without a club the page says so and asks for nothing', async () => {
   await x.klick('Mans');
   assert.match(x.text(), /You have no club at the moment\./);
   assert.deepEqual(x.aktionen, []);
+});
+
+test('the calendar shows the rest of a week without free evenings as taken, and a free agent has no club', async () => {
+  const x = await mans(), grau = () => x.alleVon('.rlhu-u-ma-abend').length, vorher = grau();
+  const montag = R.plusTage(R.montag(x.s.currentDate), 7);
+  x.s.rlhu.plan.push(...[0, 1, 2].map((i) => ({ id: 900 + i, art: 'scrim', st: 'accepted', tag: R.plusTage(montag, i), gegner: MEIN, kosten: 1 })));
+  await x.neu();
+  assert.equal(R.planbar(x.s, x.s.rlhu, R.plusTage(montag, 4), 1, null, 0), 'evenings');
+  const offen = [0, 1, 2, 3, 4, 5, 6].filter((i) => !R.sperre(x.s, R.plusTage(montag, i))).length;
+  assert.ok(offen > 3);
+  assert.equal(grau(), vorher + offen);
+  x.s.userTeamId = -1;
+  await x.neu();
+  assert.match(x.text(), /You have no club at the moment\./);
+  assert.doesNotMatch(x.text(), /You are away that day/);
+});
+
+test('the chance comes from the strength of both teams, the steps from the MMR', async () => {
+  const x = await mans();
+  await x.klick('modus1');
+  await x.klick('los');
+  await warte(() => !!x.m.offen);
+  const zeig = async (rating) => { Object.assign(x.s.players.find((p) => p.id === ICH), { rating, form: 0 }); await x.neu(); return Number(/Chance to win (\d+)/.exec(x.text())[1]); };
+  assert.ok(await zeig(99) > 80);
+  assert.ok(await zeig(40) < 20);
+});
+
+test('the second click of a double click picks nobody', async () => {
+  const x = await mans();
+  x.m.tab[ICH][2][0] = 2000;
+  await x.neu();
+  await x.klick('los');
+  await warte(() => x.text().includes('You are captain, your turn'));
+  for (const f of x.alleVon('.rlhu-u-ma-waehlbar')[0].hoert.click) f({ detail: 2 });
+  await pause();
+  assert.equal(x.alleVon('.rlhu-u-ma-waehlbar').length, 4);
 });

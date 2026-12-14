@@ -2,7 +2,7 @@
   // The video channel in the hub's tab "Socials" and the own staff in the tab "Agency". Decides nothing itself: the rules are in kanal.js, every action goes to ultimate.js.
   // Our pages take the place of the hub's page below its tabs. S is the hub's current data, tab the open tab.
   if (window.__rlhuKanal) return;
-  const { VOR, sprache, t, ort, zahl, geld, h, bild: foto, ersatz, svg, gesicht } = bausteine;
+  const { VOR, sprache, t, ort, zahl, geld, h, einzeln, bild: foto, ersatz, svg, gesicht } = bausteine;
   const noetig = ['render', 'tabInnerHtml', 'socialsHtml', 'agencyHtml', 'fifaPanelHtml', 'isPlayerMode', 'fmtFollowers', 'showToast'];
   const fehlt = noetig.filter((name) => typeof window[name] !== 'function');
   if (fehlt.length) { console.error(`[RL Hub Ultimate] Videos and staff are off, missing: ${fehlt.join()}`); return; }
@@ -214,7 +214,7 @@
   function person(r, stufe) {
     const p = LEUTE[r][stufe], hier = team().leute[r] === stufe, zu = !hier && !K.frei(C(), stufe), f = `${r}-${stufe}`;
     const taste = () => {
-      if (hier && ui.weg === r) return h('div.ka-zwei', null, knopf('ka-bk', 'doch', () => { ui.weg = null; zeichne(f); }, {}, t('Keep')), knopf('ka-bk.rot', 'weg', () => tu({ art: 'k-weg', rolle: r }, f), {}, t('Really let go')));
+      if (hier && ui.weg === r) return h('div.ka-zwei', null, knopf('ka-bk', 'doch', () => { ui.weg = null; zeichne(f); }, {}, t('Keep')), knopf('ka-bk.rot', 'weg', einzeln(() => tu({ art: 'k-weg', rolle: r }, f)), {}, t('Really let go')));
       if (hier) return knopf('ka-bk', f, () => { ui.weg = r; zeichne('doch'); }, {}, t('On the team, let go'));
       if (zu) return h('p.ka-zu', null, icon('schloss'), t('From {n} followers', { n: zahl(K.AB[stufe]) }));
       const preis = { m: geld(K.restlohn(C(), r, stufe, heute())) };

@@ -22,11 +22,11 @@
   let laedt = false, wieder = 0;
   const C = () => S.career, hier = () => weg.at(-1);
   const imMatch = () => C().pendingMatch != null;
-  const stand = (c) => [c.currentDate, (c.fixtures || []).filter((f) => f.played).length, (c.players || []).reduce((n, p) => (n * 31 + p.teamId) | 0, 0), archiv.size].join();
+  const stand = (c) => [c.currentDate, (c.fixtures || []).filter((f) => f.played).length, (c.players || []).reduce((n, p) => (n * 31 + p.teamId) | 0, 0), archiv.size, ...(({ liga, mans } = {}) => [liga ? `${liga.tag}-${liga.ko}` : '', !!mans])(c.rlhu)].join();
 
   function aktuell() {
     const c = C(), wer = [S.saveId, c.startDate, c.userPlayerId].join();
-    if (wer !== spiel) { spiel = wer; ix = null; weg = [anfang()]; offen = null; wieder = 0; archiv.clear(); such.value = ''; }
+    if (wer !== spiel) { spiel = wer; ix = gezeichnet = null; weg = [anfang()]; offen = null; wieder = 0; archiv.clear(); such.value = ''; }
     // Nothing is worked out while a match is running.
     if (ix && imMatch()) return;
     const jetzt = stand(c);
@@ -120,7 +120,7 @@
   const plakatBild = (x) => { const src = plakat(x); return src && bild(encodeURI(src), 'plakat'); };
 
   // ---- Tables and lists ----
-  const leer = (text = 'No big results yet.') => h('p.leer', null, t(text));
+  const leer = (text = 'Nothing here yet.') => h('p.leer', null, t(text));
   const z = (text) => ({ text }); // a column of numbers
   const zelle = (n) => h('td.z', null, n), tag = (text) => h('td.d', null, text);
   const reihe = (ich, ...zellen) => h(`tr${ich ? '.ich' : ''}`, null, zellen);
@@ -148,12 +148,13 @@
   }), '.ergebnisse');
   const KLEIN = ['goals', 'assists', 'saves', 'shots'];
   function statistik(p) {
-    const saisons = Object.entries(p.werte).filter(([, w]) => w.games > 0).reverse(), WERTE = ['games', 'wins', ...KLEIN, 'mvps'];
+    const saisons = Object.entries(p.werte).filter(([, w]) => w.games > 0).reverse(), WERTE = ['games', 'wins', 'losses', ...KLEIN, 'mvps'];
     if (!saisons.length) return leer();
     const ges = Object.fromEntries(WERTE.map((k) => [k, saisons.reduce((n, [, w]) => n + (w[k] || 0), 0)]));
-    const zeile = (name, w, klasse = '') => h(`tr${klasse}`, null, h('th', { scope: 'row' }, name), zelle(zahl(w.games)), zelle(zahl(w.wins)), zelle(prozent((w.wins || 0) / w.games)), [...KLEIN, 'mvps'].map((k) => zelle(zahl(w[k]))));
-    return tabelle(['', z('Games played'), z('Wins'), z('%'), z('Goals'), z('Assists'), z('Saves'), z('Shots'), z('MVPs')], [...saisons.map(([n, w]) => zeile(t('Season {n}', { n }), w)), zeile(t('All games'), ges, '.ges'),
-      h('tr.je', null, h('th', { scope: 'row' }, t('Per game')), h('td'), h('td'), h('td'), KLEIN.map((k) => zelle(eineStelle(ges[k] / ges.games))), h('td'))]);
+    // The hub counts wins and losses by matches, everything else by single games.
+    const zeile = (name, w, klasse = '', alle = (w.wins || 0) + (w.losses || 0)) => h(`tr${klasse}`, null, h('th', { scope: 'row' }, name), zelle(zahl(alle)), zelle(zahl(w.wins)), zelle(alle ? prozent((w.wins || 0) / alle) : ''), zelle(zahl(w.games)), [...KLEIN, 'mvps'].map((k) => zelle(zahl(w[k]))));
+    return tabelle(['', z('All matches'), z('Wins'), z('%'), z('Games played'), z('Goals'), z('Assists'), z('Saves'), z('Shots'), z('MVPs')], [...saisons.map(([n, w]) => zeile(t('Season {n}', { n }), w)), zeile(t('All games'), ges, '.ges'),
+      h('tr.je', null, h('th', { scope: 'row' }, t('Per game')), h('td'), h('td'), h('td'), h('td'), KLEIN.map((k) => zelle(eineStelle(ges[k] / ges.games))), h('td'))]);
   }
   const besteListe = (liste, n, seite) => tabelle(['Player', z('Games played'), z('Goals'), z('Assists'), z('Saves'), z('Per game')], W.summe(liste, seite).slice(0, n)
     .map((x) => reihe(x.id === ix.ich, h('td', null, mitFlagge(x.id)), ['spiele', 'tore', 'vorlagen', 'paraden'].map((k) => zelle(zahl(x[k]))), zelle(eineStelle(x.tore / x.spiele)))));

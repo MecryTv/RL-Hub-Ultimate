@@ -2,7 +2,7 @@
   // The tab "Ultimate" in the hub's main window. Decides nothing itself: the rules are in regeln.js, every action goes to ultimate.js.
   // Wraps a few global functions of the hub page. S is the hub's current data, tab the open tab.
   if (window.__rlhuUltimate) return;
-  const { VOR, t, ort, zahl, geld, reihe, h, bild, ersatz, svg, gesicht, sprache } = bausteine;
+  const { VOR, t, ort, zahl, geld, reihe, h, einzeln, bild, ersatz, svg, gesicht, sprache } = bausteine;
   const noetig = ['render', 'topbarHtml', 'tabInnerHtml', 'compOf', 'previewPitchHtml', 'squadStartingIds', 'nextMatchCardHtml', 'matchPreviewHtml', 'nextUserFixture', 'previewFixture', 'isPlayerMode', 'showToast'];
   const fehlt = noetig.filter((name) => typeof window[name] !== 'function');
   if (fehlt.length) { console.error(`[RL Hub Ultimate] Ultimate tab is off, missing: ${fehlt.join()}`); return; }
@@ -91,7 +91,7 @@
     window.render();
   }
   // Pages in files of their own. Each gets the tools of this tab and gives back titel, seite(), stand() for the head, aus() when it is left and partieName(fx).
-  const seiten = Object.fromEntries(Object.entries(fremde).map(([k, [f, M]]) => [k, f({ R, M, ...bausteine, icon, foto, logo, karte, prozent, datum, C, rl, heute, spieler, club, tu, zeichne: () => zeichne(), imMatch, spielen, simulieren, sichtbar: () => z.seite === k && unserTab() && !!wurzel() })]));
+  const seiten = Object.fromEntries(Object.entries(fremde).map(([k, [f, M]]) => [k, f({ R, M, ...bausteine, icon, foto, logo, karte, prozent, datum, C, rl, heute, spieler, club, tu, frei: () => !laeuft && !imMatch(), zeichne: () => zeichne(), imMatch, spielen, simulieren, sichtbar: () => z.seite === k && unserTab() && !!wurzel() })]));
   const gehZu = (k) => { if (k !== z.seite && seiten[z.seite]) seiten[z.seite].aus(); z.seite = k; zeichne(); };
 
   // ---- Season bar ----
@@ -110,7 +110,8 @@
     for (let m = start; m < bis; m = R.plusTage(`${m.slice(0, 8)}28`, 4).slice(0, 8) + '01') monate.push(h('span.mo', { style: { 'inset-inline-start': `${x(m)}%` } }, datum(m, { month: 'short' })));
     const zu = gesperrt(), naechstes = alle.find((e) => e.von > heute());
     const tabs = [['scrims', t('Scrims')], ['show', t('Showmatches')], ['camp', t('Bootcamp')], ...Object.entries(seiten).map(([k, s]) => [k, s.titel]), ...(window.__rlhuWiki ? [['wiki', t('Wiki')]] : [])].map(([k, text]) => h('button', { ...dran(z.seite === k), onclick: () => gehZu(k) }, text));
-    const eigen = seiten[z.seite] && seiten[z.seite].stand();
+    let eigen = null;
+    try { eigen = seiten[z.seite] && seiten[z.seite].stand(); } catch { /* the page itself reports it */ }
     if (z.seite === 'wiki') return h('section.k.sb', null, h('div.st', null, tabs), window.__rlhuWiki.kopf());
     return h('section.k.sb', null, h('div.st', null, tabs),
       eigen ? h(`div.lage${eigen.zu ? '.zu' : ''}`, null, h('b', null, h('span', null, eigen.titel)), h('span', null, eigen.text)) : h(`div.lage${zu ? '.zu' : ''}`, null, h('b', null, zu ? t('Locked: {event}', { event: zu.name }) : naechstes ? t('Free until {date}', { date: datum(R.plusTage(naechstes.von, -1)) }) : t('Free')),
@@ -345,9 +346,9 @@
   function campWoche(w) {
     const fest = w.grund === 'camp', an = !rl().camp && z.woche === w.montag, s = C();
     const tage = ABLAUF.map((was, i) => {
-      const tag = R.plusTage(w.montag, i), zu = R.sperre(s, tag), geplant = rl().plan.find((e) => e.tag === tag && R.OFFEN.includes(e.st));
+      const tag = R.plusTage(w.montag, i), zu = R.sperre(s, tag), geplant = rl().plan.find((e) => e.tag === tag && R.OFFEN.includes(e.st)), liga = rl().liga && rl().liga.belegt.includes(tag);
       return h(`span.tag${zu ? '.rl' : ''}${w.grund && !fest && !zu ? '.weg' : ''}`, null, h('span.d', null, i === 0 || tag.endsWith('-01') ? datum(tag, { day: 'numeric', month: 'short' }) : zahl(+tag.slice(8))),
-        zu ? h('b', null, zu.name) : geplant ? h('span.ei', null, h('span', null, gegnerName(geplant), h('i', null, t(geplant.art === 'show' ? 'Showmatch' : 'Scrim')))) : (an || fest) && h('span.ei', null, h('span.bc-ab', null, t(was))));
+        zu ? h('b', null, zu.name) : geplant ? h('span.ei', null, h('span', null, gegnerName(geplant), h('i', null, t(geplant.art === 'show' ? 'Showmatch' : 'Scrim')))) : liga ? h('span.ei', null, t('League')) : (an || fest) && h('span.ei', null, h('span.bc-ab', null, t(was))));
     });
     const warum = fest ? t('Booked') : w.grund === 'locked' ? w.turnier.name : w.grund ? t(WARUM[w.grund]) : t('Free');
     return h(`button.bc-wo${an ? '.bc-an' : ''}${fest ? '.bc-fest' : ''}`, { ...dran(an), disabled: !!w.grund || !!rl().camp, 'aria-label': `${spanne(w.montag)}, ${warum}`, onclick: () => { z.woche = w.montag; zeichne(); } }, tage,
@@ -387,6 +388,7 @@
     el.style.setProperty('--rlhu-w', `${el.clientWidth / faktor}px`);
     el.style.setProperty('--rlhu-h', `${el.clientHeight / faktor}px`);
   }
+  const kaputt = (e) => { console.error('[RL Hub Ultimate] Ultimate tab', e); return karte('start', 'Ultimate', null, h('p', null, t('This page could not be shown. The rest of the hub is not affected.'))); };
   function zeichne() {
     const el = wurzel();
     if (!el || !S || !S.career) return;
@@ -403,11 +405,11 @@
         return;
       }
       if (!z.tag || z.tag < R.plusTage(heute(), 2) || z.tag > R.plusTage(R.montag(heute()), R.WOCHEN * 7 - 1)) z.tag = Array.from({ length: R.WOCHEN * 7 }, (_, i) => R.plusTage(heute(), i + 2)).find((tag) => R.planbar(C(), rl(), tag, 1) === null) || R.plusTage(heute(), 2);
-      el.replaceChildren(h('div.innen', null, h('div.kopf', null, leiste(), z.seite === 'show' && umschalter()), seiten[z.seite] ? seiten[z.seite].seite() : z.seite === 'show' ? showmatches() : z.seite === 'camp' ? bootcamp() : z.seite === 'wiki' ? window.__rlhuWiki.seite() : scrims()));
-    } catch (e) {
-      console.error('[RL Hub Ultimate] Ultimate tab', e);
-      el.replaceChildren(h('div.innen', null, karte('start', 'Ultimate', null, h('p', null, t('This page could not be shown. The rest of the hub is not affected.')))));
-    }
+      // A page that fails keeps the head, so that the others can still be opened.
+      let seite;
+      try { seite = seiten[z.seite] ? seiten[z.seite].seite() : z.seite === 'show' ? showmatches() : z.seite === 'camp' ? bootcamp() : z.seite === 'wiki' ? window.__rlhuWiki.seite() : scrims(); } catch (e) { seite = kaputt(e); }
+      el.replaceChildren(h('div.innen', null, h('div.kopf', null, leiste(), z.seite === 'show' && umschalter()), seite));
+    } catch (e) { el.replaceChildren(h('div.innen', null, kaputt(e))); }
     zoomen(el); // again, in small windows there is now a scroll bar
     // With many tabs the season bar is short. A name that would touch "Today" or the one before is left out.
     const jetzt = [...el.querySelectorAll(`.${VOR}heute`)].map((x) => x.firstElementChild.getBoundingClientRect());
@@ -417,7 +419,11 @@
     }
     for (const x of el.querySelectorAll('[data-rolle]')) [x.scrollTop, x.scrollLeft] = merken.get(x.dataset.rolle) || [0, 0];
     el.scrollTop = oben;
-    if (fokus >= 0) { const ziel = name ? el.querySelector(`[data-f="${name}"]`) : el.querySelectorAll('button,select')[fokus]; if (ziel) ziel.focus({ preventScroll: true }); }
+    if (fokus >= 0) {
+      // The button may be gone with its step, then the main one of the next step takes over.
+      const ziel = name ? el.querySelector(`[data-f="${name}"]`) || el.querySelector('.rlhu-u-haupt[data-f]') || el.querySelector('.rlhu-u-ma-waehlbar') || el.querySelector('.rlhu-u-bt[data-f]') : el.querySelectorAll('button,select')[fokus];
+      if (ziel) ziel.focus({ preventScroll: true });
+    }
   }
   addEventListener('resize', () => { const el = wurzel(); if (el) zoomen(el); });
 

@@ -1,7 +1,7 @@
 (w) => {
   // The page "Mans" in the tab "Ultimate". w are the tools of ultimate-fenster.js, M the rules (mans.js).
   // Until the teams stand everything only happens here: the queue fills up and the captains pick. Then the round becomes a match of the hub.
-  const { R, M, t, h, zahl, geld, datum, reihe, prozent, sprache, svg, bild, icon, foto, logo, karte, C, rl, heute, spieler, club, tu, zeichne, imMatch, sichtbar, spielen, simulieren } = w;
+  const { R, M, t, h, einzeln, zahl, geld, datum, reihe, prozent, sprache, svg, bild, icon, foto, logo, karte, C, rl, heute, spieler, club, tu, frei, zeichne, imMatch, sichtbar, spielen, simulieren } = w;
   const MODUS = { 1: 'One against one', 2: 'Two against two', 3: 'Three against three' };
   const RUHIG = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ui = { n: 3, phase: 'frei', leute: [], da: 0, zug: 0, meine: [], gelesen: null, sig: null, versucht: null };
@@ -61,6 +61,7 @@
   }
   // null or the reason why it is closed, for the head of the tab and the page.
   function zu() {
+    if (!R.meinClub(C())) return { titel: t('You have no club at the moment.'), text: '', ab: null };
     const z = M.zu(C(), rl());
     if (!z || z.grund === 'offen') return null;
     const heuteBelegt = rl().plan.find((e) => e.tag === heute() && [...R.OFFEN, 'played'].includes(e.st)), turnier = R.sperre(C(), heute());
@@ -101,11 +102,13 @@
     const kurz = (e) => ({ lcq: 'LCQ', worlds: 'Worlds', major: 'Major', duel: (/\dv\d/.exec(e.name) || ['Duel'])[0], cup: 'Cup' }[e.art] || e.name);
     const termin = (tag) => {
       const turnier = R.sperre(C(), tag), camp = rl().camp && rl().camp.montag === R.montag(tag), abend = rl().plan.find((e) => e.tag === tag && [...R.OFFEN, 'played'].includes(e.st));
-      return turnier ? ['rot', kurz(turnier), turnier.von] : camp ? ['rot', t('Camp'), rl().camp.montag] : abend ? ['abend', t(abend.art === 'show' ? 'Show' : 'Scrim'), tag] : rl().liga && rl().liga.belegt.includes(tag) ? ['abend', t('League'), tag] : m().tage.includes(tag) ? ['abend', iso('Mans'), tag] : null;
+      const name = turnier ? ['rot', kurz(turnier), turnier.von] : camp ? ['rot', t('Camp'), rl().camp.montag] : abend ? ['abend', t(abend.art === 'show' ? 'Show' : 'Scrim'), tag] : rl().liga && rl().liga.belegt.includes(tag) ? ['abend', t('League'), tag] : m().tage.includes(tag) ? ['abend', iso('Mans'), tag] : null;
+      // No name: the week is full, I am away, or the season is over.
+      return name || (tag >= heute() && ['evenings', 'away', 'late'].includes(R.planbar(C(), rl(), tag, 1, null, 0)) ? ['abend'] : null);
     };
     return [...Array.from({ length: 7 }, (_, i) => h('span.ma-th', null, datum(R.plusTage(montag, i), { weekday: wochentag }).replace('.', ''))), ...Array.from({ length: R.WOCHEN * 7 }, (_, i) => {
       const tag = R.plusTage(montag, i), x = termin(tag);
-      return h(`span${x ? '.ma-' + x[0] : ''}${tag < heute() ? '.ma-alt' : tag === heute() ? '.ma-heute' : ''}`, null, h('b', null, zahl(+tag.slice(8))), x && (tag === x[2] || i % 7 === 0) && h('small', null, x[1]));
+      return h(`span${x ? '.ma-' + x[0] : ''}${tag < heute() ? '.ma-alt' : tag === heute() ? '.ma-heute' : ''}`, null, h('b', null, zahl(+tag.slice(8))), x && x[1] && (tag === x[2] || i % 7 === 0) && h('small', null, x[1]));
     })];
   }
   function kalender() {
@@ -136,7 +139,7 @@
       foto(id, 'ma-fo'), o.kapitaen && h('span.ma-kap', { title: t('Captain') }, icon('krone')), h('span.ma-na', null, h('b', null, p.name), h('small', null, logo(p.teamId, 'ls'), h('span', null, club(p.teamId).name))),
       h('span.ma-mm', null, rang(wert), o.d != null ? [h('b', null, wert + o.d), aenderung(o.d)] : h('b', null, wert)),
     ];
-    if (o.waehlen) return h('button.ma-si.ma-waehlbar', { 'data-f': `nimm${id}`, onclick: () => nimm(id) }, inhalt, h('em', null, t('Pick')));
+    if (o.waehlen) return h('button.ma-si.ma-waehlbar', { 'data-f': `nimm${id}`, onclick: einzeln(() => nimm(id)) }, inhalt, h('em', null, t('Pick')));
     return h(`div.ma-si${id === ich() ? '.ma-ich' : ''}${o.neu ? '.ma-neu' : ''}`, null, inhalt, o.mvp && h('em', null, 'MVP'));
   }
   const team = (seite, ids, n, o) => h(`div.ma-sp.ma-s${seite}`, null,
@@ -168,11 +171,13 @@
       h(`div.ma-ma.ma-n${n}.ma-mitpool`, null, team(0, blau, n, {}), h('div.ma-pool', null, x.frei.map((p) => sitz(p.id, n, { waehlen: x.selbst }))), team(1, orange, n, {})), h('div.ma-kn', null, knopf('bt.ma-zweit', 'raus', () => { aus(); zeichne(); }, t('Leave the queue')))];
   }
   function bereit() {
-    const { n, teams } = m().offen, fx = partie(), laeuft = imMatch(), z = m().tab[ich()][n - 1], schnitt = teams.map((l) => l.reduce((x, id) => x + mmr(id, n), 0) / n), chance = M.erwartet(schnitt[0], schnitt[1]), angefangen = !!fx && fx.games.length > 0;
+    const { n, teams } = m().offen, fx = partie(), laeuft = imMatch(), z = m().tab[ich()][n - 1], schnitt = teams.map((l) => l.reduce((x, id) => x + mmr(id, n), 0) / n), erwartet = M.erwartet(schnitt[0], schnitt[1]), angefangen = !!fx && fx.games.length > 0;
+    // The real chance comes from how good both teams are. What a win brings comes from the MMR.
+    const gut = teams.map((l) => l.reduce((x, id) => x + (spieler(id) ? M.kraft(spieler(id)) : 0), 0) / n), chance = M.siegchance(gut[0], gut[1]);
     const mitte = laeuft ? h('div.ma-er.ma-vs', null, angefangen ? h('strong', null, staende(fx.homeWins, fx.awayWins)) : h('strong', null, 'VS'), h('i.ma-la', { 'aria-hidden': 'true' }))
       : angefangen ? h('div.ma-er', null, h('strong', null, staende(fx.homeWins, fx.awayWins)), h('ul', null, fx.games.map((g, i) => h('li', null, t('Game {n}', { n: zahl(i + 1) }), staende(g.homeGoals || 0, g.awayGoals || 0)))))
         : h('div.ma-er.ma-vs', null, h('strong', null, 'VS'), h('p', null, t('Chance to win')), h('b', null, prozent(Math.round(chance * 100))),
-          h('ul', null, h('li', null, t('Win'), h('span', { dir: 'ltr' }, aenderung(M.schritt(z, chance, true)), ' MMR')), h('li', null, t('Loss'), h('span', { dir: 'ltr' }, aenderung(M.schritt(z, chance, false)), ' MMR'))));
+          h('ul', null, h('li', null, t('Win'), h('span', { dir: 'ltr' }, aenderung(M.schritt(z, erwartet, true)), ' MMR')), h('li', null, t('Loss'), h('span', { dir: 'ltr' }, aenderung(M.schritt(z, erwartet, false)), ' MMR'))));
     return [laeuft ? titel(t('The round is running in Rocket League'), t('The result comes here by itself.')) : titel(t('The teams are set'), `${t('Every round is a best of 3.')} ${t('Play it yourself or simulate it.')}`),
       h(`div.ma-ma.ma-n${n}`, null, team(0, teams[0], n, {}), mitte, team(1, teams[1], n, {})),
       h('div.ma-kn', null, !laeuft && fx && [knopf('bt.haupt', 'spielen', () => spielen(fx.id), angefangen ? t('Continue') : t('Start in game')), knopf('bt.ma-zweit', 'sim', () => simulieren(fx.id), t('Simulate')), knopf('kl.leise', 'gehen', () => tu({ art: 'mans-weg' }), t('Leave, costs {n} MMR', { n: M.VERLASSEN }))])];
@@ -182,7 +187,7 @@
     const o = { alt: e.vorher, d: e.d, mvp: e.mvp };
     return [titel(t('{mode}, round {n} of {m}', { mode: modus(e.n), n: zahl(e.runde), m: zahl(M.RUNDEN) }), [t(e.selbst ? '{n} XP for you.' : '{n} XP for you, simulated counts half.', { n: zahl(e.xp) }), e.rivale && t('Rivalry with {name} +1.', { name: e.rivale })].filter(Boolean).join(' ')),
       h(`div.ma-ma.ma-n${e.n}`, null, team(0, e.teams[0], e.n, o), h('div.ma-er', null, h(gewonnen ? 'b.gut' : 'b.ma-ab', null, t(gewonnen ? 'Won' : 'Lost')), h('strong', null, staende(e.wir, e.sie)), h('ul', null, e.spiele.map(([a, b], i) => h('li', null, t('Game {n}', { n: zahl(i + 1) }), staende(a, b))))), team(1, e.teams[1], e.n, o)),
-      h('div.ma-kn', null, !zu() && knopf('bt.haupt', 'los', () => { weg(); suchen(); }, t('Next round')), knopf('bt.ma-zweit', 'schluss', () => { weg(); zeichne(); }, t('Done for today')))];
+      h('div.ma-kn', null, !zu() && knopf('bt.haupt', 'los', einzeln(() => { weg(); suchen(); }), t('Next round')), knopf('bt.ma-zweit', 'schluss', einzeln(() => { weg(); zeichne(); }), t('Done for today')))];
   }
   function monat() {
     const { ende } = m();
@@ -197,7 +202,7 @@
     if (!m()) {
       if (!R.meinClub(C())) return karte('', modus(3), null, h('p.leer', null, t('You have no club at the moment.')));
       const versuch = `${S.saveId}|${heute()}`, neu = ui.versucht !== versuch;
-      if (neu && !imMatch()) { ui.versucht = versuch; tu({ art: 'mans' }); }
+      if (neu && frei()) { ui.versucht = versuch; tu({ art: 'mans' }); }
       return karte('', iso('Mans'), null, h('p.leer', null, t(neu ? 'Getting everything ready...' : 'This page could not be shown. The rest of the hub is not affected.')));
     }
     const phase = lage(), n = m().offen ? m().offen.n : phase === 'ergebnis' ? m().ergebnis.n : ui.n, tage = new Date(Date.UTC(+heute().slice(0, 4), +heute().slice(5, 7), 0)).getUTCDate() - +heute().slice(8) + 1;

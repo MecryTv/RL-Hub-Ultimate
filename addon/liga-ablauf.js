@@ -14,7 +14,7 @@ function erstelle({ R, L, post, satz, neuePartie, grantXp, geldDazu, abstimmen }
     const termine = divisionen.every((c) => c.length >= L.MINDESTENS) ? L.termine(R.turniere(state)) : null;
     Object.assign(l, {
       season: state.season, jahr: termine ? Number(termine.ko[3].slice(0, 4)) : null, termine, div: divisionen.map((c) => ({ c, g: null, folge: null, tab: null, baum: null })),
-      st: {}, tag: 0, ko: 0, letzte: [], offen: null, ergebnis: null, gesehen: { los1: false, los2: false }, belegt: [], neu: false,
+      st: {}, tag: 0, ko: 0, letzte: [], offen: null, ergebnis: null, gesehen: { los1: false, los2: false }, belegt: [], neu: 0,
     });
     l.stDiv = meine(state, l);
   }
@@ -43,7 +43,7 @@ function erstelle({ R, L, post, satz, neuePartie, grantXp, geldDazu, abstimmen }
       while (l.tag < L.SPIELTAGE && tage[l.tag] < heute) spieltag(state, l);
       if (los2 <= heute) baum(state, l);
       while (l.div[0].baum && l.ko < 4 && ko[l.ko] < heute) runde(state, l);
-      l.neu = l.tag > 0;
+      l.neu = l.tag; // how many matchdays were played without me, for a note on the page
       // Titles only for what is still to come.
       Object.assign(l, { verpasst: l.tag >= L.SPIELTAGE, fertig: l.ko === 4 });
     }
@@ -245,7 +245,7 @@ function erstelle({ R, L, post, satz, neuePartie, grantXp, geldDazu, abstimmen }
     'liga-gesehen'(state, rl, { was }) {
       const l = rl.liga;
       if (!l || !['los1', 'los2', 'neu'].includes(was)) return false;
-      if (was === 'neu') l.neu = false; else l.gesehen[was] = true;
+      if (was === 'neu') l.neu = 0; else l.gesehen[was] = true;
       return true;
     },
   };

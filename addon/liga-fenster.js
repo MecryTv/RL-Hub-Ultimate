@@ -1,7 +1,7 @@
 (w) => {
   // The page "League" in the tab "Ultimate": overview, groups, bracket and draw. w are the tools of ultimate-fenster.js, M the rules (liga.js).
   // Decides nothing: draws and results are in the save, the draw is only shown once more, club by club.
-  const { R, M: L, t, h, zahl, geld, datum, reihe, prozent, sprache, svg, icon, foto, logo, karte, C, rl, heute, spieler, club, tu, zeichne, imMatch, sichtbar, spielen, simulieren } = w;
+  const { R, M: L, t, h, einzeln, zahl, geld, datum, reihe, prozent, sprache, svg, icon, foto, logo, karte, C, rl, heute, spieler, club, tu, frei, zeichne, imMatch, sichtbar, spielen, simulieren } = w;
   const BUCH = 'ABCD', TITEL = { meister: ['Champion', 'gold'], finalist: ['Finalist', 'silber'], mvp: ['Best player of the season', 'lila'], tore: ['Top scorer', 'rot'], vorlagen: ['Most assists', 'blau'], paraden: ['Most saves', 'gruen'], ungeschlagen: ['Unbeaten', 'weiss'] };
   const ANSICHT = { uebersicht: 'Overview', gruppen: 'Groups', baum: 'Bracket', los: 'Draw' };
   const RUHIG = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -13,6 +13,9 @@
   const vorzeichen = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`, gebiet = (id) => (C().regions || []).find((r) => r.id === club(id).region) || { id: club(id).region || '', name: '' }, gebietName = (id) => { const { name } = gebiet(id); return name ? t(name) : ''; };
   // Strength of all clubs, worked out once per state of the career.
   const staerke = (id) => { if (!kraft || kraft.s !== S) kraft = { s: S, alle: new Map(L.welt(C()).map((c) => [c.id, c.s])) }; return kraft.alle.get(id) || 0; };
+  // The three who play for a club. Mine are always me and the best two others.
+  const drei = (id) => { const fx = partie(), leute = R.kader(C(), id).map((p) => p.id), mich = C().userPlayerId; return fx && fx.lineups[id] ? fx.lineups[id] : (id === mein() ? [mich, ...leute.filter((x) => x !== mich)] : leute).slice(0, 3); };
+  const staerkeDrei = (id) => { const l = drei(id).map(spieler).filter(Boolean); return l.length ? l.reduce((n, p) => n + p.rating + (p.form || 0), 0) / l.length : 0; };
   const platz = (id = mein(), d = D()) => L.ordnen(d.g[L.gruppeVon(d, id)], d.tab).indexOf(id) + 1;
   const partie = () => (l().offen && (C().fixtures || []).find((f) => f.rlhu === l().offen.id)) || null;
   // My match in a round of the tree, and whoever I play there.
@@ -49,13 +52,12 @@
 
   // ---- The match, before and after ----
   function seiteVon(id, klein) {
-    const leute = klein ? [] : R.kader(C(), id), mich = C().userPlayerId, fx = partie(), drei = fx && fx.lineups[id] ? fx.lineups[id] : id === mein() ? [mich, ...leute.map((p) => p.id).filter((x) => x !== mich)].slice(0, 3) : leute.slice(0, 3).map((p) => p.id);
-    return h('div.li-se', null, wappen(id, '.li-gross'), h('h4', null, club(id).name), h('p', null, gebietName(id)), h('p', null, t('Strength {n}', { n: zahl(Math.round(staerke(id))) })),
-      !klein && h('ul', null, drei.map((x) => h('li', null, foto(x, 'li-fo'), h('b', null, (spieler(x) || { name: '?' }).name), h('span', null, zahl((spieler(x) || {}).rating))))));
+    return h('div.li-se', null, wappen(id, '.li-gross'), h('h4', null, club(id).name), h('p', null, gebietName(id)), h('p', null, t('Strength {n}', { n: zahl(Math.round(staerkeDrei(id))) })),
+      !klein && h('ul', null, drei(id).map((x) => h('li', null, foto(x, 'li-fo'), h('b', null, (spieler(x) || { name: '?' }).name), h('span', null, zahl((spieler(x) || {}).rating))))));
   }
   function gegen(g, siege, klein) {
     const wissen = rl().wissen[g] || { wir: 0, sie: 0 }, vorteil = Math.min(3, R.bonusStufe(rl().abst) + (wissen.wir >= 80 ? 1 : 0)) - (wissen.sie >= 80 ? 1 : 0);
-    return h('div.li-vs', null, seiteVon(mein(), klein), h('div.li-mi', null, h('strong', null, 'VS'), h('p', null, t('Best of {n}', { n: siege * 2 - 1 })), h('p', null, t('Chance to win: {n}', { n: prozent(Math.round(L.serienchance(staerke(mein()) + vorteil - staerke(g), siege) * 100)) }))), seiteVon(g, klein));
+    return h('div.li-vs', null, seiteVon(mein(), klein), h('div.li-mi', null, h('strong', null, 'VS'), h('p', null, t('Best of {n}', { n: siege * 2 - 1 })), h('p', null, t('Chance to win: {n}', { n: prozent(Math.round(L.serienchance(staerkeDrei(mein()) + vorteil - staerkeDrei(g), siege) * 100)) }))), seiteVon(g, klein));
   }
   const ti = (klein, gross, klasse = '') => h('div.li-ti', null, h('small', null, klein), h(`h2${klasse}`, null, gross));
   function heuteSpielen() {
@@ -67,11 +69,11 @@
   }
   const paarungen = (k) => { const g = D().g[gruppe()]; return (L.spielplan(g.length)[k] || []).map(([a, b]) => [g[a], g[b]]); };
   function nachDemSpiel() {
-    const e = l().ergebnis, sieg = e.wir > e.sie, istKo = e.art === 'ko', weiter = () => { ui.gelesen = gelesen(); zeichne(); };
-    return [ti(istKo ? runde(e.n) : t('Matchday {n}', { n: zahl(e.n + 1) }), istKo ? (sieg ? t('Into the next round') : t('Out in: {round}', { round: runde(e.n) })) : t(sieg ? 'Won' : 'Lost'), sieg ? '.gut' : '.li-ab'),
+    const e = l().ergebnis, sieg = e.wir > e.sie, istKo = e.art === 'ko', finale = istKo && e.n === 3, weiter = () => { ui.gelesen = gelesen(); zeichne(); };
+    return [ti(istKo ? runde(e.n) : t('Matchday {n}', { n: zahl(e.n + 1) }), finale ? t(sieg ? 'You are champions' : 'You lost the final') : istKo ? (sieg ? t('Into the next round') : t('Out in: {round}', { round: runde(e.n) })) : t(sieg ? 'Won' : 'Lost'), sieg ? '.gut' : '.li-ab'),
       h('div.li-vs.li-erg', null, seiteVon(mein(), true), h('div.li-mi', null, h('strong', null, stand(e.wir, e.sie)), e.punkte != null && h('p', null, t('{n} points', { n: iso(`+${e.punkte}`) }))), seiteVon(e.gegner, true)),
-      h('p.li-hi', null, e.ich && t('You: goals {a}, assists {b}, saves {c}', { a: zahl(e.ich[1]), b: zahl(e.ich[2]), c: zahl(e.ich[3]) }), e.ich && h('br'), e.mvp != null && t('Best player: {name}', { name: (spieler(e.mvp) || { name: '?' }).name }), istKo && !sieg && [h('br'), t('The bracket goes on without you. The final is on {date}.', { date: datum(l().termine.ko[3]) })]),
-      h('div.li-kn', null, knopf('bt.haupt', 'weiter', weiter, t('Go on')), istKo && knopf('bt.li-zweit', 'zum-baum', gehe('baum'), t('Bracket'))),
+      h('p.li-hi', null, e.ich && t('You: goals {a}, assists {b}, saves {c}', { a: zahl(e.ich[1]), b: zahl(e.ich[2]), c: zahl(e.ich[3]) }), e.ich && h('br'), e.mvp != null && t('Best player: {name}', { name: (spieler(e.mvp) || { name: '?' }).name }), istKo && !finale && !sieg && [h('br'), t('The bracket goes on without you. The final is on {date}.', { date: datum(l().termine.ko[3]) })]),
+      h('div.li-kn', null, knopf('bt.haupt', 'weiter', einzeln(weiter), t('Go on')), istKo && knopf('bt.li-zweit', 'zum-baum', gehe('baum'), t('Bracket'))),
       h('h4', null, istKo ? runde(e.n) : t('Results of matchday {n}', { n: zahl(e.n + 1) })), istKo ? koListe(e.n) : ergebnisse(e.n)];
   }
   function saisonEnde() {
@@ -84,10 +86,10 @@
   const ansagen = (titel, text, ...knoepfe) => h('div.li-en', null, h('h2', null, titel), text && h('p', null, text), knoepfe.length > 0 && h('div.li-kn', null, knoepfe));
   function mitte() {
     const x = l(), d = D(), { los1, tage, los2, ko: koTage } = x.termine;
-    if (!d) return ansagen(t('You have no club at the moment.'));
     if (x.offen && partie()) return heuteSpielen();
     if (x.ergebnis && ui.gelesen !== gelesen()) return nachDemSpiel();
-    if (x.neu) return h('div.li-en', null, pokal(), h('h2', null, t('The league is already running')), h('p', null, t('Your group has already played {n} matchdays. From now on you are there.', { n: zahl(x.tag) })), h('div.li-kn', null, knopf('bt.haupt', 'neu', () => tu({ art: 'liga-gesehen', was: 'neu' }), t('Go on')), knopf('bt.li-zweit', 'zum-los', gehe('los'), t('See the draw'))));
+    // Only until the first matchday with me in it.
+    if (x.neu && x.neu === x.tag && x.ko < 4) return h('div.li-en', null, pokal(), h('h2', null, t('The league is already running')), h('p', null, t('Matchdays your group has already played: {n}. From now on you are there.', { n: zahl(x.neu) })), h('div.li-kn', null, knopf('bt.haupt', 'neu', () => tu({ art: 'liga-gesehen', was: 'neu' }), t('Go on')), knopf('bt.li-zweit', 'zum-los', gehe('los'), t('See the draw'))));
     if (!d.g) return ansagen(t('Draw of the groups'), datum(los1));
     if (!x.tag && !x.gesehen.los1) return ansagen(t('Draw of the groups'), t('Every group gets one club out of every pot.'), knopf('bt.haupt', 'zum-los', gehe('los'), t('See the draw')));
     if (x.ko === 4) return saisonEnde();
@@ -114,6 +116,7 @@
     if (feld) {
       const liste = L.beste(x.st, feld), n = (id) => (x.st[id] ? x.st[id][feld] : 0), vorn = liste[0] === ich, zeige = [liste[0], vorn ? liste[1] : ich].filter((id) => id != null).map((id) => [id, n(id)]);
       if (hat) return { art: 'deins', text: t('Yours'), zeige };
+      if (aus && vorn) return { art: 'weg', text: t('Not possible anymore'), zeige }; // first visit after the groups, there are no titles for them then
       if (aus && liste.length) return { ...von((spieler(liste[0]) || { name: '?' }).name), zeige };
       return vorn ? { art: 'fuehrt', text: t('You lead'), zeige } : { art: 'offen', text: liste.length ? t('{n} behind', { n: zahl(n(liste[0]) - n(ich)) }) : t('Still possible'), zeige: liste.length ? zeige : [] };
     }
@@ -129,8 +132,9 @@
   }));
   function uebersicht() {
     const d = D();
+    if (!d) return h('section.k.li-k2', null, R.meinClub(C()) ? ansagen(t('Your club is not in the league this season.'), t('It joins with the next draw.')) : ansagen(t('You have no club at the moment.')));
     return h('div.li-a', null,
-      karte('li-k1', d && d.g ? t('Group {x}', { x: BUCH[gruppe()] }) : t('Division {n}', { n: zahl(Math.max(0, meine()) + 1) }), null, d && d.g ? [tabelle(d, d.g[gruppe()]), zonen(d), naechste()] : d && h('ul.li-tf.li-alle', null, d.c.slice().sort((a, b) => staerke(b) - staerke(a) || a - b).map((id) => h(`li${id === mein() ? '.li-ich' : ''}`, null, wappen(id), h('b', null, club(id).name), region(id))))),
+      karte('li-k1', d.g ? t('Group {x}', { x: BUCH[gruppe()] }) : t('Division {n}', { n: zahl(meine() + 1) }), null, d.g ? [tabelle(d, d.g[gruppe()]), zonen(d), naechste()] : h('ul.li-tf.li-alle', null, d.c.slice().sort((a, b) => staerke(b) - staerke(a) || a - b).map((id) => h(`li${id === mein() ? '.li-ich' : ''}`, null, wappen(id), h('b', null, club(id).name), region(id))))),
       h('section.k.li-k2', null, mitte()),
       karte('li-k3', t('Titles of this season'), null, h('p.li-hd', null, t('You wear a title under your name in Rocket League.')), titelListe()));
   }
@@ -210,7 +214,7 @@
     const uns = !gezogen ? '' : erste ? t('Your group: {x}', { x: BUCH[f[i][1]] }) : n > (i ^ 1) ? t('Your opponent: {name}', { name: club(f[i ^ 1][0]).name }) : '';
     const links = [h('h3', null, h('span', null, t(erste ? 'Draw of the groups' : 'Draw of the bracket'))), h('p.li-hd', null, t(erste ? 'Every group gets one club out of every pot.' : 'Winners meet a fourth, seconds meet a third. Never two clubs of the same group.')),
       h(`div.li-ku${jetzt && jetzt[0] === mein() ? '.li-kich' : ''}`, null, jetzt ? wappen(jetzt[0], '.li-gross') : h('span.li-frage', null, '?')), h('h2', null, jetzt ? club(jetzt[0]).name : ''), h('p.li-wo', null, jetzt ? reihe(gebietName(jetzt[0]), erste && t('Group {x}', { x: BUCH[jetzt[1]] })) : ''), h('p.li-uns', null, uns),
-      h('div.li-kn', null, ende ? [knopf('bt.haupt', 'fertig', gehe('uebersicht'), t('Go on')), knopf('bt.li-zweit', 'nochmal', starte, t('Watch again'))] : ui.laeuft ? knopf('bt.li-zweit', 'ueberspringen', fertig, t('Skip')) : knopf('bt.haupt', 'ziehen', starte, t('Start the draw')))];
+      h('div.li-kn', null, ende ? [knopf('bt.haupt', 'fertig', gehe('uebersicht'), t('Go on')), knopf('bt.li-zweit', 'nochmal', starte, t('Watch again'))] : ui.laeuft ? knopf('bt.li-zweit', 'ueberspringen', einzeln(fertig), t('Skip')) : knopf('bt.haupt', 'ziehen', starte, t('Start the draw')))];
     if (!erste) return h('div.li-lo2.li-zwei', null, h('section.k.li-lo1', null, links), h('section.k.li-bs', null, h('div.li-kleiner', null, baumBild(d, 830, n))));
     const rest = topf == null ? [] : f.slice(n).filter((_, k) => Math.floor((n + k) / L.GRUPPEN) === topf).map(([id]) => id).sort((a, b) => staerke(b) - staerke(a) || a - b);
     return h('div.li-lo2', null, h('section.k.li-lo1', null, links, h('div.li-topf', null, topf != null && [h('h4', null, t('Pot {n}', { n: zahl(topf + 1) })), h('ul.li-tf', null, rest.map((id) => h('li', null, wappen(id), h('b', null, club(id).name))))])),
@@ -231,7 +235,7 @@
     if (!l()) {
       if (!R.meinClub(C())) return karte('', t('League'), null, h('p.leer', null, t('You have no club at the moment.')));
       const versuch = `${S.saveId}|${heute()}`, neu = ui.versucht !== versuch;
-      if (neu && !imMatch()) { ui.versucht = versuch; tu({ art: 'liga' }); }
+      if (neu && frei()) { ui.versucht = versuch; tu({ art: 'liga' }); }
       return karte('', t('League'), null, h('p.leer', null, t(neu ? 'Getting everything ready...' : 'This page could not be shown. The rest of the hub is not affected.')));
     }
     if (!l().termine) return karte('', t('League'), null, h('p.leer', null, t('There is no league this season')), h('p.leer', null, t('The calendar has too few free days, or there are too few clubs.')));
@@ -247,7 +251,7 @@
     if (!d.g) return { zu: false, titel: t('Draw of the groups'), text: datum(los1) };
     if (x.ko === 4) return { zu: false, titel: t('Season over'), text: '' };
     if (x.offen) return { zu: false, titel: x.offen.art === 'ko' ? runde(x.offen.n) : t('Matchday {n} today', { n: zahl(x.offen.n + 1) }), text: t('Best of {n}', { n: L.SIEGE[x.offen.art === 'ko' ? x.offen.n : 0] * 2 - 1 }) };
-    if (d.baum) return { zu: false, titel: runde(x.ko), text: t('Next: {date}', { date: datum(koTage[x.ko]) }) };
+    if (d.baum) return ko(x.ko) ? { zu: false, titel: runde(x.ko), text: t('Next: {date}', { date: datum(koTage[x.ko]) }) } : { zu: false, titel: runde(3), text: datum(koTage[3]) };
     return { zu: false, titel: reihe(t('Place {n}', { n: zahl(platz()) }), t('Group {x}', { x: BUCH[gruppe()] })), text: x.tag >= L.SPIELTAGE ? t('Draw on {date}', { date: kurz(los2) }) : t('Next: {date}', { date: datum(tage[x.tag]) }) };
   }
   return { get titel() { return t('League'); }, seite, stand: kopf, aus: () => { aus(); ui.n = null; }, partieName };

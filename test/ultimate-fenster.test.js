@@ -26,7 +26,7 @@ function fenster(career, antwort) {
   };
   w.window = w;
   vm.createContext(w);
-  const bausteine = { VOR: '', t: (x) => x, ort: () => 'en', zahl: String, geld: String, reihe: (...a) => a.join(', '), bild: () => null, ersatz: (img, el) => el, gesicht: () => null, svg: () => ({ setAttribute: nichts }), sprache: () => 'en', h: (wahl, attr, ...kinder) => ({ wahl, attr: attr || {}, kinder: kinder.flat(Infinity) }) };
+  const bausteine = { VOR: '', t: (x) => x, ort: () => 'en', zahl: String, geld: String, reihe: (...a) => a.join(', '), bild: () => null, ersatz: (img, el) => el, einzeln: (f) => f, gesicht: () => null, svg: () => ({ setAttribute: nichts }), sprache: () => 'en', h: (wahl, attr, ...kinder) => ({ wahl, attr: attr || {}, kinder: kinder.flat(Infinity) }) };
   vm.runInContext(`(${quelle})`, w)({ regeln: R, bausteine });
   const alle = (k) => (k && k.kinder ? [k, ...k.kinder.flatMap((x) => alle(x))] : []);
   const text = (k) => (k && k.kinder ? k.kinder.map(text).join(' ') : typeof k === 'string' ? k : '');

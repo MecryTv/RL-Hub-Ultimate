@@ -262,8 +262,9 @@ function summe(partien, seite) {
 function rekorde(ix) {
   const r = { tore: null, paraden: null, sieg: null };
   for (const p of ix.partien.values()) {
-    for (const k of ['tore', 'paraden']) for (const z of p.zeilen) if (z[k] > (r[k] ? r[k].n : 0)) r[k] = { n: z[k], spieler: z.id, partie: p };
+    // Alone or in twos there are many more goals, that would hide every record of the teams.
     if (p.turnier && ix.turniere.get(p.turnier).modus < 3) continue;
+    for (const k of ['tore', 'paraden']) for (const z of p.zeilen) if (z[k] > (r[k] ? r[k].n : 0)) r[k] = { n: z[k], spieler: z.id, partie: p };
     for (const [a, b] of p.spiele) if (Math.abs(a - b) > (r.sieg ? r.sieg.stand[0] - r.sieg.stand[1] : 0)) r.sieg = { stand: [Math.max(a, b), Math.min(a, b)], seite: a > b ? p.heim : p.gast, partie: p };
   }
   return r;

@@ -6,6 +6,7 @@ const R = require('../addon/regeln.js');
 const L = require('../addon/liga.js')(R);
 const { reiter, pause } = require('./reiter.js');
 const { ICH, MEIN, spieler: person } = require('./laufend.js');
+const { El } = require('./dom.js');
 
 function welt(s) {
   for (let i = 0; i < 58; i++) {
@@ -30,7 +31,7 @@ const liga = async ({ tag, ...o } = {}) => {
 test('in the middle of a season the page says that the league is already running', async () => {
   const x = await liga();
   assert.deepEqual(x.aktionen.map((a) => a.art), ['liga']);
-  x.hatText('The league is already running', `Your group has already played ${x.l().tag} matchdays.`, 'Titles of this season', 'Worldwide, 64 clubs', 'Season', 'ULTIMATE LEAGUE 2028 CHAMPION');
+  x.hatText('The league is already running', `Matchdays your group has already played: ${x.l().tag}.`, 'Titles of this season', 'Worldwide, 64 clubs', 'Season', 'ULTIMATE LEAGUE 2028 CHAMPION');
   await x.klick('neu');
   x.hatText(`Matchday ${x.l().tag + 1}`, 'Chance to win: ', `Results of matchday ${x.l().tag}`, 'Your next matches');
   assert.equal(x.alleVon('.rlhu-u-li-tab').length, 1);
@@ -154,4 +155,127 @@ test('no league, no club, another language', async () => {
   assert.ok(z.text().includes('Ultimate League'));
   assert.deepEqual([...x.fehler, ...y.fehler, ...z.fehler], []);
   assert.ok(z.s.rlhu.liga.st[ICH]);
+});
+
+test('strength and chance are those of my real line-up, with me in it', async () => {
+  const x = await liga({ tag: '2028-01-25' });
+  x.tu({ art: 'liga-gesehen', was: 'los1' });
+  for (let i = 0; i < 60 && !x.partie(); i++) x.weiter();
+  const zeig = async (rating) => { Object.assign(x.s.players.find((p) => p.id === ICH), { rating, form: 0 }); await x.neu(); return [Number(/Strength (\d+)/.exec(x.text())[1]), Number(/Chance to win: (\d+)/.exec(x.text())[1])]; };
+  const drei = x.partie().lineups[MEIN], mittel = () => Math.round(drei.map((id) => x.s.players.find((p) => p.id === id)).reduce((n, p) => n + p.rating + (p.form || 0), 0) / 3);
+  assert.ok(drei.includes(ICH));
+  const schwach = await zeig(45);
+  assert.equal(schwach[0], mittel());
+  const stark = await zeig(95);
+  assert.equal(stark[0], mittel());
+  assert.ok(stark[1] > schwach[1], `${stark} ${schwach}`);
+});
+
+test('after the final there is no next round and no bracket that goes on', async () => {
+  for (const [wir, sie, text] of [[4, 1, 'You are champions'], [1, 4, 'You lost the final']]) {
+    const x = await liga({ tag: '2028-01-25' });
+    await x.bis(x.l().termine.ko[2]);
+    Object.assign(x.l(), { offen: null, ergebnis: { art: 'ko', n: 3, gegner: 101, wir, sie, punkte: null, ich: null, mvp: null, div: 0 } });
+    x.s.fixtures = x.s.fixtures.filter((f) => !f.rlhu || f.played);
+    await x.neu();
+    x.hatText(text, 'Go on');
+    assert.doesNotMatch(x.text(), /Into the next round|goes on without you|Out in/);
+    assert.deepEqual(x.fehler, []);
+  }
+});
+
+test('a click while the hub still answers something else does not close the page for the day', async () => {
+  for (const [name, art] of [['League', 'liga'], ['Mans', 'mans']]) {
+    const x = await reiter({ aenderung: welt }), { setDayNote } = x.w.hub;
+    let frei;
+    x.w.hub.setDayNote = (a) => new Promise((f) => { frei = () => f({ ok: false, error: 'late' }); });
+    x.knopf('Ask for a scrim').klick();
+    x.knopf(name).klick();
+    x.w.hub.setDayNote = setDayNote;
+    assert.doesNotMatch(x.text(), /could not be shown/);
+    frei();
+    await pause();
+    await pause();
+    assert.deepEqual(x.aktionen.map((a) => a.art), [art]);
+    assert.ok(x.s.rlhu[art]);
+    assert.doesNotMatch(x.text(), /could not be shown|Getting everything ready/);
+  }
+});
+
+test('a club that joined too late for a division says so, without titles of a division 0', async () => {
+  const x = await liga();
+  for (const d of x.l().div) d.c = d.c.filter((id) => id !== MEIN);
+  await x.neu();
+  x.hatText('Your club is not in the league this season.', 'It joins with the next draw.');
+  assert.doesNotMatch(x.text(), /DIVISION 0|You have no club/);
+  x.s.userTeamId = -1;
+  await x.neu();
+  x.hatText('You have no club at the moment.');
+  assert.doesNotMatch(x.text(), /DIVISION 0|Titles of this season/);
+  await x.klick('sicht-gruppen');
+  x.hatText('Group A');
+  await x.klick('sicht-los');
+  assert.deepEqual(x.fehler, []);
+});
+
+test('the head of the tab does not announce a match that is not mine', async () => {
+  const x = await liga({ tag: '2028-01-25' });
+  await x.bis(x.l().termine.los2);
+  x.tu({ art: 'liga-gesehen', was: 'los2' });
+  const paar = L.koPartie(x.l().div[0], MEIN, 0);
+  paar[paar.indexOf(MEIN)] = x.l().div[1].c[0];
+  await x.neu();
+  assert.doesNotMatch(x.alleVon('.rlhu-u-lage')[0].textContent, /Next/);
+  assert.match(x.alleVon('.rlhu-u-lage')[0].textContent, /Final/);
+});
+
+test('a second click of a double click does not skip the draw', async () => {
+  const x = await liga({ tag: '2028-01-25', ruhig: false });
+  x.weiter();
+  await x.neu();
+  await x.klick('zum-los');
+  await x.klick('ziehen');
+  for (const f of x.knopf('ueberspringen').hoert.click) f({ detail: 2 });
+  await pause();
+  assert.ok(x.hat('ueberspringen'));
+  assert.equal(x.l().gesehen.los1, false);
+  await x.klick('ueberspringen');
+  assert.equal(x.l().gesehen.los1, true);
+});
+
+test('leading a statistic that brings no title any more is not a title', async () => {
+  const x = await liga();
+  Object.assign(x.l(), { verpasst: true, neu: false, tag: L.SPIELTAGE });
+  for (const z of Object.values(x.l().st)) z.fill(0);
+  x.l().st[ICH] = x.l().st[ICH].map(() => 99);
+  await x.neu();
+  assert.doesNotMatch(x.text(), /Won by Ich|You lead/);
+  x.hatText('Not possible anymore');
+});
+
+test('the note about the running league counts only the matchdays before me, and goes with my first one', async () => {
+  const x = await liga(), vorher = x.l().tag;
+  x.hatText(`Matchdays your group has already played: ${vorher}.`);
+  await x.bis(R.plusTage(x.l().termine.tage[vorher], 1));
+  assert.ok(x.l().tag > vorher);
+  assert.doesNotMatch(x.text(), /The league is already running/);
+});
+
+test('with the keyboard the focus goes on to the next button', async () => {
+  const x = await liga({ tag: '2028-01-25' });
+  x.weiter();
+  await x.neu();
+  await x.klick('zum-los');
+  assert.equal(El.fokus.dataset.f, 'ziehen');
+  await x.klick('ziehen');
+  assert.equal(El.fokus.dataset.f, 'fertig');
+});
+
+test('a page that fails leaves the other pages reachable', async () => {
+  const x = await liga();
+  x.l().div[0].tab = null;
+  await x.neu();
+  assert.match(x.text(), /could not be shown/);
+  await x.klick('Scrims');
+  assert.match(x.text(), /Ask for a scrim/);
 });

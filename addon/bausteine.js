@@ -27,6 +27,8 @@
     el.append(...kinder.flat(Infinity).filter((k) => k != null && k !== false).map(halte));
     return el;
   }
+  // For buttons that give way to another one in the same place: the second click of a double click was not meant for the new one.
+  const einzeln = (f) => (e) => { if (!(e.detail > 1)) f(e); };
   const englisch = (text) => h('span.en', { dir: 'ltr' }, text);
   const bild = (src, klasse) => h(`img.${klasse}`, { src, alt: '' });
   // A few clubs name a logo that the hub does not ship. Then they look like a club without one.
@@ -54,5 +56,5 @@
   const kasten = (titel, ...inhalt) => h('section.bx', null, titel && h('h4', null, titel), ...inhalt);
   const paare = (zeilen) => h('dl.kv', null, zeilen.filter(Boolean).flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]));
 
-  return { VOR, sprache, t, ort, zahl, geld, platz, reihe, h, englisch, bild, ersatz, svg, gesicht, wappen, kasten, paare };
+  return { VOR, sprache, t, ort, zahl, geld, platz, reihe, h, einzeln, englisch, bild, ersatz, svg, gesicht, wappen, kasten, paare };
 }

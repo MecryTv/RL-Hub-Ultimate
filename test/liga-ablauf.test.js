@@ -63,7 +63,7 @@ test('nothing is written before the page is opened. Then the season so far is ca
   x.tu({ art: 'liga' });
   assert.equal(JSON.stringify(x.l()), vorher);
   assert.deepEqual(x.tu({ art: 'liga-gesehen', was: 'neu' }), { ok: true });
-  assert.equal(x.l().neu, false);
+  assert.equal(x.l().neu, 0);
   assert.equal(x.tu({ art: 'liga-gesehen', was: 'alles' }).ok, false);
 });
 
@@ -178,7 +178,7 @@ test('300 days at once are the same as day by day, apart from my own matches', (
 
 test('won through: champion, unbeaten, money, and one message for each', () => {
   const x = bereit({ aenderung: (s) => { s.currentDate = '2028-01-25'; s.fixtures = []; } });
-  assert.deepEqual([x.l().tag, x.l().neu, x.l().div[0].g], [0, false, null]);
+  assert.deepEqual([x.l().tag, x.l().neu, x.l().div[0].g], [0, 0, null]);
   assert.deepEqual(x.weiter(), { stopped: 'rlhu' }, 'the first draw');
   assert.match(x.post().at(-1), /^Ultimate League: /);
   const geld = x.s.wallet.balance, div = L.divisionVon(x.l(), MEIN);

@@ -116,7 +116,7 @@ test('a player: results, stations, titles, and nothing about a club nobody knows
   const x = await fenster();
   x.klick('Deine Seite');
   assert.match(x.text(), /Ich spielt als Profi bei Chamäleons/);
-  assert.match(x.text(), /Bestes Ergebnis: Platz 1 bei Open 1 SAM/);
+  assert.match(x.text(), /Bestes Ergebnis: Platz 1 ?, Open 1 SAM/);
   assert.match(x.text(), /RLCS Boston Major Champion/);
   assert.doesNotMatch(x.text(), /hub_secret/);
   x.gehe('spieler', 7);
@@ -324,4 +324,33 @@ test('using the wiki changes nothing in the save', async () => {
   const x = await fenster({ aendern: gross }), vorher = JSON.stringify(x.c);
   for (const [typ, id] of [['spieler', 1], ['club', 12], ['turnier', '2-300'], ['partie', 5], ['wechsel', null]]) x.gehe(typ, id);
   assert.equal(JSON.stringify(x.c), vorher);
+});
+
+test('the win rate counts matches, not single games', async () => {
+  const x = await fenster({ aendern: (c) => { Object.assign(c.players.find((p) => p.id === 1).season, { games: 10, wins: 4, losses: 2 }); } });
+  x.gehe('spieler', 1);
+  x.klick('Statistik');
+  assert.match(x.text(), /Partien Wins % Spiele/);
+  assert.match(x.text(), /Saison 2 6 4 67 % 10 /);
+  gesund(x);
+});
+
+test('league and Mans are in the wiki on the day they are opened', async () => {
+  let x0;
+  const x = await fenster({ aendern: (c, a) => { gross(c, a); x0 = c.rlhu; delete c.rlhu; } });
+  x.gehe('turniere');
+  assert.doesNotMatch(x.text(), /Ultimate League/);
+  x.w.S = { ...x.w.S, career: { ...x.w.S.career, rlhu: x0 } };
+  x.neu();
+  assert.match(x.text(), /Ultimate League/);
+});
+
+test('another career at the same club on the same day gets its own page', async () => {
+  const x = await fenster(), ich = x.c.userPlayerId;
+  x.klick('Deine Seite');
+  const c = structuredClone(x.c);
+  c.players.find((p) => p.id === ich).name = 'Jemand anderes';
+  x.w.S = { ...x.w.S, saveId: 'b', career: c };
+  x.neu();
+  assert.equal(x.h2(), 'Willkommen im Wiki');
 });
