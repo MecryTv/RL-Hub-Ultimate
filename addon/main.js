@@ -50,7 +50,7 @@ function hubOrdner() {
 const istKarte = (wc) => !wc.isDestroyed() && /renderer[\\/]index\.html\?.*\bcard=/.test(wc.getURL());
 const istHauptfenster = (wc) => !wc.isDestroyed() && /renderer[\\/]index\.html\?.*\bversion=/.test(wc.getURL());
 
-// ui.js, profil.js and ultimate-fenster.js each contain one function that is called in the hub window.
+// ui.js, profil.js and all files named …-fenster.js each contain one function that is called in the hub window.
 function fensterTeile(ordner, daten, ultimate = true) {
   const lies = (name) => fs.readFileSync(path.join(ordner, name), 'utf8');
   const modul = (name) => `(() => { const module = { exports: {} }; ${lies(name)}; return module.exports; })()`;
@@ -59,7 +59,7 @@ function fensterTeile(ordner, daten, ultimate = true) {
   const partie = (nurKarte) => `(${lies('partie-fenster.js')})({ regeln: ${modul('regeln.js')}, spielerkarte: ${modul('spielerkarte.js')}.spielerkarte, nurKarte: ${nurKarte} })`;
   return {
     karte: ultimate ? partie(true) : null,
-    css: ['ui', 'profil', 'ultimate', 'mans', 'liga', 'partner', 'kanal', 'wiki'].map((name) => lies(`${name}.css`)).join(''),
+    css: ['ui', 'profil', 'ultimate', 'mans', 'liga', 'sponsoren', 'kanal', 'wiki'].map((name) => lies(`${name}.css`)).join(''),
     skripte: [
       `(${lies('ui.js')})(${JSON.stringify(daten)})`,
       `(${lies('profil.js')})({ karriere: ${modul('karriere.js')}, bausteine: ${bausteine('rlhu-')} })`,
@@ -69,7 +69,7 @@ function fensterTeile(ordner, daten, ultimate = true) {
         // Before the tab, which shows the page only if it is there.
         `(${lies('wiki-fenster.js')})({ wiki: ${modul('wiki.js')}, regeln: ${modul('regeln.js')}, bausteine: ${bausteine('rlhu-w-')} })`,
         `(() => { const regeln = ${modul('regeln.js')}; (${lies('ultimate-fenster.js')})({ regeln, bausteine: ${bausteine('rlhu-u-')}, seiten: { mans: [${lies('mans-fenster.js')}, ${modul('mans.js')}(regeln)], liga: [${lies('liga-fenster.js')}, ${modul('liga.js')}(regeln)] } }); })()`,
-        `(() => { const regeln = ${modul('regeln.js')}, { MARKEN, VORTEIL } = ${modul('marken.js')}; (${lies('partner-fenster.js')})({ regeln, partner: ${modul('partner.js')}(regeln, MARKEN), marken: MARKEN, vorteil: VORTEIL, bausteine: ${bausteine('rlhu-')} }); })()`,
+        `(() => { const regeln = ${modul('regeln.js')}, { MARKEN, VORTEIL } = ${modul('marken.js')}; (${lies('sponsoren-fenster.js')})({ regeln, partner: ${modul('partner.js')}(regeln, MARKEN), sponsoren: ${modul('sponsoren.js')}(regeln, MARKEN), marken: MARKEN, vorteil: VORTEIL, bausteine: ${bausteine('rlhu-u-')} }); })()`,
         `(() => { const regeln = ${modul('regeln.js')}, leute = ${modul('leute.js')}; (${lies('kanal-fenster.js')})({ regeln, kanal: ${modul('kanal.js')}(regeln, leute.LEUTE), leute, bausteine: ${bausteine('rlhu-u-')} }); })()`,
       ] : []),
     ],

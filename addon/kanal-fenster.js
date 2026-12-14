@@ -128,7 +128,7 @@
       ...(s.events || []).filter((e) => offen(e) && (Array.isArray(e.field) ? e.field.includes(s.userTeamId) : e.kind === 'open')),
       ...((s.duels && s.duels.events) || []).filter((e) => offen(e) && e.kind === 'open' && e.regionId === region),
     ].map((e) => ({ name: e.name, tag: e.endDate || e.startDate }));
-    for (const e of rl().plan) if (e.art === 'show' && e.st === 'accepted' && !(bis > e.tag)) liste.push({ name: `${R.GASTGEBER} Showmatch`, tag: e.tag });
+    for (const e of rl().plan) if (e.art === 'show' && e.st === 'accepted' && !(bis > e.tag)) liste.push({ name: `${e.von || R.GASTGEBER} Showmatch`, tag: e.tag });
     return liste.sort((a, b) => a.tag.localeCompare(b.tag))[0] || null;
   }
   // wahl: choose a picture, schnitt: being edited, laeuft: the first seven days, leer: nothing ever, ruhe: nothing new

@@ -119,13 +119,13 @@ test('on a matchday there is a match, and nothing else fits on that day', () => 
 test('what a match brings, once, and what it leaves alone', () => {
   const x = bereit(), felder = ['form', 'followers', 'morale', 'rating', 'season', 'potential', 'intl'];
   x.bis(x.l().termine.tage[x.l().tag]);
-  const fx = x.partie(), alle = Object.values(fx.lineups).flat(), bild = () => JSON.stringify(alle.map((id) => felder.map((k) => spieler(x.s, id)[k]))), vorher = bild(), xp = spieler(x.s, ICH).strengthProgress, { abst, zaehler } = { abst: x.s.rlhu.abst, zaehler: JSON.stringify(x.s.rlhu.partner.zaehler) };
+  const fx = x.partie(), alle = Object.values(fx.lineups).flat(), bild = () => JSON.stringify(alle.map((id) => felder.map((k) => spieler(x.s, id)[k]))), vorher = bild(), xp = spieler(x.s, ICH).strengthProgress, { abst, zaehler } = { abst: x.s.rlhu.abst, zaehler: { ...x.s.rlhu.partner.zaehler } };
   assert.equal(x.scorebug.specFor({ state: x.s, fx }).header[0], 'ULTIMATE LEAGUE');
   for (const wir of [true, false, true, true]) x.engine.applyUserResult(x.s, fx, { wir }, x.rand);
   assert.equal(bild(), vorher);
   assert.ok(Math.abs(spieler(x.s, ICH).strengthProgress - xp - 0.1) < 1e-9, '100 XP');
   assert.equal(x.s.rlhu.abst, abst + 4);
-  assert.equal(JSON.stringify(x.s.rlhu.partner.zaehler), zaehler);
+  assert.deepEqual(x.s.rlhu.partner.zaehler, { ...zaehler, liga: 1 }, 'only the win, for the tasks of the partners');
   assert.deepEqual([x.s.news.length, x.s.social.posts.length], [0, 0]);
   assert.deepEqual([x.l().ergebnis.wir, x.l().ergebnis.sie, x.l().ergebnis.punkte, x.l().ergebnis.ich], [3, 1, 3, [4, 4, 0, 0]]);
   const stand = JSON.stringify(x.l());

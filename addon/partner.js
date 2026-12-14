@@ -30,9 +30,9 @@ module.exports = (R, MARKEN) => {
   const vertragsende = (tag, dauer) => new Date(Date.UTC(Number(tag.slice(0, 4)), Number(tag.slice(5, 7)) + dauer, 0, 12)).toISOString().slice(0, 10);
   // How many firsts of a month are still to come.
   const raten = (tag, ende) => Math.max(0, monatsNr(ende) - monatsNr(tag));
-  function lohn(state, k) {
+  function lohn(state, k, rl) {
     const m = marke(k), follower = m.s === 'ich' ? ich(state).followers || 0 : kaderFollower(state);
-    return Math.max(200, Math.round(Math.sqrt(follower) * FAKTOR[m.s][m.h] * m.z / 100) * 100) * (state.economy === 'real' ? 1 : 30);
+    return Math.max(200, Math.round(Math.sqrt(follower) * FAKTOR[m.s][m.h] * m.z * (1 + R.MEHR[R.stufe(rl, k)]) / 100) * 100) * (state.economy === 'real' ? 1 : 30);
   }
   const bonus = (v) => v.lohn * STUFEN[v.stufe].bonus;
 
@@ -130,13 +130,16 @@ module.exports = (R, MARKEN) => {
   const freierPlatz = (rl, k) => plaetzeVon(k).find((i) => platzFrei(rl.partner[marke(k).s].plaetze[i])) ?? null;
   function kandidaten(state, rl, seite, tag) {
     const x = rl.partner[seite], laufend = x.plaetze.filter((v) => v && !platzFrei(v));
+    // What stays through an ambassador is nothing new from anybody else.
+    const bleibt = (k) => seite === 'ich' && ((rl.sponsor || {}).botschafter || []).some((b) => b.v === marke(k).v && b.k !== k);
     const marken = new Set([...laufend, ...x.angebote].map((v) => v.k)), vorteile = new Set([...laufend, ...x.angebote].map((v) => v.v));
-    return Object.keys(MARKEN).filter((k) => marke(k).s === seite && !marken.has(k) && !vorteile.has(marke(k).v) && !(x.pause[k] > tag)
+    // A brand of the hub only asks whoever has worked for it several times.
+    return Object.keys(MARKEN).filter((k) => marke(k).s === seite && !(marke(k).hub && R.stufe(rl, k) < 2) && !marken.has(k) && !vorteile.has(marke(k).v) && !bleibt(k) && !(x.pause[k] > tag)
       && plaetzeVon(k).some((i) => R.tageBis(tag, freiAb(x.plaetze[i], tag)) <= 30) && will(state, rl, k));
   }
   function angebot(state, rl, k, tag) {
     const ende = vertragsende(tag, monate(k)), frei = plaetzeVon(k).map((i) => freiAb(rl.partner[marke(k).s].plaetze[i], tag)).sort()[0];
-    return { k, v: marke(k).v, tag, bis: R.plusTage(frei > tag ? frei : tag, FRIST), ende, lohn: lohn(state, k), sicher: sichere(state, tag, ende), ziele: ziele(state, rl, k, tag, ende) };
+    return { k, v: marke(k).v, tag, bis: R.plusTage(frei > tag ? frei : tag, FRIST), ende, lohn: lohn(state, k, rl), sicher: sichere(state, tag, ende), ziele: ziele(state, rl, k, tag, ende) };
   }
   // The coach signs for the club: what the player has recommended, otherwise whoever pays best.
   function trainerWahl(state, rl, tag) {

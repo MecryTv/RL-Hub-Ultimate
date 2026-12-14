@@ -758,7 +758,7 @@ test('a save with partners keeps everything and gets an empty channel', () => {
   x.tu({ art: 'p-ja', k: x.s.rlhu.partner.ich.angebote[0].k, stufe: 1 });
   x.tu({ art: 'camp', montag: '2028-03-06', ort: 1 });
   sicher(x, { art: 'scrim', club: 13, tag: '2028-03-01', bo: 5, fokus: 'team' });
-  const rl = alt031(x), geld = x.s.wallet.balance, ohne = ({ v: _v, kopie: _k, kanal: _ka, team: _t, ...rest }) => structuredClone(rest), vorher = ohne(rl);
+  const rl = alt031(x), geld = x.s.wallet.balance, ohne = ({ v: _v, kopie: _k, kanal: _ka, team: _t, sponsor: _s, ...rest }) => structuredClone(rest), vorher = ohne(rl);
   assert.deepEqual(x.tu({ art: 'start' }), { ok: true });
   assert.deepEqual(ohne(rl), vorher);
   assert.equal(x.s.wallet.balance, geld);

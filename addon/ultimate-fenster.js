@@ -24,7 +24,7 @@
   // ---- What is selected in the tab ----
   let ansicht = 'a';
   try { ansicht = localStorage.getItem('rlhu-showmatch') === 'b' ? 'b' : 'a'; } catch { /* no storage, then always the planner */ }
-  const z = { seite: 'scrims', tag: null, club: null, fokus: 'team', bo: 5, geg: null, sbo: 7, stag: null, partner: null, absage: null, woche: null, ort: 1 };
+  const z = { seite: 'scrims', tag: null, club: null, fokus: 'team', bo: 5, geg: null, sbo: 7, stag: null, partner: null, marke: null, absage: null, woche: null, ort: 1 };
   let laeuft = false, fehler = null, spiel = null;
 
   const C = () => S.career, rl = () => C().rlhu;
@@ -231,9 +231,12 @@
     const tage = Array.from({ length: R.WOCHEN * 7 }, (_, i) => R.plusTage(heute(), i + 2)).filter((tag) => R.planbar(s, rl(), tag, R.ABENDE.show) === null);
     if (!tage.includes(z.stag)) z.stag = tage.find((tag) => [0, 6].includes(new Date(`${tag}T12:00Z`).getUTCDay())) || tage[0] || null;
     const mit = modus() === 2 ? z.partner : null;
-    const entwurf = e || { art: 'show', gegner: z.geg, partner: mit, bo: z.sbo, tag: z.stag, aktionen: {} };
+    // Partners that could present it, each of them once a month
+    const marken = !e && z.stag && window.__rlhuSponsoren ? window.__rlhuSponsoren.praesentierbar(z.stag) : [], marke = marken.find(([k]) => k === z.marke) || [null, null];
+    z.marke = marke[0];
+    const entwurf = e || { art: 'show', gegner: z.geg, partner: mit, bo: z.sbo, tag: z.stag, aktionen: {}, ...(z.marke && { marke: marke[0], von: marke[1] }) };
     const abgelehnt = !e && [...rl().plan].reverse().find((x) => x.art === 'show' && gleich(x.gegner, z.geg) && x.st === 'declined' && R.tageBis(x.angefragt, heute()) <= 7);
-    return { e, entwurf, tage, partner, mit, abgelehnt, ertrag: R.showErtrag(s, rl(), entwurf, true), chance: R.showChance(s, rl(), z.geg, mit), rivale: R.istRivale(rl(), z.geg) };
+    return { e, entwurf, tage, partner, mit, marken, abgelehnt, ertrag: R.showErtrag(s, rl(), entwurf, true), chance: R.showChance(s, rl(), z.geg, mit), rivale: R.istRivale(rl(), z.geg) };
   }
   const modusWahl = () => wahl([[1, '1v1'], [2, '2v2']], modus(), (m) => { const a = auswahl(m)[0]; if (a) z.geg = a.ids; else window.showToast(t('Nobody is available for that right now.'), 'error'); });
 
@@ -246,13 +249,18 @@
       modus() === 2 && beschriftet(t('Your partner'), wahl((x.e ? [x.e.partner] : x.partner).map((id) => [id, (spieler(id) || {}).name]), x.e ? x.e.partner : z.partner, (id) => { z.partner = id; }, !!x.e)),
     ];
   }
+  // One of my partners can present it. null if there is nobody who could.
+  function praesentiert(x) {
+    return (x.marken.length > 0 || (x.e && x.e.von)) ? beschriftet(t('Presented by'), h('select.pv', { 'aria-label': t('Presented by'), 'data-f': 'marke', disabled: !!x.e, onchange: (ev) => { z.marke = ev.target.value || null; zeichne(); } },
+        x.e ? h('option', null, x.e.von) : [h('option', { value: '', selected: !z.marke }, t('Nobody')), x.marken.map(([k, name]) => h('option', { value: k, selected: k === z.marke }, t('{name}: +25 % fee, +10 % viewers', { name })))])) : null;
+  }
   function anfrageKnopf(x) {
     if (x.e) {
       return [h('div.zl', null, stand(x.e), knoepfe(x.e)), h('p.hi', null, x.e.st === 'accepted' ? t('In your calendar on {date}.', { date: datum(x.e.tag) }) : t('{name} answers the next day.', { name: namen(x.e.gegner) }))];
     }
     const nein = x.abgelehnt && h('p.hi.ab', null, t('Declined'), ': ', t(R.TEXT.grund[x.abgelehnt.grund]));
-    return [x.abgelehnt && knoepfe(x.abgelehnt), nein, h('button.bt.haupt', { disabled: !z.stag || imMatch() || (modus() === 2 && z.partner == null), onclick: () => tu({ art: 'show', ids: z.geg, partner: x.mit, tag: z.stag, bo: z.sbo }) }, t('Ask for a showmatch')),
-      !nein && h('p.hi', null, t('{host} asks them. The answer comes the next day.', { host: R.GASTGEBER }))];
+    return [x.abgelehnt && knoepfe(x.abgelehnt), nein, h('button.bt.haupt', { disabled: !z.stag || imMatch() || (modus() === 2 && z.partner == null), onclick: () => tu({ art: 'show', ids: z.geg, partner: x.mit, tag: z.stag, bo: z.sbo, ...(z.marke && { marke: z.marke }) }) }, t('Ask for a showmatch')),
+      !nein && h('p.hi', null, t('{host} asks them. The answer comes the next day.', { host: x.entwurf.von || R.GASTGEBER }))];
   }
   function hypeKarte(x, klasse) {
     const an = x.e && x.e.st === 'accepted' && x.e.tag > heute(), getan = an && Object.values(x.e.aktionen).filter((tag) => tag === heute()).length >= (R.hat(rl(), 'aktion') ? 2 : 1);
@@ -315,7 +323,7 @@
         h('div.zw', null, h('div', null, beschriftet(t('Opponent'), h('div.li', { 'data-rolle': 'gegner' }, auswahl(modus()).map((a) => h('button.ze', { ...dran(gleich(a.ids, z.geg)), onclick: () => { z.geg = a.ids; zeichne(); } }, a.ids.map((id) => foto(id, 'fm')),
           h('span', null, h('b', null, namen(a.ids)), h('small', null, reihe(club(a.club).name, t('{n} followers', { n: kurz(a.ids.reduce((n, id) => n + ((spieler(id) || {}).followers || 0), 0)) })))), R.istRivale(rl(), a.ids) && h('span.ch.riv', null, t('Rival')),
           h('span.r', null, h('b', null, prozent(R.showChance(C(), rl(), a.ids, modus() === 2 ? z.partner : null))), h('small', null, t('chance'))))))), h('p.hi.li2', null, t('Whoever has many more followers than you declines more often. Rivals like to accept.'), ' ', t('After a showmatch an opponent takes a break of {n} days.', { n: zahl(R.PAUSE) }))),
-          h('div', null, h('p.ge', null, namen([C().userPlayerId, ...(x.entwurf.partner != null ? [x.entwurf.partner] : [])]), h('br'), t('against {name}', { name: namen(z.geg) })), beschriftet(t('Length'), wahl([3, 5, 7].map((n) => [n, t('Best of {n}', { n })]), x.e ? x.e.bo : z.sbo, (n) => { z.sbo = n; }, !!x.e)), tagUndPartner(x), h('div.ux', null, anfrageKnopf(x)))))), hypeKarte(x, '')),
+          h(`div${modus() === 2 && praesentiert(x) ? '.dicht' : ''}`, null, h('p.ge', null, namen([C().userPlayerId, ...(x.entwurf.partner != null ? [x.entwurf.partner] : [])]), h('br'), t('against {name}', { name: namen(z.geg) })), beschriftet(t('Length'), wahl([3, 5, 7].map((n) => [n, t('Best of {n}', { n })]), x.e ? x.e.bo : z.sbo, (n) => { z.sbo = n; }, !!x.e)), tagUndPartner(x), praesentiert(x), h('div.ux', null, anfrageKnopf(x)))))), hypeKarte(x, '')),
       h('div.re', null, ertragKarte(x), rangKarte(11)));
   }
 
@@ -328,13 +336,13 @@
     const tag = x.e ? x.e.tag : z.stag;
     return h('div.pb', null,
       h('section.k.po', null, seite(wir, 'pl'), seite(z.geg, 'pr'), h('div.dun'), unter(wir, s.userTeamId, 'nl'), unter(z.geg, (spieler(z.geg[0]) || {}).teamId, 'nr', x.rivale && h('span.ch.riv', null, t('Your rival'))),
-        h('div.pm', null, h('b.pt', { dir: 'ltr' }, `${R.GASTGEBER} Showmatch`.toUpperCase()), h('span', null, reihe(`${m}v${m}`, t('Best of {n}', { n: x.e ? x.e.bo : z.sbo }), tag && datum(tag))),
+        h('div.pm', null, h('b.pt', { dir: 'ltr' }, `${x.entwurf.von || R.GASTGEBER} Showmatch`.toUpperCase()), h('span', null, reihe(`${m}v${m}`, t('Best of {n}', { n: x.e ? x.e.bo : z.sbo }), tag && datum(tag))),
           h('div.tl', { dir: 'ltr' }, werte.map(([name, a, c, f]) => [h(`b${a < c ? '.matt' : ''}`, null, f(a)), h('span', null, name), h(`b${c < a ? '.matt' : ''}`, null, f(c))]), h('b', null, rek(zeileVon('ich'))), h('span', null, t('Showmatches')), h('b', null, rek(zeileVon(m === 1 ? z.geg[0] : (spieler(z.geg[0]) || {}).teamId)))),
           h('div.lb.zl', null, t('Rivalry'), h('b', null, t('{n} of 100', { n: zahl(R.rivalitaet(rl(), z.geg)) }))), balken(R.rivalitaet(rl(), z.geg), '.heiss'),
           h(`span.ch.gross.${gesperrt() ? 'ab' : x.e ? STAND[x.e.st][1] : 'neu'}`, null, gesperrt() ? t('Locked: {event}', { event: gesperrt().name }) : x.e ? (x.e.st === 'accepted' ? t('In your calendar on {date}.', { date: datum(x.e.tag) }) : t('Waiting')) : t('{n} chance to accept', { n: prozent(x.chance) })))),
       h('div.vier', null, planKarte(x, () => h('section.k.spl', null, h('h3', null, h('span', null, t('Plan')), wahl([3, 5, 7].map((n) => [n, t('Bo{n}', { n })]), x.e ? x.e.bo : z.sbo, (n) => { z.sbo = n; }, !!x.e), modusWahl()),
         h('div.gk', { 'data-rolle': 'gegner', onwheel: (ev) => { if (!ev.deltaX) { ev.currentTarget.scrollLeft += ev.deltaY; ev.preventDefault(); } } }, auswahl(m).map((a) => h(`button${R.istRivale(rl(), a.ids) ? '.rivale' : ''}`, { ...dran(gleich(a.ids, z.geg)), title: R.istRivale(rl(), a.ids) ? t('Rival') : null, onclick: () => { z.geg = a.ids; zeichne(); } }, h('span', null, a.ids.map((id) => foto(id, 'fb'))), h('b', null, namen(a.ids))))),
-        h(`div.zw2${m === 2 ? '.zwei' : ''}`, null, tagUndPartner(x).map((teil) => teil && h('div', null, teil))), h('div.ux', null, anfrageKnopf(x)))), hypeKarte(x, '.eng'), ertragKarte(x), rangKarte(7)));
+        h(`div.zw2${m === 2 ? '.zwei' : ''}`, null, tagUndPartner(x).map((teil) => teil && h('div', null, teil))), h(`div${praesentiert(x) ? '.zw3' : ''}`, null, praesentiert(x) && h('div', null, praesentiert(x)), h('div.ux', null, anfrageKnopf(x))))), hypeKarte(x, '.eng'), ertragKarte(x), rangKarte(7)));
   }
 
   function showmatches() {
@@ -356,7 +364,7 @@
         const x = R.absage(C(), rl(), k);
         return h('button.ze', { 'data-f': `absage-${k}`, disabled: !x || imMatch(), onclick: einzeln(() => tu({ art: 'weg', id: e.id, warum: k })) }, h('span', null, h('b', null, t(text)), h('small', null, folge(x))),
           x && h('span.r', null, h(x.ab ? 'b.ab' : 'b.gut', { dir: 'ltr' }, x.ab ? `−${kurz(x.ab)}` : '0'), h('small', null, t('Followers'))));
-      })), h('button.bt.haupt', { 'data-f': 'absage-nein', onclick: () => { z.absage = null; zeichne(); } }, t('Play after all')));
+      })), e.von && window.__rlhuSponsoren && h('p.hi.li2', null, t('That costs you {n} points with {name}.', { name: e.von, n: zahl(window.__rlhuSponsoren.preis) })), h('button.bt.haupt', { 'data-f': 'absage-nein', onclick: () => { z.absage = null; zeichne(); } }, t('Play after all')));
   }
   const umschalter = () => h('div.um', { role: 'group', 'aria-label': t('View') }, [['a', t('Planner')], ['b', t('Poster')]].map(([k, text]) => h('button', { ...dran(ansicht === k), onclick: () => { ansicht = k; try { localStorage.setItem('rlhu-showmatch', k); } catch { /* then only until the next start */ } zeichne(); } }, text)));
 
@@ -473,7 +481,7 @@
   // The name of a match of ours, null if it is one of the hub's.
   function partieName(fx) {
     const e = eintrag(fx);
-    if (e) return e.art === 'show' ? `${R.GASTGEBER} Showmatch` : t('Scrim');
+    if (e) return e.art === 'show' ? `${e.von || R.GASTGEBER} Showmatch` : t('Scrim');
     return fx && fx.rlhu != null ? Object.values(seiten).map((s) => s.partieName(fx)).find(Boolean) || null : null;
   }
   huelle('compOf', (alt, fx) => { const name = partieName(fx); return name ? { name, kind: 'duel' } : alt(); });
