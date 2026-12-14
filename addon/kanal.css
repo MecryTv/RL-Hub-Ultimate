@@ -9,13 +9,13 @@
 .rlhu-u-ka-warn { color: color-mix(in srgb, var(--rot) 70%, var(--t1)) !important; }
 
 /* Switch, also on the hub's own page, so it brings its colors along */
-.rlhu-u-ka-um { --grund: var(--card, #1f2430); display: flex; gap: 4px; width: 190px; flex: none; padding: 4px; border-radius: 4px; background: color-mix(in srgb, var(--text) 13%, var(--grund)); }
+.rlhu-u-ka-um { --grund: var(--card, #1f2430); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; min-width: 190px; flex: none; padding: 4px; border-radius: 4px; background: color-mix(in srgb, var(--text) 13%, var(--grund)); }
 .career-dark .rlhu-u-ka-um { background: color-mix(in srgb, #000 42%, var(--grund)); }
 /* The hub's hint "open full screen" also stands on the right, it keeps its place in front of the switch. */
 .panel-head > .rlhu-u-ka-um { order: 1; margin-left: auto; cursor: default; }
 .panel.clickable > .panel-head > .rlhu-u-ka-um { margin-left: 0; }
-.rlhu-u-ka-um button { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 5px 6px; border: 0; border-radius: 3px; background: none; color: var(--text-dim); font: 700 16px/1.2 "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: normal; text-transform: none; text-align: center; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rlhu-u-innen .rlhu-u-ka-um button { text-align: center; padding: 5px 6px; }
+.rlhu-u-ka-um button { min-height: 36px; padding: 5px 12px; border: 0; border-radius: 3px; background: none; color: var(--text-dim); font: 700 16px/1.2 "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: normal; text-transform: none; text-align: center; cursor: pointer; white-space: nowrap; }
+.rlhu-u-innen .rlhu-u-ka-um button { text-align: center; padding: 5px 12px; }
 .rlhu-u-ka-um button:hover { color: var(--text); }
 .rlhu-u-ka-um button[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 18%, var(--grund)); color: var(--text); box-shadow: inset 0 -2px var(--accent); }
 .rlhu-u-ka-um button:focus-visible { outline: 2px solid var(--gold, #ffd257); outline-offset: 1px; }
@@ -40,7 +40,8 @@
 .rlhu-u-ka-mini small { display: block; font-size: 13px; font-weight: 500; color: var(--text-dim); }
 .rlhu-u-ka-mini .rlhu-u-ka-mr { margin-inline-start: auto !important; white-space: nowrap; }
 
-/* Pictures: everything in parts of their own width (cqw). --l is the length of the longest word, so that long ones get smaller. */
+/* Pictures: everything in parts of their own width (cqw). --l is the length of the longest word, so that long ones get smaller.
+   The biggest word ends in front of the face, or is small enough to stand above it. */
 .rlhu-u-ka-th { display: block; position: relative; container-type: inline-size; width: 100%; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: #10161c; color: #fff; text-align: left; line-height: 1; }
 .rlhu-u-ka-th > * { position: absolute; }
 .rlhu-u-ka-th .rlhu-u-bg { inset: 0; background: linear-gradient(135deg, #18364a, #0c1218) center / cover; }
@@ -51,7 +52,7 @@
 .rlhu-u-ka-th .rlhu-u-lo.rlhu-u-dunkel { background: #161a22; }
 .rlhu-u-ka-th-reiss .rlhu-u-bg { filter: saturate(1.5) contrast(1.15) brightness(0.8); }
 .rlhu-u-ka-th-reiss .rlhu-u-strahl { inset: 0; background: repeating-conic-gradient(from 0deg at 74% 56%, rgba(255, 196, 0, 0.55) 0 7deg, transparent 7deg 18deg), linear-gradient(100deg, rgba(190, 20, 20, 0.75), rgba(255, 130, 0, 0.35)); }
-.rlhu-u-ka-th-reiss .rlhu-u-g1 { left: 4cqw; top: 6cqw; font-size: min(20cqw, 190cqw / var(--l)); letter-spacing: -0.02em; white-space: nowrap; color: #ffe11a; text-shadow: 0.5cqw 0.5cqw 0 #000, -0.4cqw -0.4cqw 0 #000, 0.5cqw -0.4cqw 0 #000, -0.4cqw 0.5cqw 0 #000, 0.9cqw 1.2cqw 0 rgba(0, 0, 0, 0.6); transform: rotate(-3deg); }
+.rlhu-u-ka-th-reiss .rlhu-u-g1 { left: 4cqw; top: 6cqw; font-size: max(min(20cqw, 126cqw / var(--l)), min(12.5cqw, 190cqw / var(--l))); letter-spacing: -0.02em; white-space: nowrap; color: #ffe11a; text-shadow: 0.5cqw 0.5cqw 0 #000, -0.4cqw -0.4cqw 0 #000, 0.5cqw -0.4cqw 0 #000, -0.4cqw 0.5cqw 0 #000, 0.9cqw 1.2cqw 0 rgba(0, 0, 0, 0.6); transform: rotate(-3deg); }
 .rlhu-u-ka-th-reiss .rlhu-u-g2 { left: 4cqw; top: 29cqw; width: 44cqw; font-size: min(10cqw, 80cqw / var(--l)); text-shadow: 0.4cqw 0.4cqw 0 #000, -0.3cqw -0.3cqw 0 #000, 0.4cqw -0.3cqw 0 #000, -0.3cqw 0.4cqw 0 #000; transform: rotate(-3deg); }
 .rlhu-u-ka-th-reiss .rlhu-u-av { right: 6cqw; bottom: 3cqw; border: 1.2cqw solid #fff; box-shadow: 0 0 5cqw rgba(0, 0, 0, 0.6); }
 .rlhu-u-ka-th-reiss .rlhu-u-ka-pf { width: 17cqw; left: 43cqw; top: 33cqw; fill: #fff; stroke: #c40f0f; stroke-width: 3; }
@@ -174,7 +175,6 @@
 .rlhu-u-ka-sp > p { min-height: 38px; }
 .rlhu-u-ka-wie { min-height: 58px; display: flex; align-items: center; }
 .rlhu-u-ka-st { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; width: 100%; }
-.rlhu-u-ka-st .rlhu-u-ka-um { width: 196px; }
 .rlhu-u-innen .rlhu-u-ka-ton { min-height: 30px; font-size: 14px; }
 .rlhu-u-ka-st .rlhu-u-ka-um + p { flex: 1 1 130px; }
 .rlhu-u-innen .rlhu-u-ka-sel { flex: 1 1 100px; min-width: 0; min-height: 32px; padding: 5px 8px; border-radius: 4px; background: var(--r4); font-size: 14px; font-weight: 600; cursor: pointer; text-overflow: ellipsis; }
