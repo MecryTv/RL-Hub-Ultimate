@@ -12,7 +12,7 @@ const { El, pause } = require('./dom.js');
 
 const worte = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'addon', 'sprachen.json'), 'utf8'));
 // These are in the hub's own dictionary.
-const VOM_HUB = new Set(['Shots', 'Followers', 'Manager', 'Europe', 'South America', '%']);
+const VOM_HUB = new Set(['Shots', 'Wins', 'Followers', 'Manager', 'Europe', 'South America', '%']);
 
 // A real tournament with 16 clubs: groups, tree, line-ups and shared places
 function gross(c) {

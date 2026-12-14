@@ -156,7 +156,7 @@
     if (!saisons.length) return leer();
     const ges = Object.fromEntries(WERTE.map((k) => [k, saisons.reduce((n, [, w]) => n + (w[k] || 0), 0)]));
     const zeile = (name, w, klasse = '') => h(`tr${klasse}`, null, h('th', { scope: 'row' }, name), zelle(zahl(w.games)), zelle(zahl(w.wins)), zelle(prozent((w.wins || 0) / w.games)), [...KLEIN, 'mvps'].map((k) => zelle(zahl(w[k]))));
-    return tabelle(['', z('Games played'), z('Won'), z('%'), z('Goals'), z('Assists'), z('Saves'), z('Shots'), z('MVPs')], [...saisons.map(([n, w]) => zeile(t('Season {n}', { n }), w)), zeile(t('All games'), ges, '.ges'),
+    return tabelle(['', z('Games played'), z('Wins'), z('%'), z('Goals'), z('Assists'), z('Saves'), z('Shots'), z('MVPs')], [...saisons.map(([n, w]) => zeile(t('Season {n}', { n }), w)), zeile(t('All games'), ges, '.ges'),
       h('tr.je', null, h('th', { scope: 'row' }, t('Per game')), h('td'), h('td'), h('td'), KLEIN.map((k) => zelle(eineStelle(ges[k] / ges.games))), h('td'))]);
   }
   const besteListe = (liste, n, seite) => tabelle(['Player', z('Games played'), z('Goals'), z('Assists'), z('Saves'), z('Per game')], W.summe(liste, seite).slice(0, n)
@@ -192,7 +192,7 @@
     return h('ul.rekorde', null, r.tore && zeile('Most goals in one match', zahl(r.tore.n), mitFlagge(r.tore.spieler), r.tore.partie), r.paraden && zeile('Most saves in one match', zahl(r.paraden.n), mitFlagge(r.paraden.spieler), r.paraden.partie),
       r.sieg && zeile('Highest win', gegen(...r.sieg.stand), mitLogo(r.sieg.seite), r.sieg.partie));
   }
-  const vergleich = (id) => tabelle(['Player', 'Club', z('Won'), z('All matches')], W.gegner(ix, id).map((g) => { const p = spielerVon(g.id); return reihe(g.id === ix.ich, h('td', null, mitFoto(g.id)), h('td', null, p.club != null && mitLogo(p.club)), zelle(h('b', null, zahl(g.siege))), zelle(zahl(g.partien.length))); }));
+  const vergleich = (id) => tabelle(['Player', 'Club', z('Wins'), z('All matches')], W.gegner(ix, id).map((g) => { const p = spielerVon(g.id); return reihe(g.id === ix.ich, h('td', null, mitFoto(g.id)), h('td', null, p.club != null && mitLogo(p.club)), zelle(h('b', null, zahl(g.siege))), zelle(zahl(g.partien.length))); }));
 
   // ---- Playoffs ----
   function schliesse() {
@@ -212,7 +212,7 @@
     auf = { el, knopf, fenster };
     offen = key;
   }
-  const spiele = (p, wahl) => h(wahl, null, p.spiele.map(([a, b, lang], i) => h(`li.${a > b ? 'h' : 'a'}`, null, h('span', null, t('Game {n}', { n: zahl(i + 1) })), h('b', null, ergebnis(a, b)), h('small', null, lang && t('Overtime')))));
+  const spiele = (p, wahl) => h(wahl, null, p.spiele.map(([a, b, lang], i) => h(`li.${a > b ? 'h' : 'a'}`, null, h('span', null, t('Game {nr}', { nr: zahl(i + 1) })), h('b', null, ergebnis(a, b)), h('small', null, lang && t('Overtime')))));
   // Pointing at a club marks its way through the tree.
   const zeige = (seite) => zeilen.forEach((x) => x.el.classList.toggle(`${VOR}da`, seite != null && x.seite === seite));
   // wo: the tree and the box both show the final
