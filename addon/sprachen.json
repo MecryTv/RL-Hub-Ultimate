@@ -983,5 +983,8 @@
   "Show more": {"de":"Mehr zeigen","es":"Ver más","pt":"Ver mais","fr":"Voir plus","ar":"عرض المزيد"},
   "All clubs": {"de":"Clubs","es":"Clubes","pt":"Clubes","fr":"Clubs","ar":"الأندية"},
   "{g} groups of {n}": {"de":"{g} Gruppen zu je {n}","es":"{g} grupos de {n}","pt":"{g} grupos de {n}","fr":"{g} groupes de {n}","ar":"عدد المجموعات: {g}، وفي كل مجموعة {n}"},
-  "Two wins and you are through, two defeats and you are out": {"de":"Wer zweimal gewinnt, ist weiter. Wer zweimal verliert, ist raus","es":"Con dos victorias se pasa, con dos derrotas se queda fuera","pt":"Com duas vitórias, avança; com duas derrotas, está fora","fr":"Deux victoires qualifient, deux défaites éliminent","ar":"فوزان يعنيان التأهل، وخسارتان تعنيان الخروج"}
+  "Two wins and you are through, two defeats and you are out": {"de":"Wer zweimal gewinnt, ist weiter. Wer zweimal verliert, ist raus","es":"Con dos victorias se pasa, con dos derrotas se queda fuera","pt":"Com duas vitórias, avança; com duas derrotas, está fora","fr":"Deux victoires qualifient, deux défaites éliminent","ar":"فوزان يعنيان التأهل، وخسارتان تعنيان الخروج"},
+  "Division": {"de":"Division","es":"División","pt":"Divisão","fr":"Division","ar":"الدرجة"},
+  "Divisions": {"de":"Divisionen","es":"Divisiones","pt":"Divisões","fr":"Divisions","ar":"الدرجات"},
+  "Losses": {"de":"Niederlagen","es":"Derrotas","pt":"Derrotas","fr":"Défaites","ar":"الهزائم"}
 }

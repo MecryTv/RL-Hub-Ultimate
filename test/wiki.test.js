@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const W = require('../addon/wiki.js');
-const { karriere, archiv, turnier, playoffs, KURZ, ICH } = require('./wiki-stand.js');
+const { karriere, archiv, turnier, playoffs, KURZ, ICH, rlhu } = require('./wiki-stand.js');
 
 const index = (aendern = () => {}) => { const c = karriere(), a = archiv(); aendern(c, a); return W.sammle(c, [W.saison(a)]); };
 
@@ -181,6 +181,32 @@ test('two players against each other, and the most frequent opponents', () => {
 test('former players: whoever was there and is not any more', () => {
   const ix = index();
   assert.deepEqual([W.frueher(ix, 10), W.frueher(ix, 12)], [[1, 4, 3], []]);
+});
+
+test('the Ultimate League: groups in order, the tree with its matches, results only of my own group', () => {
+  const ids = Array.from({ length: 16 }, (_, i) => 10 + i), mit = (o) => index((c) => { c.rlhu = rlhu(ids, o); }), ix = mit(), { liga } = ix;
+  assert.deepEqual(liga.div[0].gruppen.map((g) => g.name), ['A', 'B', 'C', 'D']);
+  for (const g of liga.div[0].gruppen) g.tabelle.reduce((a, b) => { assert.ok(a.punkte >= b.punkte); return b; });
+  assert.deepEqual(liga.div[0].baum.map((r) => r.length), [8, 4, 2, 1]);
+  assert.equal(liga.partien.length, 6 * 2 + 15);
+  for (const p of liga.partien) assert.equal(ix.partien.get(p.id), p);
+  assert.ok(liga.div[0].baum.flat().every((m) => ix.partien.has(m.partie)));
+  assert.equal(W.ligaVon(ix, 10).div, 0);
+  assert.equal(W.ligaVon(ix, 99), null);
+  const laeuft = mit({ fertig: false });
+  assert.equal(laeuft.liga.div[0].baum, null);
+  assert.equal(laeuft.liga.partien.length, 6);
+  assert.equal(index().liga, null);
+  assert.equal(index((c) => { c.rlhu = { liga: { termine: null, div: [] } }; }).liga, null);
+  assert.deepEqual(W.suche(ix, 'ultimate').map((x) => [x.typ, x.id]), [['liga', 0]]);
+});
+
+test('the rating in the Mans: only modes that were played, the same rating goes by the id', () => {
+  const c = { rlhu: rlhu([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]) };
+  assert.deepEqual(W.mans(c, 1), [{ modus: '2 Mans', r: 1200, platz: 2 }, { modus: '6 Mans', r: 1100, platz: 1 }]);
+  assert.deepEqual(W.mans(c, 2).map((m) => m.platz), [1, 1, 2]);
+  assert.equal(W.mans(c, 5), null);
+  assert.equal(W.mans({}, 1), null);
 });
 
 test('the ranking only has clubs with points, the same points share a place', () => {

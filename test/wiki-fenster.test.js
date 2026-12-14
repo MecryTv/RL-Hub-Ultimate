@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { fensterTeile } = require('../addon/main.js');
 const W = require('../addon/wiki.js');
-const { karriere, archiv, turnier, playoffs, partie, spiel, zeile, club } = require('./wiki-stand.js');
+const { karriere, archiv, turnier, playoffs, partie, spiel, zeile, club, rlhu } = require('./wiki-stand.js');
 const { El, pause } = require('./dom.js');
 
 const worte = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'addon', 'sprachen.json'), 'utf8'));
@@ -24,6 +24,7 @@ function gross(c) {
     mvpId: 1, groups: [{ prefix: 'E300A', seeds: A }, { prefix: 'E300B', seeds: B }],
     slots: [...runde('A', A), ...runde('B', B), ...playoffs(300, { ubr1a: [30, 33, 30], ubr1b: [31, 32, 31], lbr1a: [34, 37, 34], lbr1b: [35, 36, 35], qfa: [34, 33, 34], qfb: [32, 35, 32], sfa: [31, 34, 31], sfb: [32, 30, 30], final: [30, 31, 30, { fixtureId: 90 }] })],
   }));
+  c.rlhu = rlhu(felder);
   c.fixtures.push(partie(90, { eventId: 300 }, '2027-12-05', 30, 31, [spiel([zeile(1, 3)], [zeile(8, 1)]), spiel([zeile(1, 2)], [zeile(8, 1)], true)], { bestOf: 3, stage: 'final' }));
 }
 
@@ -85,7 +86,7 @@ for (const sprache of ['de', 'en', 'es', 'pt', 'fr', 'ar']) {
     const x = await fenster({ sprache, aendern: gross });
     const ix = W.sammle(x.c, [W.saison(archiv())]), namen = new Set();
     const ziele = [...[...ix.spieler.keys()].map((id) => ['spieler', id]), ...[...ix.clubs.keys()].map((id) => ['club', id]), ...[...ix.turniere.keys()].map((id) => ['turnier', id]), ...[...ix.partien.keys()].map((id) => ['partie', id]),
-      ...['haupt', 'turniere', 'clubs', 'spielerliste', 'partienliste', 'wechsel', 'rangliste'].map((typ) => [typ, null])];
+      ...ix.liga.div.map((_, i) => ['liga', i]), ...['haupt', 'turniere', 'clubs', 'spielerliste', 'partienliste', 'wechsel', 'rangliste'].map((typ) => [typ, null])];
     for (const [typ, id] of ziele) {
       x.gehe(typ, id);
       gesund(x, `${typ} ${id}`);
@@ -136,6 +137,28 @@ test('a tournament: format, money, participants, groups and tree. Shared places 
   x.gehe('turnier', '1-r120');
   assert.doesNotMatch(x.text(), /Teilnehmer Chamäleons/);
   assert.equal(x.suche((k) => k.tag === 'article').length, 0);
+  gesund(x);
+});
+
+test('the Ultimate League has a page per division, its matches are in the lists, and the box names place and rating', async () => {
+  const x = await fenster({ aendern: gross }), ix = W.sammle(x.c), { div } = ix.liga, finale = div[0].baum[3][0], sieger = finale.stand[0] > finale.stand[1] ? finale.a : finale.b;
+  x.gehe('turniere');
+  x.klick('Division 1');
+  assert.match(x.h2(), /^Ultimate League 2027 Division 1$/);
+  for (const teil of ['Playoffs', 'Gruppenphase']) assert.ok(x.suche((k) => k.tag === 'h3' && k.textContent.trim().startsWith(teil)).length, teil);
+  assert.match(x.text(), new RegExp(`Club ${sieger} hat Ultimate League im Finale gegen Club \\d+ gewonnen`));
+  assert.equal(x.suche((k) => k.className.includes('rlhu-w-spiel')).length, 15);
+  x.gehe('club', 30);
+  assert.match(x.text(), /Ultimate League Division 1 , Platz \d/);
+  x.gehe('partie', finale.partie);
+  assert.match(x.text(), /Ultimate League.*Bo7/);
+  x.klick('Deine Seite');
+  assert.match(x.text(), /2 Mans 1200 , Platz 2/);
+  assert.match(x.text(), /6 Mans 1100 , Platz 1/);
+  assert.doesNotMatch(x.text(), /4 Mans/, 'never played');
+  x.feld.value = 'ultimate';
+  x.feld.dispatch('input');
+  assert.match(x.text(), /Ultimate League 2027, Division 1/);
   gesund(x);
 });
 

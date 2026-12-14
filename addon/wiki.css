@@ -298,3 +298,9 @@ li.rlhu-w-h .rlhu-w-st i:first-child, li.rlhu-w-a .rlhu-w-st i:last-child { colo
 .rlhu-w-haupt .rlhu-w-partien button { grid-template-columns: 54px minmax(0, 1fr) 44px minmax(0, 1fr); }
 .rlhu-w-haupt .rlhu-w-partien small { display: none; }
 .rlhu-w-haupt .rlhu-w-tab .rlhu-w-mit { max-width: 220px; }
+
+/* Ultimate League: four rounds next to each other, every match between its two predecessors */
+.rlhu-w-ligabaum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.rlhu-w-ligabaum > div { display: flex; flex-direction: column; justify-content: space-around; gap: 8px; min-width: 0; }
+.rlhu-w-ligarunde { display: block; text-align: center; flex: none; }
+.rlhu-w-ligarunde small { display: block; font-weight: 400; }

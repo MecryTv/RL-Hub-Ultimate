@@ -82,4 +82,23 @@ const karriere = () => structuredClone({
   seasonHistory: [{ season: 1, startDate: '2026-11-14', endDate: '2027-10-13' }],
 });
 
-module.exports = { karriere, archiv, turnier, playoffs, KURZ, partie, spiel, zeile, club, ICH };
+// Our own part of the save, with the real rules: a league season of 16 clubs that is over, and a ranking of the Mans.
+const R = require('../addon/regeln.js'), L = require('../addon/liga.js')(R);
+function rlhu(ids, { fertig = true } = {}) {
+  const z = R.wuerfel('wiki'), clubs = ids.map((id, i) => ({ id, s: 90 - i, p: [] })), von = (id) => clubs.find((c) => c.id === id), d = { c: ids, ...L.gruppenLosen(clubs, z), tab: Object.fromEntries(ids.map((id) => [id, L.neueZeile()])), baum: null };
+  const letzte = [], tage = Array.from({ length: 14 }, (_, i) => R.plusTage('2027-01-06', 7 * i)), mein = d.g.findIndex((g) => g.includes(ids[0]));
+  for (let k = 0; k < (fertig ? 14 : 3); k++) {
+    letzte.push([]);
+    d.g.forEach((g, gi) => (L.spielplan(g.length)[k] || []).forEach(([x, y]) => { const e = L.partie(von(g[x]), von(g[y]), z); L.eintragen(d.tab, e); if (gi === mein) letzte[k].push([e.a, e.b, e.sa, e.sb]); }));
+  }
+  if (fertig) {
+    d.baum = [L.baumLosen(d.g.map((g) => L.ordnen(g, d.tab).slice(0, 4)), z).map(([x, y]) => [x, y, null, null]), ...[4, 2, 1].map((n) => Array.from({ length: n }, () => [null, null, null, null]))];
+    d.baum.forEach((runde, r) => runde.forEach((m, n) => { const e = L.partie(von(m[0]), von(m[1]), z, L.SIEGE[r]); [m[2], m[3]] = [e.sa, e.sb]; if (r < 3) d.baum[r + 1][n >> 1][n % 2] = e.sa > e.sb ? m[0] : m[1]; }));
+  }
+  return {
+    liga: { season: 2, jahr: 2027, termine: { los1: '2027-01-02', tage, los2: '2027-05-01', ko: ['2027-05-05', '2027-05-12', '2027-05-19', '2027-05-22'] }, div: [d], letzte, st: { 1: [40, 60, 20, 30, 3], 8: [40, 55, 10, 20, 2] }, titel: [] },
+    mans: { tab: { 1: [[1200, 3, 1, 4], [1000, 0, 0, 0], [1100, 2, 2, 4]], 2: [[1300, 5, 1], [1100, 1, 1], [1100, 4, 4]] } },
+  };
+}
+
+module.exports = { karriere, archiv, turnier, playoffs, KURZ, partie, spiel, zeile, club, ICH, rlhu };

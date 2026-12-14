@@ -81,6 +81,37 @@ function laufend(c) {
   };
 }
 
+// ---- Our own parts of the save (rlhu) ----
+// The Ultimate League of the running season, from liga-ablauf.js. Of the group stage the save only has the results of my group.
+function liga(l) {
+  if (!l || !l.termine || !l.div.some((d) => d.g)) return null;
+  const { tage, ko } = l.termine, partien = [];
+  const dazu = (id, tag, [a, b, hs, gs], bo) => { partien.push({ id, saison: l.season, tag, heim: a, gast: b, hs, gs, bo, turnier: null, pokal: 'Ultimate League', mvp: null, spiele: [], zeilen: [] }); return id; };
+  l.letzte.forEach((zeilen, k) => zeilen.forEach((m, i) => dazu(`l-${k}-${i}`, tage[k], m, 5)));
+  const div = l.div.map((d, i) => ({
+    clubs: d.c,
+    // The order is that of liga.js.
+    gruppen: d.g.map((g, k) => ({
+      name: 'ABCD'[k],
+      tabelle: g.map((seite) => ({ seite, siege: d.tab[seite][1], niederlagen: d.tab[seite][2], punkte: d.tab[seite][3], diff: d.tab[seite][4], tore: d.tab[seite][5] })).sort((a, b) => b.punkte - a.punkte || b.diff - a.diff || b.tore - a.tore || a.seite - b.seite),
+    })),
+    baum: d.baum && d.baum.map((runde, k) => runde.map((m, n) => ({ a: m[0], b: m[1], stand: m[2] == null ? null : [m[2], m[3]], partie: m[2] == null ? null : dazu(`l${i}-${k}-${n}`, ko[k], m, k === 3 ? 7 : 5) }))),
+  }));
+  const statistik = Object.entries(l.st).map(([id, [spiele, tore, vorlagen, paraden]]) => ({ id: Number(id), spiele, tore, vorlagen, paraden })).sort((a, b) => b.tore - a.tore || a.spiele - b.spiele);
+  return { jahr: String(l.jahr), saison: l.season, von: l.termine.los1, bis: ko[3], runden: ko, div, statistik, partien };
+}
+const ligaVon = (ix, club) => {
+  if (!ix.liga) return null;
+  const div = ix.liga.div.findIndex((d) => d.clubs.includes(club)), g = div < 0 ? null : ix.liga.div[div].gruppen.find((x) => x.tabelle.some((z) => z.seite === club));
+  return g ? { div, gruppe: g.name, platz: g.tabelle.findIndex((z) => z.seite === club) + 1 } : null;
+};
+// The ratings of a player in 2, 4 and 6 Mans, from mans-ablauf.js. null if he does not play there.
+function mans(c, id) {
+  const { tab } = (c.rlhu && c.rlhu.mans) || {};
+  if (!tab || !tab[id]) return null;
+  return [0, 1, 2].map((n) => { const [r, , , runden = 1] = tab[id][n]; return runden ? { modus: `${2 * n + 2} Mans`, r, platz: 1 + Object.entries(tab).filter(([k, z]) => (z[n].length < 4 || z[n][3]) && (z[n][0] > r || (z[n][0] === r && Number(k) < id))).length } : null; }).filter(Boolean);
+}
+
 // The index. fruehere: earlier seasons, each one already through saison()
 function sammle(c, fruehere = []) {
   const saisons = [...fruehere.filter((s) => s.nr < c.season), saison(laufend(c))].sort((a, b) => a.nr - b.nr);
@@ -107,8 +138,9 @@ function sammle(c, fruehere = []) {
   for (const p of c.players || []) Object.assign(ix.spieler.get(p.id), { nation: p.nation || null, staerke: p.rating ?? null, follower: p.followers || null, seit: p.signedDate || null, titel: p.titles || [] });
   for (const p of ix.spieler.values()) if (p.club != null) ix.clubs.get(p.club).kader.push(p.id);
   for (const t of c.teams || []) if (ix.clubs.has(t.id)) Object.assign(ix.clubs.get(t.id), { punkte: (c.ranking || {})[t.id] ?? null, leiter: (t.manager && t.manager.name) || null, follower: t.followers || null });
+  ix.liga = liga(c.rlhu && c.rlhu.liga);
   const dazu = (map, key, x) => { if (map.has(key)) map.get(key).push(x); else map.set(key, [x]); };
-  for (const p of saisons.flatMap((s) => s.partien).sort((a, b) => klein(a.tag, b.tag) || a.id - b.id)) {
+  for (const p of [...saisons.flatMap((s) => s.partien), ...(ix.liga ? ix.liga.partien : [])].sort((a, b) => klein(a.tag, b.tag) || a.id - b.id || 0)) {
     ix.partien.set(p.id, p);
     for (const z of p.zeilen) dazu(ix.vonSpieler, z.id, p);
     dazu(ix.vonSeite, p.heim, p);
@@ -259,6 +291,7 @@ function suche(ix, text, n = 8) {
   ix.register ||= [
     ...[...ix.spieler.values()].map((p) => ({ typ: 'spieler', id: p.id, name: p.name, rang: p.staerke || 0 })),
     ...[...ix.clubs.values()].map((c) => ({ typ: 'club', id: c.id, name: c.name, rang: 60 + (c.punkte || 0) })),
+    ...(ix.liga ? ix.liga.div.map((_, i) => ({ typ: 'liga', id: i, name: `Ultimate League ${ix.liga.jahr}, Division ${i + 1}`, rang: 80 - i })) : []),
     ...[...ix.turniere.values()].map((t) => ({ typ: 'turnier', id: t.key, name: `${t.voll} ${t.jahr}`, rang: stufe(t) === 'S' ? 90 : 50 })),
   ].map((x) => ({ ...x, nackt: nackt(x.name) }));
   return ix.register.filter((x) => x.nackt.includes(q)).sort((a, b) => b.nackt.startsWith(q) - a.nackt.startsWith(q) || b.rang - a.rang).slice(0, n);
@@ -266,5 +299,5 @@ function suche(ix, text, n = 8) {
 
 module.exports = {
   saison, sammle, stationen, wechsel, frueher, stufe, platz, sieger, zweiter, topf, laufende, kommende, gespielte, clubErgebnisse, spielerErgebnisse, besser, groesste, letzte, aufstellung, gruppen, baum,
-  summe, rekorde, duell, gegner, anDiesemTag, rangliste, nachStaerke, suche,
+  summe, rekorde, duell, gegner, anDiesemTag, rangliste, nachStaerke, suche, ligaVon, mans,
 };

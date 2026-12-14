@@ -50,7 +50,7 @@
     if (wurzel.isConnected && !imMatch()) { aktuell(); zeichne(); }
   }
 
-  const gibt = (typ, id) => ({ spieler: ix.spieler, club: ix.clubs, turnier: ix.turniere, partie: ix.partien }[typ] || { has: () => !!SEITEN[typ] }).has(id);
+  const gibt = (typ, id) => ({ spieler: ix.spieler, club: ix.clubs, turnier: ix.turniere, partie: ix.partien, liga: { has: (i) => !!ix.liga && !!ix.liga.div[i] } }[typ] || { has: () => !!SEITEN[typ] }).has(id);
   function gehe(typ, id = null, mehr = {}) {
     if (!gibt(typ, id)) { console.error(`[RL Hub Ultimate] Wiki, no page ${typ} ${id}`); return; }
     const neu = { ...anfang(), typ, id, ...mehr };
@@ -273,23 +273,35 @@
     return x.art === 'finals' && playoffs ? h('ul.modus', null, punkt('Playoffs', ...playoffs)) : null;
   }
 
+  // ---- Ultimate League: one page per division ----
+  const ligaStufe = (i) => h(`span.stufe.${i ? 'tB' : 'tA'}`, { dir: 'ltr' }, i ? 'B-Tier' : 'A-Tier');
+  const division = (i) => t('Division {n}', { n: zahl(i + 1) }), zuLiga = (i, text = division(i)) => link('liga', i, text);
+  const ligaGruppen = (d, letzteDivision) => h('div.zwei', null, d.gruppen.map((g) => h('div', null, h('h4', null, t('Group {x}', { x: g.name })), tabelle(['Place', 'Club', z('Wins'), z('Losses'), z('Points')], g.tabelle.map((y, i) => h(`tr${i < 4 ? '.oben' : !letzteDivision && g.tabelle.length <= 8 && i === g.tabelle.length - 1 ? '.raus' : ''}`, null,
+    h('td.mitte', null, zahl(i + 1)), h('td', null, mitLogo(y.seite)), zelle(zahl(y.siege)), zelle(zahl(y.niederlagen)), zelle(h('b', null, zahl(y.punkte)))))))));
+  const ligaBaum = (d) => d.baum && h('div.ligabaum', null, d.baum.map((runde, r) => h('div', null, h('b.ligarunde', null, t(['Round of 16', 'Quarterfinals', 'Semifinals', 'Final'][r]), h('small', null, tagMonat(ix.liga.runden[r]))), runde.map((m) => {
+    const sieger = m.stand && (m.stand[0] > m.stand[1] ? m.a : m.b);
+    return h('div.spiel', null, [m.a, m.b].map((seite, k) => h(`span${seite != null && seite === sieger ? '.s' : ''}`, null, seite != null && [logo(seite), zuSeite(seite)], h('em', null, m.stand && zahl(m.stand[k])))));
+  }))));
+
   // ---- Box with the facts. One line per fact: label and value, without a value the line is left out. ----
   const FAKTEN = {
     spieler(p, erg) {
       const preis = erg.reduce((n, r) => n + (r.turnier.modus === 3 ? r.eintrag.preis : 0), 0);
       return [['Country', p.nation && h('span.mit', null, flagge(p.nation), land(p.nation))], ['Age', p.alter], ['Club', p.club != null ? mitLogo(p.club) : p.club === null && t('Without a club')], ['Strength', p.staerke && h('b', null, p.staerke)],
-        ['Followers', p.follower && zahl(p.follower)], ['Since', seit(p.id)], ['Prize money of the clubs', preis > 0 && betrag(preis)]];
+        ['Followers', p.follower && zahl(p.follower)], ['Since', seit(p.id)], ['Prize money of the clubs', preis > 0 && betrag(preis)],
+        ...(W.mans(C(), p.id) || []).map((m) => [englisch(m.modus), [h('b', null, m.r), komma(), t('Place {n}', { n: zahl(m.platz) })]])];
     },
     club(c, erg) {
       const staerke = Math.round(R.staerke(C(), c.id)), r = W.rangliste(ix).find((x) => x.club === c), preis = erg.reduce((n, x) => n + x.eintrag.preis, 0);
-      return [['Region', c.region && gebiet(c.region)], ['Manager', c.leiter && eigen(c.leiter)], ['Strength', staerke > 0 && h('b', null, staerke)], ['World ranking', r && t('Place {n}', { n: zahl(r.platz) })], ['World ranking points', r && zahl(c.punkte)],
+      const l = W.ligaVon(ix, c.id);
+      return [['Region', c.region && gebiet(c.region)], [englisch('Ultimate League'), l && [zuLiga(l.div), komma(), t('Place {n}', { n: zahl(l.platz) })]], ['Manager', c.leiter && eigen(c.leiter)], ['Strength', staerke > 0 && h('b', null, staerke)], ['World ranking', r && t('Place {n}', { n: zahl(r.platz) })], ['World ranking points', r && zahl(c.punkte)],
         ['Followers', c.follower && zahl(c.follower)], ['Prize money', preis > 0 && betrag(preis)]];
     },
     turnier: (x) => [['Date', spanne(x.von, x.bis)], ['Tier', stufe(x)], ['Region', x.region ? gebiet(x.region) : t('Worldwide')], ['Format', englisch(`${x.modus}v${x.modus}`)], ['Prize money', W.topf(x) > 0 && betrag(W.topf(x))], ['Participants', teilnehmerZahl(x) > 0 && zahl(teilnehmerZahl(x))],
       ['Winner', W.sieger(x) != null && mitLogo(W.sieger(x))], ['Best player', x.mvp != null && mitFlagge(x.mvp)]],
     partie: (p) => [['Tournament', p.turnier ? zuTurnier(ix.turniere.get(p.turnier)) : p.pokal && englisch(p.pokal)], ['Date', dat(p.tag)], ['Format', englisch(t('Bo{n}', { n: p.bo }))], ['Winner', mitLogo(p.hs > p.gs ? p.heim : p.gast)], ['Best player', p.mvp != null && mitFlagge(p.mvp)]],
   };
-  const kasten = (name, oben, titel, fakten, ...unten) => h('aside.kasten', null, h('h3', null, name), oben, h('h4', null, t(titel)), h('dl', null, fakten.filter(([, wert]) => wert != null && wert !== false && wert !== 0).map(([text, wert]) => [h('dt', null, t(text)), h('dd', null, wert)])), unten);
+  const kasten = (name, oben, titel, fakten, ...unten) => h('aside.kasten', null, h('h3', null, name), oben, h('h4', null, t(titel)), h('dl', null, fakten.filter(([, wert]) => wert != null && wert !== false && wert !== 0).map(([text, wert]) => [h('dt', null, typeof text === 'string' ? t(text) : text), h('dd', null, wert)])), unten);
   function pokale(erg) {
     const l = erg.filter((r) => r.eintrag.platz === 1).sort(W.besser);
     return l.length > 0 && [h('h4', null, t('Trophies')), h('div.pokale', null, l.map(({ turnier: x }) => h(`button.t${W.stufe(x)}`, { title: `${x.voll} ${x.jahr}`, 'aria-label': `${x.voll} ${x.jahr}`, onclick: () => gehe('turnier', x.key) }, icon(POKAL, 'pokal'))))];
@@ -367,6 +379,13 @@
       return artikel([englisch(x.voll), ' ', h('small', null, x.jahr)], l.length > 0 && reiter([['', 'Overview'], ['partien', 'All matches'], ['statistik', 'Statistics']]), inhalt,
         kasten(englisch(x.voll), plakatBild(x), 'Tournament information', FAKTEN.turnier(x), p && [h('h4', null, t('Final')), h('div.endspiel', null, begegnung(f, 'kasten'))]), text, [['turniere', t('Tournaments')], ...(x.region ? [['turniere', t('Tournaments in this region: {region}', { region: gebiet(x.region) }), x.region]] : [])]);
     },
+    liga({ id }) {
+      const l = ix.liga, d = l.div[id], f = d.baum && d.baum[3][0], sieger = f && f.stand && (f.stand[0] > f.stand[1] ? f.a : f.b), meine = d.clubs.some((c) => ix.clubs.has(c) && ix.clubs.get(c).kader.includes(ix.ich)), name = [englisch('Ultimate League'), ' ', h('small', null, l.jahr)];
+      const beste = meine && l.statistik.length > 0 && tabelle(['Player', z('Games played'), z('Goals'), z('Assists'), z('Saves'), z('Per game')], l.statistik.filter((x) => ix.spieler.has(x.id)).slice(0, 12).map((x) => reihe(x.id === ix.ich, h('td', null, mitFlagge(x.id)), ['spiele', 'tore', 'vorlagen', 'paraden'].map((k) => zelle(zahl(x[k]))), zelle(eineStelle(x.tore / x.spiele)))));
+      return artikel([name, ' ', h('small', null, division(id))], null, [teil('Playoffs', ligaBaum(d)), teil('Group stage', ligaGruppen(d, id === l.div.length - 1)), beste && teil('Statistics', beste), linkbox([englisch('Ultimate League'), ' ', l.jahr], [[t('Divisions'), l.div.map((_, i) => (i === id ? h('strong', null, division(i)) : zuLiga(i)))]])],
+        kasten(englisch('Ultimate League'), null, 'Tournament information', [['Date', spanne(l.von, l.bis)], ['Tier', ligaStufe(id)], ['Region', t('Worldwide')], ['Format', englisch('3v3')], ['Participants', zahl(d.clubs.length)], ['Winner', sieger != null && sieger !== false && mitLogo(sieger)]]),
+        sieger ? satz('{club} won {event} in the final against {other}.', { club: zuSeite(sieger), event: englisch('Ultimate League'), other: zuSeite(sieger === f.a ? f.b : f.a) }) : null, [['turniere', t('Tournaments')]]);
+    },
     partie({ id }) {
       const p = ix.partien.get(id), x = p.turnier && ix.turniere.get(p.turnier), clubs = ix.clubs.has(p.heim) && ix.clubs.has(p.gast);
       const frueher = clubs ? neueste(ix.vonSeite, p.heim).filter((y) => y !== p && (y.heim === p.gast || y.gast === p.gast)).slice(0, 8) : [];
@@ -378,7 +397,11 @@
     },
     turniere() {
       const f = hier().filter, alleT = [...W.kommende(ix, f === 'alle' ? ix.region : f).reverse(), ...W.laufende(ix), ...W.gespielte(ix)].filter((x) => !x.region || imFilter(x.region));
-      return artikel(t('Tournaments'), regionen(), [...new Set(alleT.map((x) => x.saison))].sort((a, b) => b - a).map((n) => h('section.teil', null, h('h3', null, t('Season {n}', { n })), turnierListe(alleT.filter((x) => x.saison === n)))));
+      const l = ix.liga, eigene = l && f === 'alle' && h('section.teil', null, h('h3', null, englisch('Ultimate League'), ' ', l.jahr), tabelle(['Tier', 'Division', 'Date', z('Participants'), 'Winner'], l.div.map((d, i) => {
+        const e = d.baum && d.baum[3][0], erster = e && e.stand ? (e.stand[0] > e.stand[1] ? e.a : e.b) : null;
+        return reihe(d.clubs.some((c) => ix.clubs.has(c) && ix.clubs.get(c).kader.includes(ix.ich)), h('td', null, ligaStufe(i)), h('td', null, zuLiga(i)), tag(spanne(l.von, l.bis)), zelle(zahl(d.clubs.length)), h('td', null, erster != null && mitLogo(erster)));
+      })));
+      return artikel(t('Tournaments'), regionen(), [eigene, ...[...new Set(alleT.map((x) => x.saison))].sort((a, b) => b - a).map((n) => h('section.teil', null, h('h3', null, t('Season {n}', { n })), turnierListe(alleT.filter((x) => x.saison === n))))]);
     },
     clubs: () => artikel(t('All clubs'), regionen(), [...ix.regionen].filter(([r]) => imFilter(r)).map(([r, { name }]) => {
       const l = [...ix.clubs.values()].filter((c) => c.region === r && c.kader.length).sort(nachPunkten);
@@ -413,7 +436,7 @@
   let gefunden = [];
   function finde() {
     gefunden = W.suche(ix, such.value);
-    const bei = ({ typ, id }) => (typ === 'spieler' ? [foto(id), ix.spieler.get(id).club != null && eigen(nameVon(ix.spieler.get(id).club))] : typ === 'club' ? [logo(id), ix.clubs.get(id).region && kuerzel(ix.clubs.get(id).region)] : [stufe(ix.turniere.get(id)), dat(ix.turniere.get(id).bis)]);
+    const bei = ({ typ, id }) => (typ === 'spieler' ? [foto(id), ix.spieler.get(id).club != null && eigen(nameVon(ix.spieler.get(id).club))] : typ === 'club' ? [logo(id), ix.clubs.get(id).region && kuerzel(ix.clubs.get(id).region)] : typ === 'liga' ? [ligaStufe(id), dat(ix.liga.bis)] : [stufe(ix.turniere.get(id)), dat(ix.turniere.get(id).bis)]);
     const zeile = (x) => { const [links, rechts] = bei(x); return h('li', null, h('button', { onclick: () => gehe(x.typ, x.id) }, links, h('b', null, eigen(x.name)), h('small', null, rechts))); };
     treffer.replaceChildren(...(such.value.trim() ? [h('ul', null, gefunden.length ? gefunden.map(zeile) : h('li.leer', null, t('Nothing found')))] : []));
   }
