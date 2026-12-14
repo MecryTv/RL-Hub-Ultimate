@@ -234,7 +234,7 @@ li.rlhu-w-h .rlhu-w-st i:first-child, li.rlhu-w-a .rlhu-w-st i:last-child { colo
 .rlhu-w-gruppe li { display: grid; grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr); align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: 4px; background: var(--r3); }
 .rlhu-w-gruppe li > .rlhu-w-link, .rlhu-w-gruppe li > b { justify-self: center; font-weight: 800; }
 .rlhu-w-gruppe span > .rlhu-w-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rlhu-w-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.rlhu-w-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
 .rlhu-w-karte { border-radius: 5px; background: var(--r3); overflow: hidden; border: var(--rand); }
 .rlhu-w-karte.rlhu-w-ich { border-color: var(--ak); }
 .rlhu-w-karte header { display: flex; align-items: center; gap: 8px; padding: 8px; background: var(--bk); }
