@@ -166,7 +166,7 @@ function start(ordner, log) {
   funktionen([
     ['Ultimate tab', () => {
       require('./ultimate.js').aktivieren({
-        engine: hubModul('engine/league.js'), talk: hubModul('engine/team-talk.js'), kickoffCalls: hubModul('engine/kickoff-calls.js'), scorebug: hubModul('setup/scorebug.js'), i18n: hubModul('renderer/i18n.js'),
+        engine: hubModul('engine/league.js'), talk: hubModul('engine/team-talk.js'), kickoffCalls: hubModul('engine/kickoff-calls.js'), scorebug: hubModul('setup/scorebug.js'), rcon: hubModul('setup/rcon.js'), i18n: hubModul('renderer/i18n.js'),
         worte: jsonLesen(path.join(ordner, 'sprachen.json')) || {}, version, log,
         sichern: (state) => sicherung(path.join(dev ? path.dirname(dev) : wurzel, 'backups'), state),
       });

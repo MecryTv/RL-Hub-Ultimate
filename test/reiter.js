@@ -20,6 +20,8 @@ async function reiter({ sprache = 'en', ruhig = true, aenderung } = {}) {
   const w = {
     Intl, setTimeout, clearTimeout, console: { error: (...a) => fehler.push(a.map((e) => e.stack || e).join(' ')) }, S: daten(), tab: 'ultimate', previewSide: 'mine', addEventListener() {}, localStorage: { getItem: () => null, setItem() {} },
     ...Object.fromEntries(['topbarHtml', 'previewPitchHtml', 'squadStartingIds', 'nextMatchCardHtml', 'matchPreviewHtml', 'nextUserFixture', 'previewFixture', 'tabInnerHtml', 'render'].map((name) => [name, () => ''])),
+    // Like in the hub: every list asks sideOf first and then teamById.
+    sideOf: () => w.S.career.userTeamId, teamById: (id) => w.S.career.teams.find((t) => t.id === id), mySideTeam: (fx) => w.teamById(w.sideOf(fx)), simResult: (fx) => ({ id: fx.id, oppId: fx.awayId }),
     compOf: () => ({ name: 'Hub' }), isPlayerMode: () => true, showToast: (text) => meldungen.push(text), logoSrc: String, photoOf: () => null, matchMedia: () => ({ matches: ruhig }),
     I18N: { getLanguage: () => sprache, localeOf: (l) => l, tl: (text, n) => text.replace(/\{(\w+)\}/g, (_, k) => (n || {})[k]), ordinal: String, dir: () => (sprache === 'ar' ? 'rtl' : 'ltr') },
     hub: {

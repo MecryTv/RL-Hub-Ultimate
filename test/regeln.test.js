@@ -456,3 +456,38 @@ test('the season ends with its last tournament, also if that is a World Cup or a
   assert.equal(R.saisonEnde(s), '2029-10-17');
   assert.equal(R.saisonEnde({ currentDate: '2029-09-01' }), '2029-09-01');
 });
+
+// ---- Names, length and calling off ----
+test('where players meet, a side is called like its players, with a short name like in the duels of the hub', () => {
+  const s = laufend(), fx = (stage, a, b) => ({ rlhu: 1, stage, homeId: MEIN, awayId: 10, lineups: { [MEIN]: a, 10: b } });
+  assert.deepEqual(R.seitenName(s, fx('showmatch', [ICH], [30]), 10), { name: 'A1', abbrev: 'A1' });
+  assert.deepEqual(R.seitenName(s, fx('showmatch', [ICH, 5], [30, 31]), MEIN), { name: 'Ich & Fünf', abbrev: 'ICFN' });
+  assert.deepEqual(R.seitenName(s, fx('mans', [ICH, 5, 6], [30, 31, 32]), 10), { name: 'Team A1', abbrev: 'A1' });
+  s.players.find((p) => p.id === 30).name = '漢字';
+  assert.equal(R.seitenName(s, fx('showmatch', [ICH], [30]), 10).abbrev, 'RL');
+  for (const [stage, rlhu] of [['scrim', 1], ['league', 'l1'], ['showmatch', undefined]]) assert.equal(R.seitenName(s, { ...fx(stage, [ICH], [30]), rlhu }, 10), null);
+  assert.equal(R.seitenName(s, null, 10), null);
+  assert.equal(R.seitenName(s, fx('showmatch', [ICH], [999]), 10), null);
+  assert.equal(R.seitenName(s, fx('showmatch', [ICH], [30]), 13), null);
+});
+
+test('a best of 3 brings fewer viewers than the longer ones', () => {
+  const s = laufend(), n = (bo) => R.showErtrag(s, leer(), { art: 'show', gegner: [33], partner: null, aktionen: {}, bo }).zuschauer;
+  assert.equal(n(5), n(7));
+  assert.ok(Math.abs(n(3) / n(5) - 0.7) < 0.01, `${n(3)} ${n(5)}`);
+});
+
+test('every reason for calling off has its own price', () => {
+  const s = laufend(), rl = leer(), preis = (warum) => R.absage(s, rl, warum);
+  assert.equal(preis('krank').ab, 1500);
+  assert.deepEqual([preis('turnier').ab, preis('turnier').sauer], [0, 30], 'the 1v1 Open is near');
+  assert.equal(preis('technik').ab, 3000);
+  assert.ok(preis('lust').ab === 6000 && preis('lust').streit > 0);
+  for (const x of ['', undefined, 'toString']) assert.equal(preis(x), null);
+  rl.krank = '2028-02-01';
+  assert.deepEqual([preis('krank').ab, preis('krank').gelogen], [6000, true], 'nobody believes it twice');
+  rl.krank = '2027-11-01';
+  assert.equal(preis('krank').ab, 1500);
+  s.currentDate = '2028-05-01';
+  assert.equal(preis('turnier'), null, 'no tournament near');
+});

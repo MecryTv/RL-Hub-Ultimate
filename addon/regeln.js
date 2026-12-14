@@ -26,6 +26,11 @@ const RIVALEN_CLUB = 2; // per club, they always play you together
 const RIVALE_AB = 5; // points, except for the first one
 // What a showmatch brings: followers per viewer, dollars per viewer, win bonus as a multiple of the fee.
 const ERTRAG = { sieg: 0.25, niederlage: 0.05, gage: 0.05, praemie: 1 };
+const SHOW_LAENGE = { 3: 0.7, 5: 1, 7: 1 }; // viewers of a showmatch by its length
+// Reasons for calling off an agreed showmatch. ab: share of my followers, sauer: days in which they accept less often, streit: points for the rivalry.
+const ABSAGE = { krank: { ab: 0.005 }, turnier: { ab: 0, sauer: 30 }, technik: { ab: 0.01 }, lust: { ab: 0.02, streit: RIVALE_WORT } };
+const KRANK = { pause: 60, gelogen: 0.02 }; // ill again within these days: nobody believes it
+const TURNIER_NAH = 14;
 const PAUSE = 30; // days without another showmatch against the same person
 const ANGEBOT = 8;
 // Points per post, by its tone in the hub. What others write about me counts a bit less than what I write.
@@ -48,6 +53,7 @@ const TEXT = {
     club: 'You have changed clubs.', opponent: 'The opponent can no longer play.', lineup: 'You do not have three available players.', away: 'You are away that day.', partner: 'Your partner can no longer play.',
     locked: 'There is an RLCS tournament on that day.', season: 'The season is over.', missed: 'The day has passed.',
   },
+  absage: { krank: 'You reported sick.', turnier: 'The next tournament came first.', technik: 'There were technical problems.', lust: 'You did not feel like it.' },
 };
 
 const begrenzt = (n, von, bis) => Math.max(von, Math.min(bis, n));
@@ -368,10 +374,29 @@ function angebote(state, rl, modus) {
 const follower = (state, ids) => summe(ids.map((id) => (spieler(state, id) || {}).followers || 0)) / ids.length;
 const unsere = (state, mitspieler) => [state.userPlayerId, ...(mitspieler == null ? [] : [mitspieler])];
 
+// Where players meet and not clubs, a side is called like its players, with a short name like the hub makes it for its own 1v1 and 2v2. null for all other matches.
+function seitenName(state, fx, clubId) {
+  if (!fx || fx.rlhu == null || !['showmatch', 'mans'].includes(fx.stage)) return null;
+  const namen = ((fx.lineups || {})[clubId] || []).map((id) => (spieler(state, id) || {}).name).filter(Boolean), kurz = (name, n) => name.replace(/[^A-Za-z0-9]/g, '').slice(0, n);
+  if (!namen.length) return null;
+  return { name: namen.length > 2 ? `Team ${namen[0]}` : namen.join(' & '), abbrev: ((namen.length === 2 ? namen.map((x) => kurz(x, 2)).join('') : kurz(namen[0], 3)) || 'RL').toUpperCase() };
+}
+
+// Until the day before, a showmatch also on the day itself, until its first game.
+const absagbar = (state, e) => OFFEN.includes(e.st) && (e.tag > state.currentDate
+  || (e.art === 'show' && e.tag === state.currentDate && state.pendingMatch == null && !(state.fixtures || []).some((f) => f.rlhu === e.id && f.games.length)));
+// What calling off costs today for this reason, null if it is not possible. ab is a number of followers here.
+function absage(state, rl, warum) {
+  const heute = state.currentDate, gelogen = warum === 'krank' && !!rl.krank && tageBis(rl.krank, heute) < KRANK.pause;
+  if (!Object.hasOwn(ABSAGE, warum) || (warum === 'turnier' && !turniere(state).some((x) => x.von > heute && x.von <= plusTage(heute, TURNIER_NAH)))) return null;
+  return { ...ABSAGE[warum], ab: Math.round(((spieler(state, state.userPlayerId) || {}).followers || 0) * (gelogen ? KRANK.gelogen : ABSAGE[warum].ab)), gelogen };
+}
+
 function showChance(state, rl, ids, mitspieler) {
   const mehr = Math.max(0, Math.log2(Math.max(1, follower(state, ids)) / Math.max(1, follower(state, unsere(state, mitspieler)))));
   const nett = rl.team && !rl.team.pause && rl.team.leute.social != null && rl.team.ton === 'respekt' ? 5 : 0; // the social media manager
-  return begrenzt(Math.round(70 - 25 * mehr + (istRivale(rl, ids) ? 12 + (hat(rl, 'rivale') ? 15 : 0) : hat(rl, 'zusage') ? 10 : 0) + nett), 10, 95);
+  const sauer = ids.some((id) => ((rl.strafe || {})[`p${id}`] || '') >= state.currentDate) ? 10 : 0; // called off for a tournament
+  return begrenzt(Math.round(70 - sauer - 25 * mehr + (istRivale(rl, ids) ? 12 + (hat(rl, 'rivale') ? 15 : 0) : hat(rl, 'zusage') ? 10 : 0) + nett), 10, 95);
 }
 // Partners: the start is written down when a date is accepted (basis), a better clip when it is posted (extra).
 // So hype stays if a partner leaves before the match. Until then rl decides what the window shows.
@@ -380,7 +405,7 @@ const hype = (e, rl) => Math.min(100, (e.basis ?? (OFFEN[1] === e.st || e.st ===
 
 function showErtrag(state, rl, e, selbst = true) {
   const ich = (spieler(state, state.userPlayerId) || {}).followers || 0;
-  const zuschauer = Math.round((follower(state, unsere(state, e.partner)) + follower(state, e.gegner)) * 0.035 * (hat(rl, 'zuschauer') ? 1.2 : 1) * (0.5 + hype(e, rl) / 100) * (1 + rivalitaet(rl, e.gegner) / 200) * (e.gegner.length === 2 ? 1.25 : 1));
+  const zuschauer = Math.round((follower(state, unsere(state, e.partner)) + follower(state, e.gegner)) * 0.035 * (hat(rl, 'zuschauer') ? 1.2 : 1) * (0.5 + hype(e, rl) / 100) * (1 + rivalitaet(rl, e.gegner) / 200) * (e.gegner.length === 2 ? 1.25 : 1) * (SHOW_LAENGE[e.bo] ?? 1));
   const neu = (anteil) => Math.round(Math.min(ich * 0.05 + 1000, zuschauer * anteil) * (selbst ? 1 : 0.5));
   const mal = geldMal(state), grund = zuschauer * ERTRAG.gage, rund = (n) => Math.round(n / 100) * 100, mehr = hat(rl, 'follower') ? 1.15 : 1;
   const gage = rund(grund * (hat(rl, 'gage') ? 1.5 : 1)), praemie = rund(grund) * ERTRAG.praemie * (hat(rl, 'praemie') ? 2 : 1);
@@ -449,5 +474,5 @@ module.exports = {
   turniere, sperre, freiAb, saisonEnde, letzterTag, abende, planbar, hat, geldMal, abendeWoche, CAMPS, CAMP_PAUSE, CAMP_VERTRAUEN, campPreis, campWochen, campErtrag, abwesend,
   gruppe, scrimClubs, laune, scrimChance, scrimErtrag, bonusStufe, bonus, vorbereitet,
   begegnungen, rivalenPunkte, bilanzen, rivalitaet, rivalenListe, istRivale, postPunkte, pauseBis, showFrei, PAUSE, ZOFF_MAX, ZOFF_WOCHE, STAND, gegnerMoeglich, rangStart, rangPflegen, rangWoche, rangNachShow, rangPlatz, duo,
-  angebote, showChance, hype, hypeStart, showErtrag, antwort, pruefe,
+  angebote, SHOW_LAENGE, ABSAGE, KRANK, TURNIER_NAH, absagbar, absage, seitenName, showChance, hype, hypeStart, showErtrag, antwort, pruefe,
 };

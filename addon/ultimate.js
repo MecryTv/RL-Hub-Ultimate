@@ -22,7 +22,7 @@ const FELDER = ['intl', 'duels', 'season', 'form', 'formLossCarry', 'followers',
 const begrenzt = (n) => Math.max(0, Math.min(100, n));
 const OHNE_CAMP = () => ({ camp: null, campBonus: { rest: 0, events: [] }, campEnde: null, camps: 0 });
 
-function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version, sichern, log }) {
+function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, i18n, worte, version, sichern, log }) {
   const noetig = [['engine', engine, ENGINE], ['talk', talk, ['boostFor']], ['kickoffCalls', kickoffCalls, ['learn', 'isLearned']], ['scorebug', scorebug, ['specFor']], ['i18n', i18n, ['getLanguage']]];
   for (const [teil, modul, namen] of noetig) for (const name of namen) if (!modul || typeof modul[name] !== 'function') throw new Error(`${teil}.${name} is missing in this hub version`);
   const alt = Object.fromEntries(ENGINE.map((name) => [name, engine[name]]));
@@ -432,8 +432,28 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
   scorebug.specFor = function (a, ...rest) {
     const spec = specFor.call(this, a, ...rest);
     const unser = spec && Array.isArray(spec.header) && a && zustaendig(a.state, a.fx);
-    return unser ? { ...spec, header: spec.header.map((z) => (z === 'KICK OFF' ? unser.titel : z)) } : spec;
+    if (!unser) return spec;
+    // left is always my side, in the color of my team. Whoever is drawn orange is swapped later (teamfarbe.js).
+    const seite = (x, id) => ({ ...x, ...R.seitenName(a.state, a.fx, id) }), mein = a.state.userTeamId;
+    return { ...spec, header: spec.header.map((z) => (z === 'KICK OFF' ? unser.titel : z)), left: seite(spec.left, mein), right: seite(spec.right, a.fx.homeId === mein ? a.fx.awayId : a.fx.homeId) };
   };
+  // Rocket League gets the names of the clubs from the hub, for the scoreboard and for the name of the replay. The match is in the command "arm".
+  function mitNamen(befehle) {
+    const arm = echt && Array.isArray(befehle) && befehle.map((b) => /^rlcareer_arm (\d+)/.exec(b)).find(Boolean), fx = arm && echt.fixtures.find((f) => f.id === Number(arm[1]));
+    if (!fx || !aktiv(echt)) return befehle;
+    const mein = echt.userTeamId, ids = [mein, fx.homeId === mein ? fx.awayId : fx.homeId], neu = ids.map((id) => R.seitenName(echt, fx, id));
+    if (!neu.every(Boolean)) return befehle;
+    const sauber = (text) => String(text).replace(/[;"]/g, ' ').trim(), [ich_, er] = neu.map((x) => sauber(x.name)), clubs = ids.map((id) => (R.club(echt, id) || {}).name).join(' vs ');
+    return befehle.map((b) => (/^rlcareer_replay_name /.test(b) ? b.replace(clubs, () => `${ich_} vs ${er}`.replace(/[<>:/\\|?*]/g, ' ')) : b.replace(/^(rlcareer_(?:set_teams|watch_match) ")[^;"]*;[^;"]*/, (_, anfang) => `${anfang}${ich_};${er}`)));
+  }
+  if (rcon && typeof rcon.send === 'function') {
+    const { send } = rcon;
+    rcon.send = function (befehle, ...rest) {
+      let raus = befehle;
+      try { raus = mitNamen(befehle); } catch (e) { log(`Ultimate, names: ${e.message}`); }
+      return send.call(this, raus, ...rest);
+    };
+  }
 
   // ---- What the player does in the tab ----
   const nein = (text) => ({ ok: false, error: t(text) });
@@ -487,15 +507,24 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, i18n, worte, version
     show(state, rl, { ids, partner, tag, bo }) {
       const passt = Array.isArray(ids) && ids.every((id) => R.gegnerMoeglich(state, id))
         && (ids.length === 1 ? partner == null : ids.length === 2 && R.duo(state, R.spieler(state, ids[0]).teamId).join() === ids.join() && R.partner(state, tag).includes(partner));
-      if (!istTag(tag) || ![5, 7].includes(bo) || !passt || !R.showFrei(state, rl, ids)) return nein(GEHT_NICHT);
+      if (!istTag(tag) || !Object.hasOwn(R.SHOW_LAENGE, bo) || !passt || !R.showFrei(state, rl, ids)) return nein(GEHT_NICHT);
       return anfrage(state, rl, { art: 'show', gegner: ids, partner: partner ?? null, tag, bo, aktionen: {}, chance: R.showChance(state, rl, ids, partner ?? null) });
     },
-    weg(state, rl, { id }) {
-      const e = eintrag(state, id);
-      if (!e || !R.OFFEN.includes(e.st) || e.tag <= state.currentDate) return nein(GEHT_NICHT);
-      if (e.st === 'accepted' && e.art === 'scrim') rl.strafe[e.gegner] = R.plusTage(state.currentDate, 30);
-      if (e.st === 'accepted' && e.art === 'show') ich(state).followers = Math.round(ich(state).followers * 0.99);
+    weg(state, rl, { id, warum }) {
+      const e = eintrag(state, id), zugesagt = e && e.st === 'accepted', preis = zugesagt && e.art === 'show' ? R.absage(state, rl, warum) : {};
+      if (!e || !R.absagbar(state, e) || !preis) return nein(GEHT_NICHT);
+      if (zugesagt && e.art === 'scrim') rl.strafe[e.gegner] = R.plusTage(state.currentDate, 30);
       streichen(state, e, null);
+      if (zugesagt && e.art === 'show') {
+        ich(state).followers -= preis.ab;
+        if (warum === 'krank') rl.krank = state.currentDate;
+        for (const g of e.gegner) {
+          if (preis.sauer) rl.strafe[`p${g}`] = R.plusTage(state.currentDate, preis.sauer);
+          if (preis.streit) rl.extra[g] = (rl.extra[g] || 0) + preis.streit;
+        }
+        if (preis.streit) rl.rivalenListe = R.rivalenListe(state, rl);
+        post(state, satz('Showmatch against {name} cancelled', { name: name(state, e) }), satz(R.TEXT.absage[warum]), preis.ab > 0 && satz('That costs you {n} followers.', { n: preis.ab }));
+      }
       return { ok: true };
     },
     ersatz(state, rl, { id }) {

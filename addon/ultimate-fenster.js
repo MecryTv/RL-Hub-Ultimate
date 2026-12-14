@@ -24,7 +24,7 @@
   // ---- What is selected in the tab ----
   let ansicht = 'a';
   try { ansicht = localStorage.getItem('rlhu-showmatch') === 'b' ? 'b' : 'a'; } catch { /* no storage, then always the planner */ }
-  const z = { seite: 'scrims', tag: null, club: null, fokus: 'team', bo: 5, geg: null, sbo: 7, stag: null, partner: null, woche: null, ort: 1 };
+  const z = { seite: 'scrims', tag: null, club: null, fokus: 'team', bo: 5, geg: null, sbo: 7, stag: null, partner: null, absage: null, woche: null, ort: 1 };
   let laeuft = false, fehler = null, spiel = null;
 
   const C = () => S.career, rl = () => C().rlhu;
@@ -185,8 +185,9 @@
   // Withdraw, cancel or accept the other day.
   function knoepfe(e) {
     if (e.st === 'declined' && e.ersatz && !gesperrt() && R.planbar(C(), rl(), e.ersatz, R.ABENDE[e.art], e.id, 1) === null) return h('button.kl', { onclick: () => tu({ art: 'ersatz', id: e.id }) }, t('Take {date}', { date: datum(e.ersatz) }));
-    if (!R.OFFEN.includes(e.st) || e.tag <= heute()) return null;
-    return h('button.kl.leise', { title: e.st === 'waiting' ? '' : e.art === 'scrim' ? t('The club will accept less often for 30 days.') : t('Costs you 1 % of your followers.'), onclick: () => tu({ art: 'weg', id: e.id }) }, e.st === 'waiting' ? t('Withdraw') : t('Call off'));
+    if (!R.absagbar(C(), e)) return null;
+    const zugesagt = e.st === 'accepted', show = zugesagt && e.art === 'show';
+    return h('button.kl.leise', { title: zugesagt && !show ? t('The club will accept less often for 30 days.') : '', onclick: () => { if (!show) { tu({ art: 'weg', id: e.id }); return; } z.absage = e.id; zeichne(); } }, zugesagt ? t('Call off') : t('Withdraw'));
   }
 
   function scrims() {
@@ -308,7 +309,7 @@
         h('div.zw', null, h('div', null, beschriftet(t('Opponent'), h('div.li', { 'data-rolle': 'gegner' }, auswahl(modus()).map((a) => h('button.ze', { ...dran(gleich(a.ids, z.geg)), onclick: () => { z.geg = a.ids; zeichne(); } }, a.ids.map((id) => foto(id, 'fm')),
           h('span', null, h('b', null, namen(a.ids)), h('small', null, reihe(club(a.club).name, t('{n} followers', { n: kurz(a.ids.reduce((n, id) => n + ((spieler(id) || {}).followers || 0), 0)) })))), R.istRivale(rl(), a.ids) && h('span.ch.riv', null, t('Rival')),
           h('span.r', null, h('b', null, prozent(R.showChance(C(), rl(), a.ids, modus() === 2 ? z.partner : null))), h('small', null, t('chance'))))))), h('p.hi.li2', null, t('Whoever has many more followers than you declines more often. Rivals like to accept.'), ' ', t('After a showmatch an opponent takes a break of {n} days.', { n: zahl(R.PAUSE) }))),
-          h('div', null, h('p.ge', null, namen([C().userPlayerId, ...(x.entwurf.partner != null ? [x.entwurf.partner] : [])]), h('br'), t('against {name}', { name: namen(z.geg) })), beschriftet(t('Length'), wahl([5, 7].map((n) => [n, t('Best of {n}', { n })]), x.e ? x.e.bo : z.sbo, (n) => { z.sbo = n; }, !!x.e)), tagUndPartner(x), h('div.ux', null, anfrageKnopf(x)))))), hypeKarte(x, '')),
+          h('div', null, h('p.ge', null, namen([C().userPlayerId, ...(x.entwurf.partner != null ? [x.entwurf.partner] : [])]), h('br'), t('against {name}', { name: namen(z.geg) })), beschriftet(t('Length'), wahl([3, 5, 7].map((n) => [n, t('Best of {n}', { n })]), x.e ? x.e.bo : z.sbo, (n) => { z.sbo = n; }, !!x.e)), tagUndPartner(x), h('div.ux', null, anfrageKnopf(x)))))), hypeKarte(x, '')),
       h('div.re', null, ertragKarte(x), rangKarte(11)));
   }
 
@@ -325,7 +326,7 @@
           h('div.tl', { dir: 'ltr' }, werte.map(([name, a, c, f]) => [h(`b${a < c ? '.matt' : ''}`, null, f(a)), h('span', null, name), h(`b${c < a ? '.matt' : ''}`, null, f(c))]), h('b', null, rek(zeileVon('ich'))), h('span', null, t('Showmatches')), h('b', null, rek(zeileVon(m === 1 ? z.geg[0] : (spieler(z.geg[0]) || {}).teamId)))),
           h('div.lb.zl', null, t('Rivalry'), h('b', null, t('{n} of 100', { n: zahl(R.rivalitaet(rl(), z.geg)) }))), balken(R.rivalitaet(rl(), z.geg), '.heiss'),
           h(`span.ch.gross.${gesperrt() ? 'ab' : x.e ? STAND[x.e.st][1] : 'neu'}`, null, gesperrt() ? t('Locked: {event}', { event: gesperrt().name }) : x.e ? (x.e.st === 'accepted' ? t('In your calendar on {date}.', { date: datum(x.e.tag) }) : t('Waiting')) : t('{n} chance to accept', { n: prozent(x.chance) })))),
-      h('div.vier', null, planKarte(x, () => h('section.k.spl', null, h('h3', null, h('span', null, t('Plan')), modusWahl()),
+      h('div.vier', null, planKarte(x, () => h('section.k.spl', null, h('h3', null, h('span', null, t('Plan')), wahl([3, 5, 7].map((n) => [n, t('Bo{n}', { n })]), x.e ? x.e.bo : z.sbo, (n) => { z.sbo = n; }, !!x.e), modusWahl()),
         h('div.gk', { 'data-rolle': 'gegner', onwheel: (ev) => { if (!ev.deltaX) { ev.currentTarget.scrollLeft += ev.deltaY; ev.preventDefault(); } } }, auswahl(m).map((a) => h(`button${R.istRivale(rl(), a.ids) ? '.rivale' : ''}`, { ...dran(gleich(a.ids, z.geg)), title: R.istRivale(rl(), a.ids) ? t('Rival') : null, onclick: () => { z.geg = a.ids; zeichne(); } }, h('span', null, a.ids.map((id) => foto(id, 'fb'))), h('b', null, namen(a.ids))))),
         h(`div.zw2${m === 2 ? '.zwei' : ''}`, null, tagUndPartner(x).map((teil) => teil && h('div', null, teil))), h('div.ux', null, anfrageKnopf(x)))), hypeKarte(x, '.eng'), ertragKarte(x), rangKarte(7)));
   }
@@ -333,7 +334,23 @@
   function showmatches() {
     const x = showStand();
     if (!x) return karte('', t('Showmatches'), null, h('p.leer', null, t('Nobody is available for that right now.')));
-    return (ansicht === 'b' ? plakat : planer)(x);
+    if (z.absage != null && !(x.e && x.e.id === z.absage && R.absagbar(C(), x.e))) z.absage = null;
+    return z.absage != null ? h('div.pa', null, gegnerKarte(x), h('div.mi', null, absageKarte(x.e)), h('div.re', null, ertragKarte(x), rangKarte(11))) : (ansicht === 'b' ? plakat : planer)(x);
+  }
+  // Calling off: every reason with its price.
+  function absageKarte(e) {
+    const name = namen(e.gegner), gruende = [
+      ['krank', 'I am ill', (x) => (x.gelogen ? t('You were ill not long ago. Nobody believes that again so soon.') : t('Most fans understand that. It does not work again for {n} days.', { n: zahl(R.KRANK.pause) }))],
+      ['turnier', 'The tournament comes first', (x) => (x ? t('Your fans understand that. {name} accepts less often for {n} days.', { name, n: zahl(x.sauer) }) : t('Only possible in the two weeks before a tournament.'))],
+      ['technik', 'Technical problems', () => t('It can happen, but some fans are annoyed.')],
+      ['lust', 'I do not feel like it', (x) => t('{name} takes that personally. Rivalry +{n}.', { name, n: zahl(Math.round(x.streit * 4)) })],
+    ];
+    return karte('ab-ka', t('Call off the showmatch'), datum(e.tag), h('p.ge', null, t('against {name}', { name })), h('div.lb', null, t('Why do you call it off?')),
+      h('div.ab-li', null, gruende.map(([k, text, folge]) => {
+        const x = R.absage(C(), rl(), k);
+        return h('button.ze', { 'data-f': `absage-${k}`, disabled: !x || imMatch(), onclick: einzeln(() => tu({ art: 'weg', id: e.id, warum: k })) }, h('span', null, h('b', null, t(text)), h('small', null, folge(x))),
+          x && h('span.r', null, h(x.ab ? 'b.ab' : 'b.gut', { dir: 'ltr' }, x.ab ? `−${kurz(x.ab)}` : '0'), h('small', null, t('Followers'))));
+      })), h('button.bt.haupt', { 'data-f': 'absage-nein', onclick: () => { z.absage = null; zeichne(); } }, t('Play after all')));
   }
   const umschalter = () => h('div.um', { role: 'group', 'aria-label': t('View') }, [['a', t('Planner')], ['b', t('Poster')]].map(([k, text]) => h('button', { ...dran(ansicht === k), onclick: () => { ansicht = k; try { localStorage.setItem('rlhu-showmatch', k); } catch { /* then only until the next start */ } zeichne(); } }, text)));
 
@@ -454,6 +471,24 @@
     return fx && fx.rlhu != null ? Object.values(seiten).map((s) => s.partieName(fx)).find(Boolean) || null : null;
   }
   huelle('compOf', (alt, fx) => { const name = partieName(fx); return name ? { name, kind: 'duel' } : alt(); });
+  // Where players meet, both sides carry their names, with the logo of the club. The hub always asks first which side of a match I am (sideOf)
+  // and right after that for the other club (teamById). My own side comes from mySideTeam.
+  if (['sideOf', 'teamById', 'mySideTeam'].every((name) => typeof window[name] === 'function')) {
+    let gefragt = null;
+    const umbenannt = (team, fx) => { const neu = team && R.seitenName(C(), fx, team.id); return neu ? { ...team, ...neu } : team; };
+    huelle('sideOf', (alt, fx) => { gefragt = fx || null; return alt(); });
+    huelle('teamById', (alt, id) => {
+      const fx = gefragt;
+      gefragt = null; // only for the very next question
+      if (id && id.fx) return umbenannt(alt(id.club), id.fx);
+      return fx && id !== C().userTeamId && [fx.homeId, fx.awayId].includes(id) ? umbenannt(alt(), fx) : alt();
+    });
+    huelle('mySideTeam', (alt, fx) => { const team = umbenannt(alt(), fx); gefragt = fx || null; return team; });
+    // These only search through the matches.
+    for (const name of ['nextUserFixture', 'nextFixture', 'matchToday']) if (typeof window[name] === 'function') huelle(name, (alt) => { const r = alt(); gefragt = null; return r; });
+    // The list of "Sim to this date" only keeps the club.
+    if (typeof window.simResult === 'function') huelle('simResult', (alt, fx) => { const r = alt(); return r && R.seitenName(C(), fx, r.oppId) ? { ...r, oppId: { club: r.oppId, fx } } : r; });
+  }
   // The hub assumes the club's starting three. In our matches the line-up is in the fixture.
   let gezeigt = null;
   const waehrend = (name, welche) => huelle(name, (alt) => { const f = welche(); gezeigt = partieName(f) ? f : null; try { return alt(); } finally { gezeigt = null; } });

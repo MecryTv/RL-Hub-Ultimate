@@ -141,7 +141,7 @@ test('invalid requests are refused and change nothing', () => {
   assert.equal(x.tu({ art: 'scrim', club: 13, tag: '2028-03-01', bo: 5, fokus: 'team' }).ok, false, 'before the first opening');
   x.tu({ art: 'start' });
   const gut = { art: 'scrim', club: 13, tag: '2028-03-01', bo: 5, fokus: 'team' }, show = { art: 'show', ids: [30], partner: null, tag: '2028-03-01', bo: 7 };
-  for (const falsch of [{ ...gut, club: 10 }, { ...gut, club: MEIN }, { ...gut, club: 16 }, { ...gut, bo: 4 }, { ...gut, fokus: 'x' }, { ...gut, tag: '2028-03-04' }, { ...gut, tag: 'x' }, { ...show, ids: [5] }, { ...show, ids: [40] }, { ...show, ids: [30, 31] }, { ...show, ids: [] }, { ...show, bo: 3 }, { ...show, ids: [30, 33], partner: 6 }, { ...show, ids: [30, 31], partner: 20 }, { art: 'weg', id: 99 }, { art: 'hype', id: 1, was: 'ank' }, { art: 'quatsch' }]) {
+  for (const falsch of [{ ...gut, club: 10 }, { ...gut, club: MEIN }, { ...gut, club: 16 }, { ...gut, bo: 4 }, { ...gut, fokus: 'x' }, { ...gut, tag: '2028-03-04' }, { ...gut, tag: 'x' }, { ...show, ids: [5] }, { ...show, ids: [40] }, { ...show, ids: [30, 31] }, { ...show, ids: [] }, { ...show, bo: 4 }, { ...show, ids: [30, 33], partner: 6 }, { ...show, ids: [30, 31], partner: 20 }, { art: 'weg', id: 99 }, { art: 'hype', id: 1, was: 'ank' }, { art: 'quatsch' }]) {
     const a = x.tu(falsch);
     assert.equal(a.ok, false, JSON.stringify(falsch));
     assert.ok(typeof a.error === 'string' && a.error);
@@ -260,7 +260,8 @@ test('withdrawing is free, cancelling costs something, not possible on the day i
   x.tu({ art: 'weg', id: b.id });
   assert.equal(x.s.rlhu.strafe[13], '2028-03-25');
   const vorher = spieler(x.s, ICH).followers;
-  x.tu({ art: 'weg', id: c.id });
+  assert.equal(x.tu({ art: 'weg', id: c.id }).ok, false, 'a showmatch needs a reason');
+  x.tu({ art: 'weg', id: c.id, warum: 'technik' });
   assert.equal(spieler(x.s, ICH).followers, Math.round(vorher * 0.99));
   assert.equal(x.s.fixtures.some((f) => f.rlhu), false);
   const d = sicher(x, { art: 'scrim', club: 14, tag: '2028-02-26', bo: 5, fokus: 'team' });
@@ -961,4 +962,79 @@ test('a fault in one part does not keep the others from noticing a new club', ()
   assert.equal(x.s.rlhu.clubId, 13);
   assert.ok(!x.s.rlhu.team.ziel.clubs.includes(99), 'the analyst starts again');
   assert.ok(x.logs.length > 0);
+});
+
+// ---- Showmatch: names, best of 3, calling off ----
+const verabredet = (aktion = {}, aenderung) => {
+  const x = start(aenderung);
+  x.tu({ art: 'start' });
+  ohnePartner(x);
+  x.s.fixtures = [];
+  const e = sicher(x, { art: 'show', ids: [31], partner: null, tag: '2028-02-26', bo: 3, ...aktion });
+  while (e.st === 'waiting') x.weiter();
+  assert.equal(e.st, 'accepted');
+  return { ...x, e, fx: () => x.s.fixtures.find((f) => f.rlhu === e.id) };
+};
+
+test('a showmatch can be a best of 3', () => {
+  const x = verabredet();
+  assert.equal(x.fx().bestOf, 3);
+  assert.equal(x.tu({ art: 'show', ids: [33], partner: null, tag: '2028-03-01', bo: 1 }).ok, false);
+});
+
+test('a showmatch can be called off with a reason, also on the day itself until the first game', () => {
+  const folgen = {};
+  for (const warum of ['krank', 'turnier', 'technik', 'lust']) {
+    const x = verabredet(), vorher = spieler(x.s, ICH).followers, rivale = x.s.rlhu.extra[31] || 0, chance = R.showChance(x.s, x.s.rlhu, [31], null);
+    while (x.s.currentDate < x.e.tag) x.weiter();
+    assert.ok(x.fx());
+    assert.equal(x.tu({ art: 'weg', id: x.e.id }).ok, false);
+    assert.equal(x.tu({ art: 'weg', id: x.e.id, warum: 'faul' }).ok, false);
+    assert.deepEqual(x.tu({ art: 'weg', id: x.e.id, warum }), { ok: true });
+    assert.equal(x.e.st, 'cancelled');
+    assert.equal(x.fx(), undefined);
+    assert.equal(x.tu({ art: 'weg', id: x.e.id, warum }).ok, false, 'only once');
+    assert.equal(x.s.inbox.filter((m) => /31|A2/.test(m.title)).length >= 1, true);
+    folgen[warum] = [vorher - spieler(x.s, ICH).followers, (x.s.rlhu.extra[31] || 0) - rivale > 0, R.showChance(x.s, x.s.rlhu, [31], null) - chance];
+    assert.deepEqual(x.weiter(), { stopped: 'day' }, 'the day goes on');
+    assert.deepEqual(x.logs, []);
+  }
+  assert.ok(folgen.krank[0] > 0 && folgen.krank[0] < folgen.technik[0] && folgen.technik[0] < folgen.lust[0]);
+  assert.deepEqual([folgen.turnier[0], folgen.turnier[2]], [0, -10]);
+  assert.deepEqual(Object.values(folgen).map((f) => f[1]), [false, false, false, true], 'only no reason at all heats up the rivalry');
+});
+
+test('a showmatch that has begun cannot be called off, a scrim not on its day', () => {
+  const x = verabredet();
+  while (x.s.currentDate < x.e.tag) x.weiter();
+  x.s.pendingMatch = x.fx().id;
+  assert.equal(x.tu({ art: 'weg', id: x.e.id, warum: 'technik' }).ok, false);
+  x.s.pendingMatch = null;
+  x.engine.applyUserResult(x.s, x.fx(), { wir: true }, x.rand);
+  assert.equal(x.fx().games.length, 1);
+  assert.equal(x.tu({ art: 'weg', id: x.e.id, warum: 'technik' }).ok, false);
+});
+
+test('the score bug names the players in a showmatch and keeps the logos of the clubs', () => {
+  const x = verabredet({ ids: [30, 31], partner: 6, tag: '2028-02-27' }), team = (id) => ({ abbrev: 'CLB', name: `Club ${id}`, logoPath: `${id}.png`, wins: 0 });
+  x.scorebug.seiten = (fx) => ({ left: team(MEIN), right: team(fx.awayId) });
+  const spec = (fx) => x.scorebug.specFor({ state: x.s, fx });
+  const a = spec(x.fx());
+  assert.deepEqual([a.left.name, a.left.logoPath, a.right.name, a.right.abbrev, a.right.logoPath], ['Ich & Sechs', `${MEIN}.png`, 'A1 & A2', 'A1A2', '10.png']);
+  assert.equal(spec({ bestOf: 5, homeId: MEIN, awayId: 10, eventId: 204 }).right.name, 'Club 10');
+});
+
+test('the game gets the names of the players, and everything else stays as the hub sends it', () => {
+  const x = verabredet(), fx = x.fx(), send = (...befehle) => { x.rcon.send(befehle, { timeoutMs: 5 }); return x.rcon.gesendet.at(-1); };
+  assert.deepEqual(send('rcon_refresh_allowed', 'rlcareer_replay_name "Chamäleons vs Adler - Showmatch - Game 1"', `rlcareer_arm ${fx.id} size=1`, 'rlcareer_watch_match "Chamäleons;Adler" play'),
+    [['rcon_refresh_allowed', 'rlcareer_replay_name "Ich vs A2 - Showmatch - Game 1"', `rlcareer_arm ${fx.id} size=1`, 'rlcareer_watch_match "Ich;A2" play'], { timeoutMs: 5 }]);
+  assert.equal(send('rlcareer_set_teams "Chamäleons;Adler;200;310"', `rlcareer_arm ${fx.id}`)[0][0], 'rlcareer_set_teams "Ich;A2;200;310"');
+  spieler(x.s, 31).name = 'A";quit $1';
+  assert.equal(send('rlcareer_watch_match "Chamäleons;Adler" play', `rlcareer_arm ${fx.id}`)[0][0], 'rlcareer_watch_match "Ich;A  quit $1" play');
+  const fremd = ['rlcareer_watch_match "Chamäleons;Adler" play', 'rlcareer_arm 99'];
+  assert.deepEqual(send(...fremd)[0], fremd);
+  assert.deepEqual(send('rlcareer_locker')[0], ['rlcareer_locker']);
+  x.rcon.send(null);
+  assert.equal(x.rcon.gesendet.at(-1)[0], null);
+  assert.deepEqual(x.logs, []);
 });
