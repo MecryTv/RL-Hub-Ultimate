@@ -192,3 +192,24 @@ test('the second click of a double click picks nobody', async () => {
   await pause();
   assert.equal(x.alleVon('.rlhu-u-ma-waehlbar').length, 4);
 });
+
+test('a screen reader hears the queue, whose turn it is, the teams and the result', async () => {
+  const x = await mans();
+  x.m.tab[ICH][2][0] = 2000;
+  await x.neu();
+  assert.equal(x.ansage(), '', 'nothing by itself when the page is opened');
+  await x.klick('los');
+  await warte(() => x.alleVon('.rlhu-u-ma-waehlbar').length > 0);
+  await x.klick(x.alleVon('.rlhu-u-ma-waehlbar')[0].dataset.f);
+  await warte(() => !!x.m.offen);
+  await pause();
+  const muster = [/^6 of 6 are here$/, /^You are captain, your turn Pick one player\.$/, / is picking$/, /^The teams are set\. Team Blue: Ich, .+\. Team Orange: .+\.$/];
+  assert.equal(x.gehoert.length, muster.length, x.gehoert.join(' | '));
+  muster.forEach((m, i) => assert.match(x.gehoert[i], m));
+  await x.klick('sim');
+  assert.equal(x.ansage(), '6 Mans: Won 2:0');
+  await x.neu();
+  assert.equal(x.gehoert.length, muster.length + 1, 'drawing again says nothing new');
+  await x.klick('Scrims');
+  assert.equal(x.ansage(), '', 'quiet again on another page');
+});

@@ -90,9 +90,15 @@
     try { S = await window.hub.simMyMatch(id, { chain: false }); } finally { laeuft = false; }
     window.render();
   }
+  // What changes by itself on a page (queue, picks, draw) and how a match ended, for screen readers. Stands outside of the hub's page, because only a
+  // place that stays is read out. sage() is called while drawing, so the same text again says nothing new.
+  const ansage = h('div.ansage', { role: 'status' });
+  if (document.body) document.body.append(ansage);
+  const sage = (...teile) => { const text = teile.filter(Boolean).join(' '); ansage.lang = sprache(); if (ansage.textContent !== text) ansage.textContent = text; };
+
   // Pages in files of their own. Each gets the tools of this tab and gives back titel, seite(), stand() for the head, aus() when it is left and partieName(fx).
-  const seiten = Object.fromEntries(Object.entries(fremde).map(([k, [f, M]]) => [k, f({ R, M, ...bausteine, icon, foto, logo, karte, prozent, datum, C, rl, heute, spieler, club, tu, frei: () => !laeuft && !imMatch(), zeichne: () => zeichne(), imMatch, spielen, simulieren, sichtbar: () => z.seite === k && unserTab() && !!wurzel() })]));
-  const gehZu = (k) => { if (k !== z.seite && seiten[z.seite]) seiten[z.seite].aus(); z.seite = k; zeichne(); };
+  const seiten = Object.fromEntries(Object.entries(fremde).map(([k, [f, M]]) => [k, f({ R, M, ...bausteine, icon, foto, logo, karte, prozent, datum, C, rl, heute, spieler, club, tu, sage, frei: () => !laeuft && !imMatch(), zeichne: () => zeichne(), imMatch, spielen, simulieren, sichtbar: () => z.seite === k && unserTab() && !!wurzel() })]));
+  const gehZu = (k) => { if (k !== z.seite) { sage(); if (seiten[z.seite]) seiten[z.seite].aus(); } z.seite = k; zeichne(); };
 
   // ---- Season bar ----
   function leiste() {
@@ -458,7 +464,7 @@
         knopf.className = tab === TAB ? 'active' : '';
         nav.append(knopf);
       }
-      if (unserTab()) zeichne(); else if (seiten[z.seite]) seiten[z.seite].aus();
+      if (unserTab()) zeichne(); else { sage(); if (seiten[z.seite]) seiten[z.seite].aus(); }
     } catch (e) { console.error('[RL Hub Ultimate] Ultimate tab', e); }
     return r;
   });

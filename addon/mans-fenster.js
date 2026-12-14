@@ -1,7 +1,7 @@
 (w) => {
   // The page "Mans" in the tab "Ultimate". w are the tools of ultimate-fenster.js, M the rules (mans.js).
   // Until the teams stand everything only happens here: the queue fills up and the captains pick. Then the round becomes a match of the hub.
-  const { R, M, t, h, einzeln, zahl, geld, datum, reihe, prozent, sprache, svg, bild, icon, foto, logo, karte, C, rl, heute, spieler, club, tu, frei, zeichne, imMatch, sichtbar, spielen, simulieren } = w;
+  const { R, M, t, h, einzeln, zahl, geld, datum, reihe, prozent, sprache, svg, bild, icon, foto, logo, karte, C, rl, heute, spieler, club, tu, sage, frei, zeichne, imMatch, sichtbar, spielen, simulieren } = w;
   const MODUS = { 1: 'One against one', 2: 'Two against two', 3: 'Three against three' };
   const RUHIG = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ui = { n: 3, phase: 'frei', leute: [], da: 0, zug: 0, meine: [], gelesen: null, sig: null, versucht: null };
@@ -160,6 +160,7 @@
   }
   function warteschlange() {
     const { n, leute, da } = ui;
+    if (da === 1 || da === leute.length) sage(t('{n} of {m} are here', { n: zahl(da), m: zahl(leute.length) })); // not with every single one
     return [titel(t('{n} of {m} are here', { n: zahl(da), m: zahl(leute.length) }), t('It starts in a moment.')),
       h(`div.ma-warte.ma-n${n}`, null, leute.map((p, i) => sitz(i < da ? p.id : null, n, { neu: i === da - 1 && i > 0 }))),
       h('div.ma-kn', null, knopf('bt.ma-zweit', 'raus', () => { aus(); zeichne(); }, t('Leave the queue')))];
@@ -167,11 +168,13 @@
   function waehlen() {
     const { n } = ui, x = wahl(), drehen = x.teams[1].some((p) => p.id === ich()), [blau, orange] = (drehen ? x.teams.slice().reverse() : x.teams).map((l) => l.map((p) => p.id)), reihen = M.REIHE[n];
     const zwei = x.selbst && reihen[x.zug] === reihen[x.zug + 1];
+    if (x.selbst) sage(t('You are captain, your turn'), t(zwei ? 'Pick two players.' : 'Pick one player.')); else if (x.dran != null && x.teams[x.dran].length) sage(t('{name} is picking', { name: name(x.teams[x.dran][0].id) }));
     return [x.selbst ? titel(t('You are captain, your turn'), t(zwei ? 'Pick two players.' : 'Pick one player.')) : titel(x.dran == null ? t('The teams are set') : t('{name} is picking', { name: x.teams[x.dran].length ? name(x.teams[x.dran][0].id) : '' }), t('The captains put the teams together.')),
       h(`div.ma-ma.ma-n${n}.ma-mitpool`, null, team(0, blau, n, {}), h('div.ma-pool', null, x.frei.map((p) => sitz(p.id, n, { waehlen: x.selbst }))), team(1, orange, n, {})), h('div.ma-kn', null, knopf('bt.ma-zweit', 'raus', () => { aus(); zeichne(); }, t('Leave the queue')))];
   }
   function bereit() {
     const { n, teams } = m().offen, fx = partie(), laeuft = imMatch(), z = m().tab[ich()][n - 1], schnitt = teams.map((l) => l.reduce((x, id) => x + mmr(id, n), 0) / n), erwartet = M.erwartet(schnitt[0], schnitt[1]), angefangen = !!fx && fx.games.length > 0;
+    if (!laeuft && !angefangen) sage(`${t('The teams are set')}.`, teams.map((l, i) => `${t(i ? 'Team Orange' : 'Team Blue')}: ${reihe(...l.map(name))}.`).join(' '));
     // The real chance comes from how good both teams are. What a win brings comes from the MMR.
     const gut = teams.map((l) => l.reduce((x, id) => x + (spieler(id) ? M.kraft(spieler(id)) : 0), 0) / n), chance = M.siegchance(gut[0], gut[1]);
     const mitte = laeuft ? h('div.ma-er.ma-vs', null, angefangen ? h('strong', null, staende(fx.homeWins, fx.awayWins)) : h('strong', null, 'VS'), h('i.ma-la', { 'aria-hidden': 'true' }))
@@ -185,6 +188,7 @@
   function ergebnis() {
     const e = m().ergebnis, gewonnen = e.wir > e.sie, weg = () => { ui.gelesen = gelesen(); ui.n = e.n; };
     const o = { alt: e.vorher, d: e.d, mvp: e.mvp };
+    sage(`${modus(e.n)}:`, t(gewonnen ? 'Won' : 'Lost'), `${e.wir}:${e.sie}`);
     return [titel(t('{mode}, round {n} of {m}', { mode: modus(e.n), n: zahl(e.runde), m: zahl(M.RUNDEN) }), [t(e.selbst ? '{n} XP for you.' : '{n} XP for you, simulated counts half.', { n: zahl(e.xp) }), e.rivale && t('Rivalry with {name} +1.', { name: e.rivale })].filter(Boolean).join(' ')),
       h(`div.ma-ma.ma-n${e.n}`, null, team(0, e.teams[0], e.n, o), h('div.ma-er', null, h(gewonnen ? 'b.gut' : 'b.ma-ab', null, t(gewonnen ? 'Won' : 'Lost')), h('strong', null, staende(e.wir, e.sie)), h('ul', null, e.spiele.map(([a, b], i) => h('li', null, t('Game {n}', { n: zahl(i + 1) }), staende(a, b))))), team(1, e.teams[1], e.n, o)),
       h('div.ma-kn', null, !zu() && knopf('bt.haupt', 'los', einzeln(() => { weg(); suchen(); }), t('Next round')), knopf('bt.ma-zweit', 'schluss', einzeln(() => { weg(); zeichne(); }), t('Done for today')))];

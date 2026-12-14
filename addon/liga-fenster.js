@@ -1,7 +1,7 @@
 (w) => {
   // The page "League" in the tab "Ultimate": overview, groups, bracket and draw. w are the tools of ultimate-fenster.js, M the rules (liga.js).
   // Decides nothing: draws and results are in the save, the draw is only shown once more, club by club.
-  const { R, M: L, t, h, einzeln, zahl, geld, datum, reihe, prozent, sprache, svg, icon, foto, logo, karte, C, rl, heute, spieler, club, tu, frei, zeichne, imMatch, sichtbar, spielen, simulieren } = w;
+  const { R, M: L, t, h, einzeln, zahl, geld, datum, reihe, prozent, sprache, svg, icon, foto, logo, karte, C, rl, heute, spieler, club, tu, sage, frei, zeichne, imMatch, sichtbar, spielen, simulieren } = w;
   const BUCH = 'ABCD', TITEL = { meister: ['Champion', 'gold'], finalist: ['Finalist', 'silber'], mvp: ['Best player of the season', 'lila'], tore: ['Top scorer', 'rot'], vorlagen: ['Most assists', 'blau'], paraden: ['Most saves', 'gruen'], ungeschlagen: ['Unbeaten', 'weiss'] };
   const ANSICHT = { uebersicht: 'Overview', gruppen: 'Groups', baum: 'Bracket', los: 'Draw' };
   const RUHIG = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -70,6 +70,7 @@
   const paarungen = (k) => { const g = D().g[gruppe()]; return (L.spielplan(g.length)[k] || []).map(([a, b]) => [g[a], g[b]]); };
   function nachDemSpiel() {
     const e = l().ergebnis, sieg = e.wir > e.sie, istKo = e.art === 'ko', finale = istKo && e.n === 3, weiter = () => { ui.gelesen = gelesen(); zeichne(); };
+    sage(`${istKo ? runde(e.n) : t('Matchday {n}', { n: zahl(e.n + 1) })}:`, t(sieg ? 'Won' : 'Lost'), `${e.wir}:${e.sie}`);
     return [ti(istKo ? runde(e.n) : t('Matchday {n}', { n: zahl(e.n + 1) }), finale ? t(sieg ? 'You are champions' : 'You lost the final') : istKo ? (sieg ? t('Into the next round') : t('Out in: {round}', { round: runde(e.n) })) : t(sieg ? 'Won' : 'Lost'), sieg ? '.gut' : '.li-ab'),
       h('div.li-vs.li-erg', null, seiteVon(mein(), true), h('div.li-mi', null, h('strong', null, stand(e.wir, e.sie)), e.punkte != null && h('p', null, t('{n} points', { n: iso(`+${e.punkte}`) }))), seiteVon(e.gegner, true)),
       h('p.li-hi', null, e.ich && t('You: goals {a}, assists {b}, saves {c}', { a: zahl(e.ich[1]), b: zahl(e.ich[2]), c: zahl(e.ich[3]) }), e.ich && h('br'), e.mvp != null && t('Best player: {name}', { name: (spieler(e.mvp) || { name: '?' }).name }), istKo && !finale && !sieg && [h('br'), t('The bracket goes on without you. The final is on {date}.', { date: datum(l().termine.ko[3]) })]),
@@ -212,6 +213,7 @@
     const n = Math.min(ui.n, f.length), ende = n === f.length, jetzt = n ? f[n - 1] : null, i = f.findIndex(([id]) => id === mein()), gezogen = i >= 0 && i < n, topf = erste && !ende ? Math.floor(n / L.GRUPPEN) : null;
     const starte = () => { aus(); if (RUHIG()) { fertig(); return; } ui.n = 0; ziehen(); };
     const uns = !gezogen ? '' : erste ? t('Your group: {x}', { x: BUCH[f[i][1]] }) : n > (i ^ 1) ? t('Your opponent: {name}', { name: club(f[i ^ 1][0]).name }) : '';
+    if (ui.laeuft || ende) sage(uns);
     const links = [h('h3', null, h('span', null, t(erste ? 'Draw of the groups' : 'Draw of the bracket'))), h('p.li-hd', null, t(erste ? 'Every group gets one club out of every pot.' : 'Winners meet a fourth, seconds meet a third. Never two clubs of the same group.')),
       h(`div.li-ku${jetzt && jetzt[0] === mein() ? '.li-kich' : ''}`, null, jetzt ? wappen(jetzt[0], '.li-gross') : h('span.li-frage', null, '?')), h('h2', null, jetzt ? club(jetzt[0]).name : ''), h('p.li-wo', null, jetzt ? reihe(gebietName(jetzt[0]), erste && t('Group {x}', { x: BUCH[jetzt[1]] })) : ''), h('p.li-uns', null, uns),
       h('div.li-kn', null, ende ? [knopf('bt.haupt', 'fertig', gehe('uebersicht'), t('Go on')), knopf('bt.li-zweit', 'nochmal', starte, t('Watch again'))] : ui.laeuft ? knopf('bt.li-zweit', 'ueberspringen', einzeln(fertig), t('Skip')) : knopf('bt.haupt', 'ziehen', starte, t('Start the draw')))];

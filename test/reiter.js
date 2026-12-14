@@ -12,7 +12,7 @@ async function reiter({ sprache = 'en', ruhig = true, aenderung } = {}) {
   x.rufe.sprache = sprache;
   assert.deepEqual(x.tu({ art: 'start' }), { ok: true });
   ohnePartner(x);
-  const fehler = [], meldungen = [], aktionen = [], wurzel = Object.assign(new El('div'), { clientWidth: 1868, clientHeight: 800 }), nav = new El('div');
+  const fehler = [], meldungen = [], aktionen = [], wurzel = Object.assign(new El('div'), { clientWidth: 1868, clientHeight: 800 }), nav = new El('div'), body = new El('body');
   const daten = () => ({ ok: true, version: '0.2.0', saveId: 'a', career: structuredClone(x.s) });
   const alleVon = (wahl) => wurzel.alle().slice(1).filter((e) => (wahl === 'button,select' ? ['button', 'select'].includes(e.tag) : e.passt(wahl)));
   wurzel.querySelectorAll = alleVon;
@@ -30,7 +30,7 @@ async function reiter({ sprache = 'en', ruhig = true, aenderung } = {}) {
       simMyMatch: async (id, wie) => { assert.deepEqual({ ...wie }, { chain: false }); simuliere(id); return daten(); }, playMatch: async (id) => { x.s.pendingMatch = id; }, getState: async () => daten(),
     },
     DOMParser: class { parseFromString() { return { documentElement: new El('svg') }; } },
-    document: { get activeElement() { return El.fokus; }, createElement: (tag) => new El(tag), querySelector: (wahl) => (wahl === '.rlhu-u-ult' ? wurzel : wahl.startsWith('.topbar') ? nav : null) },
+    document: { body, get activeElement() { return El.fokus; }, createElement: (tag) => new El(tag), querySelector: (wahl) => (wahl === '.rlhu-u-ult' ? wurzel : wahl.startsWith('.topbar') ? nav : null) },
   };
   w.window = w;
   El.fokus = null;
@@ -38,9 +38,13 @@ async function reiter({ sprache = 'en', ruhig = true, aenderung } = {}) {
   const { skripte } = fensterTeile(path.join(__dirname, '..', 'addon'), {});
   for (const teil of ['__rlhuPartie', '__rlhuUltimate']) vm.runInContext(skripte.find((s) => s.includes(teil)), w);
   await pause();
+  // Everything a screen reader would have read out, in order
+  const ansage = body.kinder.find((k) => k.attr.role === 'status'), gehoert = [];
+  let gesagt = '';
+  Object.defineProperty(ansage, 'textContent', { get: () => gesagt, set: (text) => { gesagt = text; if (text) gehoert.push(text); } });
   const knopf = (text) => { const k = alleVon('button,select').find((e) => e.dataset.f === text || e.textContent.includes(text)); assert.ok(k, `button ${text} in ${wurzel.textContent.slice(0, 600)}`); return k; };
   return {
-    ...x, w, fehler, meldungen, aktionen, wurzel, knopf, alleVon, text: () => wurzel.textContent, hat: (rolle) => alleVon(`[data-f="${rolle}"]`).length > 0,
+    ...x, w, fehler, meldungen, aktionen, wurzel, knopf, alleVon, gehoert, ansage: () => gesagt, text: () => wurzel.textContent, hat: (rolle) => alleVon(`[data-f="${rolle}"]`).length > 0,
     klick: async (text) => { const k = knopf(text); El.fokus = k; k.klick(); await pause(); },
     neu: async () => { w.S = daten(); w.render(); await pause(); },
   };

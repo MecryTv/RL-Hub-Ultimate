@@ -82,3 +82,7 @@ test('no text of the channel contains Y as a name or YouTube', () => {
     }
   }
 });
+
+test('Arabic: a plus stays in front of its number', () => {
+  for (const [k, v] of Object.entries(worte)) if (/[\u0600-\u06ff]/.test(v.ar)) assert.doesNotMatch(v.ar, /(?<!\u2066)\+(\{|\d)/, k);
+});

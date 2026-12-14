@@ -194,6 +194,8 @@ div.rlhu-u-ab:not(.rlhu-u-hi) { display: flex; flex-direction: column; justify-c
 .rlhu-u-zw > div { display: flex; flex-direction: column; min-height: 0; }
 .rlhu-u-ge { font-size: 19px; font-weight: 800; line-height: 1.25; margin-top: 12px !important; }
 .rlhu-u-ux { margin-top: 12px !important; display: grid; gap: 6px; }
+/* Only for screen readers */
+.rlhu-u-ansage { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; pointer-events: none; }
 /* Calling off a showmatch */
 .rlhu-u-ab-li { display: grid; gap: 2px; margin-bottom: 16px !important; }
 .rlhu-u-ab-li button:disabled { opacity: 0.5; cursor: default; }

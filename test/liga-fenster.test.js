@@ -279,3 +279,19 @@ test('a page that fails leaves the other pages reachable', async () => {
   await x.klick('Scrims');
   assert.match(x.text(), /Ask for a scrim/);
 });
+
+test('a screen reader hears my place in the draw and the result of my match', async () => {
+  const x = await liga({ tag: '2028-01-25' });
+  x.weiter();
+  await x.neu();
+  await x.klick('zum-los');
+  assert.equal(x.ansage(), '');
+  await x.klick('ziehen');
+  assert.match(x.ansage(), /^Your group: [ABCD]$/);
+  await x.klick('fertig');
+  for (let i = 0; i < 60 && !x.partie(); i++) x.weiter();
+  await x.neu();
+  await x.klick('sim');
+  assert.match(x.ansage(), /Matchday 1: Won 3:0/);
+  assert.deepEqual(x.fehler, []);
+});
