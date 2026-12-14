@@ -20,7 +20,14 @@
   // Prepared by this version of ultimate.js, in this version of the hub?
   const fertig = (s) => !!(s && s.career && s.career.rlhu && s.career.rlhu.hub === s.version && s.career.rlhu.v === R.STAND && s.career.rlhu.sponsor && s.career.rlhu.clubId === s.career.userTeamId);
   // For the page about showmatches: which partners could present one on this day, with their names
-  window.__rlhuSponsoren = { preis: -X.PUNKTE.showweg, praesentierbar: (tag) => { if (!fertig(S)) return []; X.kenne(rl()); return X.praesentierbar(rl(), tag).map((k) => [k, name(k)]); } };
+  // and for the calendars of the hub: the days I am away for a job, with the name of the brand.
+  function auftragsTage() {
+    const tage = {}, a = ich().absence, z = sp().termin, o = z && (C().mediaOffers || []).find((y) => y.id === z.id);
+    if (a && a.media) for (let d = heute(); d <= a.until; d = R.plusTage(d, 1)) if (R.fehlt(a, d)) tage[d] = a.brand || t('Job');
+    if (o) for (const d of X.tage(C(), o, z.ab)) tage[d] = z.n;
+    return tage;
+  }
+  window.__rlhuSponsoren = { preis: -X.PUNKTE.showweg, auftragsTage: () => (fertig(S) ? auftragsTage() : {}), praesentierbar: (tag) => { if (!fertig(S)) return []; X.kenne(rl()); return X.praesentierbar(rl(), tag).map((k) => [k, name(k)]); } };
 
   const ICON = { post: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>', tun: '<path d="M7 5l12 7-12 7z"/>', ok: '<path d="M5 12l5 5 9-10"/>', zurueck: '<path d="m14 6-6 6 6 6"/>' };
   const icon = (was) => { const el = svg(ICON[was], '0 0 24 24'); el.setAttribute('class', `${VOR}ic`); return el; };

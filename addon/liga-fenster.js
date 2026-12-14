@@ -97,7 +97,7 @@
     if (x.neu && x.neu === x.tag && x.ko < 4) return h('div.li-en', null, pokal(), h('h2', null, t('The league is already running')), h('p', null, t('Matchdays your group has already played: {n}. From now on you are there.', { n: zahl(x.neu) })), h('div.li-kn', null, knopf('bt.haupt', 'neu', () => tu({ art: 'liga-gesehen', was: 'neu' }), t('Go on')), knopf('bt.li-zweit', 'zum-los', gehe('los'), t('See the draw'))));
     if (!d.g) return ansagen(t('Draw of the groups'), datum(los1));
     if (!x.tag && !x.gesehen.los1) return ansagen(t('Draw of the groups'), t('Every group gets one club out of every pot.'), knopf('bt.haupt', 'zum-los', gehe('los'), t('See the draw')));
-    // Opened for the first time after the final: nothing of it was mine.
+    // The league came into the career after the final: nothing of it was mine.
     if (x.zuSpaet) return ansagen(t('This league is already over'), danach(), knopf('bt.li-zweit', 'zum-baum', gehe('baum'), t('Bracket')));
     if (x.ko === 4) return saisonEnde();
     if (d.baum) {
@@ -123,7 +123,7 @@
     if (feld) {
       const liste = L.beste(x.st, feld), n = (id) => (x.st[id] ? x.st[id][feld] : 0), vorn = liste[0] === ich, zeige = [liste[0], vorn ? liste[1] : ich].filter((id) => id != null).map((id) => [id, n(id)]);
       if (hat) return { art: 'deins', text: t('Yours'), zeige };
-      if (aus && vorn) return { art: 'weg', text: t('Not possible anymore'), zeige }; // first visit after the groups, there are no titles for them then
+      if (aus && vorn) return { art: 'weg', text: t('Not possible anymore'), zeige }; // the league came into the career after the groups, there are no titles for them then
       if (aus && liste.length) return { ...von((spieler(liste[0]) || { name: '?' }).name), zeige };
       return vorn ? { art: 'fuehrt', text: t('You lead'), zeige } : { art: 'offen', text: liste.length ? t('{n} behind', { n: zahl(n(liste[0]) - n(ich)) }) : t('Still possible'), zeige: liste.length ? zeige : [] };
     }
@@ -240,10 +240,11 @@
       eigen && h('div.seg.li-dw', { role: 'group', 'aria-label': t('Division {n}', { n: '' }) }, x.div.map((_, i) => knopf('li-an', `div-${i}`, () => { ui.div = i; zeichne(); }, zahl(i + 1), { 'aria-pressed': ui.div === i ? 'true' : 'false', 'aria-label': t('Division {n}', { n: zahl(i + 1) }) }))));
   }
   function seite() {
+    if (!(l() && l().termine) && !R.meinClub(C())) return karte('', t('League'), null, h('p.leer', null, t('You have no club at the moment.')));
     if (!l()) {
-      if (!R.meinClub(C())) return karte('', t('League'), null, h('p.leer', null, t('You have no club at the moment.')));
       const versuch = `${S.saveId}|${heute()}`, neu = ui.versucht !== versuch;
-      if (neu && frei()) { ui.versucht = versuch; tu({ art: 'liga' }); }
+      // The league is there by itself. Only a career that has not gone on since the update has to be brought up to date.
+      if (neu && frei()) { ui.versucht = versuch; tu({ art: 'start' }); }
       return karte('', t('League'), null, h('p.leer', null, t(neu ? 'Getting everything ready...' : 'This page could not be shown. The rest of the hub is not affected.')));
     }
     if (!l().termine) return karte('', t('League'), null, h('p.leer', null, t('There is no league this season')), h('p.leer', null, t('The calendar has too few free days, or there are too few clubs.')));

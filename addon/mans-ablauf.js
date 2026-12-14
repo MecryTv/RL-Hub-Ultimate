@@ -128,7 +128,7 @@ function erstelle({ R, M, post, satz, neuePartie, grantXp, geldDazu }) {
     const xp = Math.round((gewonnen ? M.XP.sieg : M.XP.niederlage) * (selbst ? 1 : 0.5));
     // A captain from my own club is no rival.
     const rivale = kapitaen && kapitaen.teamId !== state.userTeamId ? kapitaen : null;
-    m.letzte = [{ n, tag: fx.date, wir: fx.homeWins, sie: fx.awayWins, gegen: teams[1].map((id) => (R.spieler(state, id) || {}).name), d: d[ich(state)] }, ...m.letzte].slice(0, 8);
+    m.letzte = [{ n, tag: fx.date, wir: fx.homeWins, sie: fx.awayWins, gegen: teams[1].map((id) => (R.spieler(state, id) || {}).name), d: d[ich(state)] }, ...m.letzte].filter((e, i) => i < 8 || e.tag > R.plusTage(fx.date, -15)); // as long as the days in m.tage, for the calendars
     m.ergebnis = {
       n, runde: m.runden.n, teams, vorher, d, wir: fx.homeWins, sie: fx.awayWins, spiele: fx.games.map((g) => [g.homeGoals || 0, g.awayGoals || 0]), mvp: fx.mvpId ?? null, xp, selbst, rivale: rivale && rivale.name,
     };

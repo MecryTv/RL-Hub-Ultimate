@@ -8,8 +8,9 @@ As of 2026-12-13, task W-0009. Status: draft 1 chosen by the user and extended o
 - 7 matchdays instead of 14, everybody plays everybody once. With the knockout that is 11 match days per league and 22 a year, before there were 18. Two leagues with 18 each would be too many next to the RLCS.
 - Matchdays on Wednesdays, the knockout on Wednesdays and Saturdays. Spring counts forward from January, autumn backward from the last free Saturday before 20 December. After a World Cup in October the season begins later, then a few matchdays are on Saturdays.
 - A rest of less than 16 clubs shares with the last division instead of joining it. Today that is 32, 32, 32, 32, 22 and 22, so no group has more than eight clubs.
-- The hub's calendar only knows a match on the day itself. Until then the window adds the known opponents while the calendar is drawn, and marks every day of the league. Nothing of that is stored.
-- Who opens the page for the first time after the final is told when the next league begins.
+- The hub's calendar only knows a match on the day itself. Until then the window adds the known opponents while the calendar is drawn, and marks every day of the league. Nothing of that is stored. The same goes for the card "Advance" on the start page.
+- All our dates come to these calendars from one place, `unsereTage` in `ultimate-fenster.js`: league, accepted and played scrims and showmatches, Mans (2, 4 or 6, with their results, for 15 days), bootcamps and the days of a sponsor job. Our real fixtures are left out while a calendar is drawn, so a crest stands there once and stays after the hub has cleared the match away. Mans have no crest, the club of the other captain says nothing about them.
+- Nobody starts the league (`vonSelbst`). It is there with the first action or day of a career in which the player has a club, and a message says which division it is. A career that comes in the middle of a league joins it with everything played so far. After the final, the page says when the next league begins.
 - Saves from 0.4.0 with the one league of before keep their titles, dates and money. Their running league ends, they join the one of today.
 
 Legend: **[user]** means the user decided this. **[proposal]** was added by Claude and is approved with this document.

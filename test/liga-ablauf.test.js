@@ -20,11 +20,10 @@ const naechsteSaison = (s) => {
   s.events = [['open', 'Open 1', '2028-11-11'], ['worlds', 'World Championship', '2029-09-12']].map(([kind, name, startDate], i) => ({ id: 400 + i, kind, name, startDate, endDate: R.plusTage(startDate, 2), stage: 'pending', groups: [] }));
   return '';
 };
-function bereit({ offen = true, aenderung } = {}) {
+function bereit({ aenderung } = {}) {
   const x = start((s, u) => { welt(s); u.engine.startNextSeason = naechsteSaison; if (aenderung) aenderung(s, u); });
   assert.deepEqual(x.tu({ art: 'start' }), { ok: true });
   ohnePartner(x);
-  if (offen) assert.deepEqual(x.tu({ art: 'liga' }), { ok: true });
   const l = () => x.s.rlhu.liga, partie = () => x.s.fixtures.find((f) => f.rlhu && f.rlhu === (l().offen || {}).id);
   // Goes on day by day. "spielen" decides what happens with my matches.
   const bis = (tag, spielen = (fx) => x.engine.simulateFixture(x.s, fx, x.rand)) => {
@@ -37,18 +36,20 @@ function bereit({ offen = true, aenderung } = {}) {
     assert.ok(x.s.currentDate >= tag, x.s.currentDate);
   };
   const div = () => l().div[L.divisionVon(l(), x.s.userTeamId)], zeile = (id = MEIN) => div().tab[id];
-  return { ...x, l, partie, bis, div, zeile, post: () => x.s.inbox.map((m) => m.title) };
+  // As if the player only got the add-on today: the league does not exist yet, the next action or day brings it.
+  const vonVorn = () => { x.s.fixtures = x.s.fixtures.filter((f) => f.stage !== 'league'); delete x.s.rlhu.liga; };
+  return { ...x, l, partie, bis, div, zeile, vonVorn, post: () => x.s.inbox.map((m) => m.title) };
 }
 const einmal = (l) => { const alle = l.div.flatMap((d) => d.c); assert.equal(new Set(alle).size, alle.length); return alle.length; };
 const summen = (d) => d.g.map((g) => [new Set(g.map((id) => d.tab[id][0])).size, g.reduce((n, id) => n + d.tab[id][4], 0), g.reduce((n, id) => n + d.tab[id][1] - d.tab[id][2], 0)]);
 
 // ---- The first visit ----
-test('nothing is written before the page is opened. Then the season so far is calculated', () => {
-  const x = bereit({ offen: false });
-  x.weiter();
-  assert.equal(x.s.rlhu.liga, undefined);
-  x.tu({ art: 'liga' });
+test('the league is there by itself, with everything that has been played so far, and nobody can start it', () => {
+  const x = bereit();
   const l = x.l();
+  assert.equal(x.tu({ art: 'liga' }).ok, false);
+  assert.equal(x.s.inbox.filter((m) => /Dein Club ist dabei/.test(m.title)).length, 1);
+  assert.match(x.s.inbox.at(-1).body, /Division \d\./);
   assert.equal(einmal(l), 64);
   assert.deepEqual(l.div.map((d) => d.c.length), [32, 32]);
   assert.deepEqual([l.teil, l.termine.los1, l.termine.ko.at(-1)], ['spring', '2028-01-02', '2028-03-18']);
@@ -60,17 +61,20 @@ test('nothing is written before the page is opened. Then the season so far is ca
   assert.equal(l.letzte[0].length, 4);
   assert.ok(JSON.stringify(l).length < 16000, String(JSON.stringify(l).length));
   const vorher = JSON.stringify(l);
-  x.tu({ art: 'liga' });
+  x.tu({ art: 'start' });
   assert.equal(JSON.stringify(x.l()), vorher);
+  x.vonVorn();
+  x.weiter();
+  assert.equal(x.l().teil, 'spring', 'also without any click, on the next day');
   assert.deepEqual(x.tu({ art: 'liga-gesehen', was: 'neu' }), { ok: true });
   assert.equal(x.l().neu, 0);
   assert.equal(x.tu({ art: 'liga-gesehen', was: 'alles' }).ok, false);
 });
 
 test('the same career always has the same draw, at any time', () => {
-  const a = bereit(), b = bereit({ offen: false });
+  const a = bereit(), b = bereit();
+  b.vonVorn();
   b.weiter(); b.weiter();
-  b.tu({ art: 'liga' });
   assert.deepEqual(b.l().div.map((d) => d.g), a.l().div.map((d) => d.g));
 });
 
@@ -80,15 +84,15 @@ test('no league without the Worlds or with too few clubs, the page can say so', 
   assert.equal(x.weiter().stopped, 'day');
   const y = start();
   y.tu({ art: 'start' });
-  y.tu({ art: 'liga' });
   assert.equal(y.s.rlhu.liga.termine, null);
   assert.deepEqual([...x.logs, ...y.logs], []);
 });
 
 test('a matchday moves out of the way of a date that is already planned', () => {
-  const x = bereit({ offen: false }), frei = () => { const y = bereit(); return y.l().termine.tage.find((d) => d > '2028-02-24'); }, tag = frei();
-  sicher(x, { art: 'scrim', club: 13, tag, bo: 5, fokus: 'team' });
-  x.tu({ art: 'liga' });
+  const x = bereit(), tag = x.l().termine.tage.find((d) => d > '2028-02-24');
+  x.vonVorn();
+  x.s.rlhu.plan.push({ id: 1, art: 'scrim', st: 'accepted', gegner: 13, tag, bo: 5, fokus: 'team', meinClub: MEIN });
+  x.tu({ art: 's-blick' });
   assert.ok(!x.l().termine.tage.includes(tag), tag);
   assert.equal(new Set(x.l().termine.tage).size, 7);
   assert.deepEqual(x.l().termine.tage, x.l().termine.tage.slice().sort());
@@ -263,6 +267,32 @@ test('four go up, the last of every group goes down, nobody is lost over ten sea
   assert.equal(x.l().historie.length, 11);
 });
 
+test('a fault while the league begins stops nothing else, and it is tried again the next day', () => {
+  const x = bereit(), { regions } = x.s;
+  x.vonVorn();
+  const teams = x.s.teams;
+  Object.defineProperty(x.s, 'duels', { configurable: true, get() { throw new Error('kaputt'); } });
+  x.s.rlhu.liga = undefined;
+  x.tu({ art: 's-blick' });
+  delete x.s.duels;
+  x.s.duels = { events: [] };
+  assert.ok(regions && teams);
+  assert.equal(x.s.rlhu.liga, undefined);
+  x.weiter();
+  assert.ok(x.l().termine);
+});
+
+test('a player without a club has no league until the next contract', () => {
+  const x = bereit();
+  x.vonVorn();
+  x.s.userTeamId = -1;
+  x.weiter();
+  assert.equal(x.s.rlhu.liga, undefined);
+  x.s.userTeamId = MEIN;
+  x.weiter();
+  assert.ok(x.l());
+});
+
 test('the season of the hub starts even if the league fails', () => {
   const x = bereit();
   x.l().div = null;
@@ -326,9 +356,12 @@ test('days without the add-on over New Year: the league in spring begins anyway,
 });
 
 test('opened for the first time after the final: the page knows that nothing of it was mine', () => {
-  const x = bereit({ offen: false });
+  const x = bereit();
   x.bis('2028-05-01');
-  x.tu({ art: 'liga' });
+  x.vonVorn();
+  const n = x.post().length;
+  x.tu({ art: 's-blick' });
+  assert.equal(x.post().length, n, 'no message about a league that is over');
   assert.deepEqual([x.l().zuSpaet, x.l().ko, x.l().titel], [true, 4, []]);
   x.bis('2028-09-10');
   x.engine.startNextSeason(x.s, x.rand);
@@ -355,10 +388,11 @@ test('a save with the one league of before keeps its titles and gets the new one
 test('opened on a day without a match of mine, the league goes on', () => {
   const ohneMich = (x, tag) => { spieler(x.s, ICH).absence = { until: tag }; };
   for (const wann of ['tage', 'ko']) {
-    const x = bereit({ offen: false }), termine = bereit().l().termine, tag = termine[wann].find((d) => d > '2028-02-25');
+    const x = bereit(), { termine } = structuredClone(x.l()), tag = termine[wann].find((d) => d > '2028-02-25');
     x.bis(tag);
     ohneMich(x, tag);
-    x.tu({ art: 'liga' });
+    x.vonVorn();
+    x.tu({ art: 's-blick' });
     const l = x.l(), n = termine[wann].indexOf(tag);
     assert.equal(wann === 'ko' ? l.ko : l.tag, n + 1, `${wann}: calculated on the same day`);
     assert.equal(l.offen, null);

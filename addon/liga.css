@@ -185,7 +185,14 @@
 .rlhu-u-st:has(> :nth-child(5)) button { padding: 0 12px; }
 [lang="ar"] .rlhu-u-st:has(> :nth-child(5)) button { font-size: 16px; padding: 0 8px; letter-spacing: 0; }
 
-/* Mark on the days of the league in the hub's own calendar, outside of our frame */
+/* Mark on our days in the hub's own calendars, outside of our frame */
 .rlhu-u-kal-liga { display: inline-block; padding: 0 5px; border-radius: 3px; background: #ffd257; color: #2a1d00; font: 800 11px/16px "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: normal; text-transform: none; white-space: nowrap; }
+/* The small cells are down to 60px wide, the number of the day stands on the left. */
+.cal-cell .cal-marks:has(.rlhu-u-kal-liga) { max-width: calc(100% - 22px); }
+.cal-cell .rlhu-u-kal-liga { min-width: 0; padding: 0 3px; overflow: hidden; text-overflow: ellipsis; }
+.cb-marks:has(.rlhu-u-kal-liga ~ .rlhu-u-kal-liga) { flex-direction: column; align-items: flex-end; }
 /* In the big calendar it says which day it is. Long names are cut, the whole one is in the tooltip and beside the calendar. */
 .cb-cell .rlhu-u-kal-liga { max-width: 112px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; line-height: 17px; vertical-align: top; }
+/* Below the number in the card "Advance" */
+.rlhu-u-kal-tage { display: flex; flex-wrap: wrap; gap: 3px; margin: -8px 3px 4px 0; }
+.rlhu-u-kal-tage span { max-width: 100%; box-sizing: border-box; padding: 1px 6px; border-radius: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #ffd257; color: #2a1d00; font: 800 13px/20px "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: normal; text-transform: none; }

@@ -16,6 +16,11 @@ test('every text exists in all five translations, with the same placeholders', (
   }
 });
 
+test('no text is in there twice, the later one would win without a word', () => {
+  const zeilen = [...fs.readFileSync(path.join(addon, 'sprachen.json'), 'utf8').matchAll(/^ {2}"(?:[^"\\]|\\.)*":/gm)];
+  assert.equal(zeilen.length, Object.keys(worte).length);
+});
+
 test('no translated text is left over', () => {
   const code = fs.readdirSync(addon).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(addon, f), 'utf8')).join('\n');
   for (const englisch of Object.keys(worte)) assert.ok(code.includes(`'${englisch}'`), englisch);
@@ -30,7 +35,7 @@ test('the scripts for the hub window are valid, even with special characters in 
 
 test('every text of the Ultimate tab is translated, by us or by the hub', () => {
   // These are in the hub's own dictionary. The main process has no access to it.
-  const vomHub = new Set(['Today', 'Opponent', 'Best of {n}', '{n} followers', 'Wins', 'Goals', 'Matches', 'Rating', 'Followers', 'Waiting', 'Kickoffs', 'Europe', 'North America', 'South America', 'Sponsors', 'Agency', 'Continue']);
+  const vomHub = new Set(['Today', 'Opponent', 'Best of {n}', '{n} followers', 'Wins', 'Goals', 'Matches', 'Rating', 'Followers', 'Waiting', 'Kickoffs', 'Europe', 'North America', 'South America', 'Sponsors', 'Agency', 'Nothing scheduled', 'Continue']);
   const { TEXT } = require('../addon/regeln.js');
   const lies = (datei) => fs.readFileSync(path.join(addon, datei), 'utf8');
   const texte = (code) => [...code.matchAll(/(?<![\w.])(?:t|nein|satz)\((?:[^()]*?\? )?'((?:[^'\\]|\\.)+)'(?: : '((?:[^'\\]|\\.)+)')?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean);

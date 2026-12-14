@@ -30,7 +30,7 @@ const liga = async ({ tag, ...o } = {}) => {
 
 test('in the middle of a season the page says that the league is already running', async () => {
   const x = await liga();
-  assert.deepEqual(x.aktionen.map((a) => a.art), ['liga']);
+  assert.deepEqual(x.aktionen, [], 'nobody has to start it');
   x.hatText('The league is already running', `Matchdays your group has already played: ${x.l().tag}.`, 'Titles of this season', 'Worldwide, 64 clubs', 'Spring 2028', 'ULTIMATE LEAGUE SPRING 2028 CHAMPION');
   await x.klick('neu');
   x.hatText(`Matchday ${x.l().tag + 1}`, 'Chance to win: ', `Results of matchday ${x.l().tag}`, 'Your next matches');
@@ -158,6 +158,8 @@ test("the hub's calendar shows my league matches before they are matches of the 
   assert.match(zeig('dayMarksHtml', '2028-01-02'), /title="Ultimate League, Draw of the groups">League</);
   assert.match(zeig('dayMarksHtml', '2028-01-05'), /Matchday 1"/, 'without an opponent before the draw');
   assert.equal(zeig('dayMarksHtml', '2028-01-06'), 'MARKS');
+  // The card "Advance" on the start page: five days from today, 1 January
+  assert.deepEqual([...zeig('advanceCardHtml').matchAll(/adv-num">(\d+)<\/div>(?:<div class="rlhu-u-kal-tage"><span title="([^"]*)">([^<]*)<)?/g)].map((m) => [m[1], m[3]]), [['1', undefined], ['2', 'Draw of the groups'], ['3', undefined], ['4', undefined], ['5', 'Matchday 1']]);
   assert.equal(zeig('calBigGridHtml'), '', 'no club before the draw');
   x.weiter();
   await x.neu();
@@ -167,6 +169,15 @@ test("the hub's calendar shows my league matches before they are matches of the 
   assert.equal(k().length, vorher, 'only while the calendar is drawn');
   assert.match(zeig('dayPanelHtml', tage[2]), new RegExp(`<div class="cb-when">HUB</div><div class="cb-when">Ultimate League, Matchday 3 against ${R.club(x.s, gegner[2]).name}</div>`));
   assert.match(zeig('dayMarksHtml', ko[3]), /Final"/);
+  assert.match(zeig('advanceCardHtml'), new RegExp(`^ADV ${tage[0]}:${gegner[0]}:false`), 'with the club I play');
+  x.w.nichts = true;
+  assert.equal(zeig('dayPanelHtml', ko[3]), '<div class="cb-when">Ultimate League, Final</div>', 'instead of "nothing scheduled"');
+  x.w.nichts = false;
+  Object.assign(x.s.rlhu, { camp: { montag: '2028-01-10', ort: 1, preis: 0 } });
+  await x.neu();
+  assert.match(zeig('dayMarksHtml', '2028-01-11'), /title="Bootcamp">Camp</);
+  x.s.rlhu.camp = null;
+  await x.neu();
   for (let i = 0; i < 60 && !x.partie(); i++) x.weiter();
   await x.neu();
   assert.equal(zeig('calBigGridHtml').split(',').filter((z) => z.startsWith(tage[0])).length, 1, 'today there is the real match');
@@ -225,7 +236,7 @@ test('after the final there is no next round and no bracket that goes on', async
 });
 
 test('a click while the hub still answers something else does not close the page for the day', async () => {
-  for (const [name, art] of [['League', 'liga'], ['Mans', 'mans']]) {
+  for (const [name, art] of [['Mans', 'mans']]) {
     const x = await reiter({ aenderung: welt }), { setDayNote } = x.w.hub;
     let frei;
     x.w.hub.setDayNote = (a) => new Promise((f) => { frei = () => f({ ok: false, error: 'late' }); });

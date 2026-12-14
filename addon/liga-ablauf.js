@@ -1,7 +1,7 @@
 'use strict';
 // The Ultimate League in the hub's main process: draws, matchdays, the tree, titles, the next league. The rules are in liga.js.
 // There are two in every season of the hub, l.teil says which: 'fall' before Christmas and 'spring' from January on. Both have their own draw, tree, titles, promotion and relegation.
-// Everything is in rl.liga, from the first visit of the page on. My own matches are friendlies of the hub (rlhu 'l1', 'l2' and so on), all others are calculated.
+// Everything is in rl.liga. The league belongs to the career: it is there as soon as the player has a club, and nobody has to start it. My own matches are friendlies of the hub (rlhu 'l1', 'l2' and so on), all others are calculated.
 
 function erstelle({ R, L, post, satz, neuePartie, grantXp, geldDazu, abstimmen }) {
   const ich = (state) => state.userPlayerId, GRUPPE = 'ABCD', LIGA = 'Ultimate League';
@@ -41,6 +41,11 @@ function erstelle({ R, L, post, satz, neuePartie, grantXp, geldDazu, abstimmen }
     rl.liga = l;
     try { einsteigen(state, rl); } catch (e) { delete rl.liga; throw e; } // better none than half a league
     return true;
+  }
+  function vonSelbst(state, rl) {
+    if (rl.liga || !anlegen(state, rl)) return;
+    const l = rl.liga, i = meine(state, l);
+    if (l.termine && !l.zuSpaet && i >= 0) post(state, satz('Ultimate League: your club is in'), satz('You play in division {n}. Your matches are in the calendar, everything else is under Ultimate.', { n: i + 1 }));
   }
   // From the time with one league a year and groups of up to twelve clubs: the titles and the order of the clubs stay, the league of today begins anew.
   function umstellen(state, rl) {
@@ -291,8 +296,7 @@ function erstelle({ R, L, post, satz, neuePartie, grantXp, geldDazu, abstimmen }
   }
 
   const aktionen = {
-    liga: (state, rl) => !!rl.liga || anlegen(state, rl),
-    // The player has seen a draw ('los1', 'los2') or the page for the first visit ('neu').
+    // The player has seen a draw ('los1', 'los2') or that the league was already running ('neu').
     'liga-gesehen'(state, rl, { was }) {
       const l = rl.liga;
       if (!l || !['los1', 'los2', 'neu'].includes(was)) return false;
@@ -305,7 +309,7 @@ function erstelle({ R, L, post, satz, neuePartie, grantXp, geldDazu, abstimmen }
     return o && o.id === fx.rlhu ? { geheim: true, titel: LIGA.toUpperCase(), fertig: () => ergebnis(state, rl, fx), aus: () => aufgeben(state, rl, fx) } : null;
   };
 
-  return { tag, clubWechsel, abschliessen, neueSaison, umstellen, aktionen, zustaendig };
+  return { tag, clubWechsel, abschliessen, neueSaison, umstellen, vonSelbst, aktionen, zustaendig };
 }
 
 module.exports = { erstelle };

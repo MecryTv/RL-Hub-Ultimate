@@ -142,6 +142,59 @@ test('an evening with Mans is in the calendar of the scrims', async () => {
   assert.match(x.text(), /2 free/);
 });
 
+// [[day, mark, mark …], …] of the card "Advance", and what the mark of a day says in full
+const leiste = (x) => [...x.w.advanceCardHtml().matchAll(/adv-num">(\d+)<\/div>(?:<div class="rlhu-u-kal-tage">(.*?)<\/div>)?/g)].map(([, tag, marken = '']) => [+tag, ...[...marken.matchAll(/>([^<]+)</g)].map((m) => m[1])]);
+const marke = (x, tag) => (/title="([^"]*)">([^<]*)</.exec(x.w.dayMarksHtml(tag)) || []).slice(1);
+
+test("2, 4 and 6 Mans are in all calendars of the hub, with their names and results, and stay there", async () => {
+  const x = await mans(), heute = x.s.currentDate, tag = +heute.slice(8);
+  assert.deepEqual(marke(x, heute), []);
+  x.m.tab[ICH][2][0] = 2000;
+  await x.neu();
+  await x.klick('los');
+  await warte(() => x.text().includes('You are captain, your turn'));
+  await x.klick(x.alleVon('.rlhu-u-ma-waehlbar')[0].dataset.f);
+  await warte(() => x.hat('sim'));
+  assert.deepEqual(marke(x, heute), ['6 Mans', '6 Mans'], 'the round is waiting');
+  for (const name of ['calBigGridHtml', 'calendarCardHtml']) assert.ok(!x.w[name]().includes(heute), 'the club of the other captain has nothing to do with it');
+  await x.klick('sim');
+  const { wir, sie } = x.m.letzte[0];
+  assert.deepEqual(marke(x, heute), [`6 Mans ${wir}:${sie}`, '6 Mans']);
+  assert.deepEqual(leiste(x)[0], [tag, '6 Mans']);
+  x.m.letzte.unshift({ n: 2, tag: heute, wir: 0, sie: 2, gegen: [], d: -9 }, { n: 1, tag: heute, wir: 2, sie: 1, gegen: [], d: 9 });
+  await x.neu();
+  assert.deepEqual(marke(x, heute), [`6 Mans ${wir}:${sie}, 2 Mans 2:1, 4 Mans 0:2`, 'Mans']);
+  assert.deepEqual(leiste(x)[0], [tag, '2, 4, 6 Mans']);
+  x.w.nichts = true;
+  assert.equal(x.w.dayPanelHtml(heute), `<div class="cb-when">6 Mans ${wir}:${sie}, 2 Mans 2:1, 4 Mans 0:2</div>`);
+  x.weiter(); x.weiter();
+  x.m.tage.unshift('2028-02-20');
+  await x.neu();
+  assert.equal(marke(x, heute)[1], 'Mans', 'two days later');
+  assert.deepEqual(marke(x, '2028-02-20'), ['Mans', 'Mans'], 'from before the results were kept');
+  await x.klick('Scrims');
+  assert.equal(x.alleVon('.rlhu-u-ei').filter((e) => e.textContent.startsWith('2, 4, 6 Mans')).length, 1, 'in the training plan too');
+  assert.deepEqual(x.fehler, []);
+});
+
+test('scrims and showmatches are in all calendars, before and after', async () => {
+  const x = await mans(), heute = x.s.currentDate, [a, b, c, d] = [-1, 1, 2, 3].map((n) => R.plusTage(heute, n)), gegner = R.scrimClubs(x.s)[0], er = R.kader(x.s, gegner)[0], name = R.club(x.s, gegner).name;
+  x.s.rlhu.plan.push({ id: 901, art: 'show', st: 'played', tag: a, gegner: [er.id], bo: 5, ergebnis: { wir: 3, sie: 1 } }, { id: 902, art: 'scrim', st: 'accepted', tag: b, gegner, bo: 3 }, { id: 903, art: 'scrim', st: 'waiting', tag: c, gegner, bo: 3 }, { id: 904, art: 'scrim', st: 'cancelled', tag: d, gegner, bo: 3 });
+  x.s.fixtures.push({ id: 9999, rlhu: 902, stage: 'scrim', date: b, homeId: x.s.userTeamId, awayId: gegner, games: [] });
+  await x.neu();
+  assert.deepEqual(marke(x, a), [`Showmatch against ${er.name}, 3:1`, 'Show']);
+  assert.deepEqual(marke(x, b), [`Scrim against ${name}`, 'Scrim']);
+  assert.deepEqual([marke(x, c), marke(x, d)], [[], []], 'nothing that is not certain');
+  assert.deepEqual(x.w.calBigGridHtml().split(',').filter((z) => [a, b].includes(z.slice(0, 10))), [`${a}:${gegner}:true`, `${b}:${gegner}:false`], 'the crest once, also after the hub has cleared the match away');
+  assert.deepEqual(leiste(x).slice(0, 2).map((z) => z.slice(1)), [[], ['Scrim']]);
+  // A bootcamp in the same week
+  x.s.rlhu.camp = { montag: R.montag(b), ort: 1, preis: 0 };
+  await x.neu();
+  assert.deepEqual(leiste(x)[1].slice(1), ['Scrim', 'Bootcamp']);
+  assert.deepEqual(marke(x, b), [`Scrim against ${name} · Bootcamp`, 'Scrim +1']);
+  assert.deepEqual(x.fehler, []);
+});
+
 test('in Arabic the names of the modes keep their order', async () => {
   const x = await mans({ sprache: 'ar' });
   assert.ok(x.text().includes('\u20666 Mans\u2069'));

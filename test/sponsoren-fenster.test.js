@@ -144,6 +144,7 @@ test('a job shows what it costs before it is taken, and can be taken', async () 
   await p.klick('ja');
   assert.equal(p.x.s.wallet.balance - geld, 20000);
   assert.match(p.ansage(), /Unterschrieben bei Nissen/);
+  assert.deepEqual({ ...p.w.__rlhuSponsoren.auftragsTage() }, { '2028-02-23': 'Nissen', '2028-02-24': 'Nissen' }, 'for the calendars');
   await p.klick('f-alle');
   await p.klick('w-j-2');
   assert.match(p.text(), /Du bist bis 24\. Februar weg/);
@@ -180,6 +181,7 @@ test('a job for later: agreed, seen in the list, called off after a question', a
   assert.match(p.knopf('ja').textContent, /14\. März/);
   await p.klick('ja');
   assert.equal(p.sp().termin.ab, '2028-03-14');
+  assert.deepEqual({ ...p.w.__rlhuSponsoren.auftragsTage() }, { '2028-03-14': 'Nissen', '2028-03-15': 'Nissen' });
   assert.match(p.knopf('w-j-1').textContent, /zugesagt für 14\. März/);
   await p.klick('w-j-2');
   assert.match(p.text(), /Du hast den Auftrag mit Nissen für den 14\. März zugesagt/);
@@ -189,6 +191,7 @@ test('a job for later: agreed, seen in the list, called off after a question', a
   assert.match(p.text(), /Das kostet dich 2 Punkte bei Nissen/);
   await p.klick('wirklich');
   assert.deepEqual([p.sp().termin, p.hat('w-j-1')], [null, false]);
+  assert.deepEqual({ ...p.w.__rlhuSponsoren.auftragsTage() }, {});
   assert.deepEqual(p.fehler, []);
 });
 

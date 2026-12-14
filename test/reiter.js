@@ -25,7 +25,8 @@ async function reiter({ sprache = 'en', ruhig = true, aenderung } = {}) {
     crest: (team, groesse) => `<div class="crest ${groesse || ''}">${team.logo}</div>`, crestIsDark: () => false,
     // The calendar: which clubs I meet on which day
     ...Object.fromEntries(['calBigGridHtml', 'calendarCardHtml'].map((name) => [name, () => w.S.career.fixtures.filter((f) => [f.homeId, f.awayId].includes(w.S.career.userTeamId)).map((f) => `${f.date}:${f.homeId === w.S.career.userTeamId ? f.awayId : f.homeId}:${!!f.played}`).sort().join()])),
-    dayMarksHtml: () => 'MARKS', dayPanelHtml: () => '<div class="cb-when">HUB</div>',
+    dayMarksHtml: () => 'MARKS', dayPanelHtml: () => `<div class="cb-when">${w.nichts ? 'Nothing scheduled' : 'HUB'}</div>`,
+    advanceCardHtml: () => `ADV ${w.S.career.fixtures.map((f) => `${f.date}:${f.awayId}:${!!f.played}`).sort().join()} ${Array.from({ length: 5 }, (_, i) => `<div class="adv-num">${Number(new Date(Date.parse(w.S.career.currentDate) + i * 864e5).toISOString().slice(8, 10))}</div>`).join('')}`,
     compOf: () => ({ name: 'Hub' }), isPlayerMode: () => true, showToast: (text) => meldungen.push(text), logoSrc: String, photoOf: () => null, matchMedia: () => ({ matches: ruhig }),
     I18N: { getLanguage: () => sprache, localeOf: (l) => l, tl: (text, n) => text.replace(/\{(\w+)\}/g, (_, k) => (n || {})[k]), ordinal: String, dir: () => (sprache === 'ar' ? 'rtl' : 'ltr') },
     hub: {

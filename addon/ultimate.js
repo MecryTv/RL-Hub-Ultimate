@@ -199,7 +199,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       rl.v = 5;
     }
     if (rl.v < 6) {
-      // Better no league than half a one, the page begins a new one then.
+      // Better no league than half a one, a new one begins by itself then.
       try { liga.umstellen(state, rl); } catch (e) { log(`Ultimate, league: ${e.stack}`); delete rl.liga; }
       rl.v = 6;
     }
@@ -211,8 +211,14 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
     ablauf.luecke(state, rl, tage);
     sponsoren.luecke(state, rl, tage);
   }
+  // A fault here must not stop the action the player has clicked on. Tried again on the next day.
+  let ligaFehler = null;
+  function ligaVonSelbst(state, rl) {
+    if (ligaFehler === state.currentDate) return;
+    try { liga.vonSelbst(state, rl); } catch (e) { ligaFehler = state.currentDate; log(`Ultimate, league: ${e.stack}`); }
+  }
   // Before anything else uses our data: a time without the add-on, an older version, a new club.
-  const ABGLEICH = [luecke, (state, rl) => { if (rl.team) kanal.luecke(state, rl); }, anpassen, clubWechsel, (state, rl) => sponsoren.angleichen(state, rl)];
+  const ABGLEICH = [luecke, (state, rl) => { if (rl.team) kanal.luecke(state, rl); }, anpassen, clubWechsel, (state, rl) => sponsoren.angleichen(state, rl), ligaVonSelbst];
 
   // ---- Sponsors: partners, jobs, relationship ----
   const sponsoren = require('./sponsoren-ablauf.js').erstelle({ R, P, S: Sp, MARKEN, engine, post, satz, t, tweet: alt.postTweet, mansDa: (state) => !!M.region(state), log });

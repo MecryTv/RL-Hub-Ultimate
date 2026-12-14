@@ -130,7 +130,7 @@
   const gegnerName = (e) => (e.art === 'show' ? namen(e.gegner) : club(e.gegner).name);
   const KAL = { waiting: ['asked', 'wart'], declined: ['declined', 'ab'], played: ['', 'neu'] };
   function kalender() {
-    const s = C(), montag = R.montag(heute()), zellen = [];
+    const s = C(), montag = R.montag(heute()), zellen = [], mans = rl().mans ? seiten.mans.kalender() : {};
     for (let i = 0; i < 7; i++) zellen.push(h('div.th', null, datum(R.plusTage(montag, i), { weekday: 'short' })));
     zellen.push(h('div.th', null, t('Evenings')));
     for (let w = 0; w < R.WOCHEN; w++) {
@@ -141,7 +141,7 @@
         const inhalt = rl().plan.filter((e) => e.tag === tag && e.st !== 'cancelled').map((e) => h(`span.ei${e.st === 'declined' ? '.blass' : ''}`, null, gegnerBild(e),
           h('span', null, gegnerName(e), h(`i.${(KAL[e.st] || ['', 'gut'])[1]}`, null, e.st === 'played' ? `${e.ergebnis.wir}:${e.ergebnis.sie}` : e.st === 'accepted' ? reihe(t(e.art === 'show' ? 'Showmatch' : 'Scrim'), t('Bo{n}', { n: e.bo })) : t(KAL[e.st][0])))));
         if (imCamp) inhalt.push(h('span.bc-hier', null, t('Bootcamp')));
-        if (((rl().mans || {}).tage || []).includes(tag)) inhalt.push(h('span.ei', null, h('span', null, 'Mans')));
+        if (mans[tag]) inhalt.push(h('span.ei', { title: mans[tag].lang }, h('span', null, mans[tag].text)));
         if (((rl().liga || {}).belegt || []).includes(tag)) inhalt.push(h('span.ei', null, h('span', null, t('League'))));
         const klasse = `${tag === heute() ? '.heut' : ''}${vorbei ? '.weg' : ''}`;
         if (zu) zellen.push(h(`div.tag.rl${klasse}`, null, nummer, h('b', null, zu.name)));
@@ -499,33 +499,60 @@
   });
 
   // ---- The hub's calendar ----
-  // My league matches only become matches of the hub on the day itself. The calendar shows them before, with the club I play, and every day of the league has a mark.
-  let ligaTage = null; // once per drawing
-  const ligaKalender = () => {
-    if (ligaTage && ligaTage.s === S) return ligaTage.tage;
-    let tage = {};
-    try { if (seiten.liga && window.isPlayerMode() && fertig(S) && rl().liga) tage = seiten.liga.kalender(); } catch (e) { console.error('[RL Hub Ultimate] League in the calendar', e); }
-    ligaTage = { s: S, tage };
+  // The three calendars of the hub know our matches only as a crest, the league only on the day itself, and it clears them away the day after. So everything of ours comes from here:
+  // { day: [{ text, kurz: for small cells, lang: in full, gegner: the club whose crest stands there, stand: the result }] }, worked out once per state of the career.
+  let gemerkt = null;
+  const unsereTage = () => {
+    const teile = window.__rlhuSponsoren; // this part is loaded after us
+    if (gemerkt && gemerkt.s === S && gemerkt.teile === teile) return gemerkt.tage;
+    const tage = {}, dazu = (tag, x) => { (tage[tag] ||= []).push(x); };
+    const lang = (was, gegen, stand) => [[was, gegen && t('against {name}', { name: gegen })].filter(Boolean).join(' '), stand].filter(Boolean).join(', ');
+    try {
+      if (window.isPlayerMode() && fertig(S)) {
+        const { camp, liga, mans, plan } = rl();
+        if (liga) for (const [tag, x] of Object.entries(seiten.liga.kalender())) dazu(tag, { ...x, kurz: t('League'), lang: `Ultimate League, ${lang(x.text, x.gegner != null && club(x.gegner).name, x.stand)}` });
+        for (const e of plan) {
+          if (!['accepted', 'played'].includes(e.st)) continue;
+          const text = t(e.art === 'show' ? 'Showmatch' : 'Scrim'), stand = e.st === 'played' ? `${e.ergebnis.wir}:${e.ergebnis.sie}` : null;
+          dazu(e.tag, { text, kurz: e.art === 'show' ? t('Show') : text, lang: lang(text, gegnerName(e), stand), gegner: e.art === 'show' ? (spieler(e.gegner[0]) || {}).teamId : e.gegner, stand });
+        }
+        if (mans) for (const [tag, x] of Object.entries(seiten.mans.kalender())) dazu(tag, x);
+        for (const [tag, text] of Object.entries(teile ? teile.auftragsTage() : {})) dazu(tag, { text, kurz: t('Job'), lang: `${t('Job')}, ${text}` });
+        if (camp) for (let i = 0; i < 7; i++) dazu(R.plusTage(camp.montag, i), { text: t('Bootcamp'), kurz: t('Camp'), lang: t('Bootcamp') });
+      }
+    } catch (e) { console.error('[RL Hub Ultimate] Calendar', e); }
+    gemerkt = { s: S, teile, tage };
     return tage;
   };
   const sicher = (text) => String(text).replace(/[&<>"]/g, (z2) => `&#${z2.charCodeAt(0)};`);
-  const ligaText = ({ text, gegner, stand: erg }) => ['Ultimate League', [text, gegner != null && t('against {name}', { name: club(gegner).name })].filter(Boolean).join(' '), erg].filter(Boolean).join(', ');
   // Some clubs from other regions have a logo the hub does not ship. Then their first letter stands there.
-  addEventListener('error', ({ target: img }) => { if (img && img.tagName === 'IMG' && img.closest('.cb-vs, .cal-vs')) img.replaceWith(h('b', { title: img.alt || null }, (img.alt || '?').slice(0, 1).toUpperCase())); }, true);
+  addEventListener('error', ({ target: img }) => { if (img && img.tagName === 'IMG' && img.closest('.cb-vs, .cal-vs, .adv-vs')) img.replaceWith(h('b', { title: img.alt || null }, (img.alt || '?').slice(0, 1).toUpperCase())); }, true);
   let gross = false; // the big calendar has room for the name of the day
-  for (const name of ['calendarCardHtml', 'calBigGridHtml', 'dayPanelHtml']) {
+  for (const name of ['calendarCardHtml', 'calBigGridHtml', 'dayPanelHtml', 'advanceCardHtml']) {
     if (typeof window[name] !== 'function') continue;
     huelle(name, (alt) => {
-      const c = S && S.career, echte = c && c.fixtures, tage = Object.entries(ligaKalender()).filter(([tag, x]) => x.gegner != null && !(echte || []).some((f) => f.date === tag && f.stage === 'league'));
+      const tage = unsereTage(), c = S && S.career, echte = c && c.fixtures;
+      if (!Object.keys(tage).length) return alt();
+      // The panel names our matches itself, the others show the crest. Mans have none, they are no match against a club.
+      const unsere = name === 'dayPanelHtml' ? [] : Object.entries(tage).flatMap(([date, liste]) => liste.filter((x) => x.gegner != null).map((x) => ({ id: `rlhu-${date}`, date, homeId: c.userTeamId, awayId: x.gegner, played: !!x.stand, games: [] })));
+      c.fixtures = [...echte.filter((f) => f.rlhu == null || !tage[f.date]), ...unsere];
       gross = name === 'calBigGridHtml';
-      if (!tage.length) try { return alt(); } finally { gross = false; }
-      c.fixtures = [...echte, ...tage.map(([date, x]) => ({ id: `liga-${date}`, date, homeId: c.userTeamId, awayId: x.gegner, played: !!x.stand, games: [] }))];
       try { return alt(); } finally { c.fixtures = echte; gross = false; }
     });
   }
-  if (typeof window.dayMarksHtml === 'function') huelle('dayMarksHtml', (alt, tag) => { const x = ligaKalender()[tag]; return x ? `${alt()}<span class="${VOR}kal-liga" title="${sicher(ligaText(x))}">${sicher(gross ? x.text : t('League'))}</span>` : alt(); });
-  // The panel beside the big calendar says which match it is.
-  if (typeof window.dayPanelHtml === 'function') huelle('dayPanelHtml', (alt, tag) => { const x = ligaKalender()[tag]; return x ? alt().replace(/(<div class="cb-when">[\s\S]*?<\/div>)/, (zeile) => `${zeile}<div class="cb-when">${sicher(ligaText(x))}</div>`) : alt(); });
+  if (typeof window.dayMarksHtml === 'function') huelle('dayMarksHtml', (alt, tag) => {
+    const liste = unsereTage()[tag] || [], marke = (x, text) => `<span class="${VOR}kal-liga" title="${sicher(x)}">${sicher(text)}</span>`;
+    if (gross) return alt() + liste.map((x) => marke(x.lang, x.text)).join('');
+    return liste.length ? alt() + marke(liste.map((x) => x.lang).join(' · '), liste[0].kurz + (liste.length > 1 ? ` +${liste.length - 1}` : '')) : alt();
+  });
+  // The panel beside the big calendar says what it is. If the hub knows of nothing on that day, only ours stands there.
+  if (typeof window.dayPanelHtml === 'function') huelle('dayPanelHtml', (alt, tag) => { const liste = unsereTage()[tag]; return liste ? alt().replace(/<div class="cb-when">([\s\S]*?)<\/div>/, (zeile, text) => (text === t('Nothing scheduled') ? '' : zeile) + liste.map((x) => `<div class="cb-when">${sicher(x.lang)}</div>`).join('')) : alt(); });
+  // The five days of the card "Advance" on the start page, one after the other from today
+  if (typeof window.advanceCardHtml === 'function') huelle('advanceCardHtml', (alt) => {
+    const tage = unsereTage();
+    let i = 0;
+    return alt().replace(/<div class="adv-num">\d+<\/div>/g, (zeile) => { const liste = tage[R.plusTage(heute(), i++)]; return liste ? `${zeile}<div class="${VOR}kal-tage">${liste.map((x) => `<span title="${sicher(x.lang)}">${sicher(x.text)}</span>`).join('')}</div>` : zeile; });
+  });
 
   if (typeof S !== 'undefined' && S && S.career) window.render();
 }

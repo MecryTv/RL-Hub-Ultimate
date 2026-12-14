@@ -222,5 +222,15 @@
     const z = zu();
     return z ? { zu: true, titel: z.titel, text: z.ab || '' } : { zu: false, titel: t('Open tonight'), text: t('Rounds left today: {n}', { n: zahl(M.RUNDEN - runden()) }) };
   }
-  return { titel: 'Mans', seite, stand, aus, partieName };
+  // For the calendars: what I have played or am about to play on a day. From before the results were kept, only the day itself is known.
+  function imHubKalender() {
+    const x = m(), tage = {};
+    for (const tag of x.tage) {
+      const runden = x.letzte.filter((e) => e.tag === tag).reverse(), offen = x.offen && tag === heute() ? [x.offen.n] : [], arten = [...new Set([...runden.map((e) => e.n), ...offen])].sort();
+      const text = arten.length ? iso(`${arten.map((n) => 2 * n).join(', ')} Mans`) : 'Mans';
+      tage[tag] = { text, kurz: arten.length === 1 ? text : 'Mans', lang: [...runden.map((e) => iso(`${M.MODI[e.n]} ${e.wir}:${e.sie}`)), ...offen.map(modus)].join(', ') || 'Mans' };
+    }
+    return tage;
+  }
+  return { titel: 'Mans', seite, kalender: imHubKalender, stand, aus, partieName };
 }
