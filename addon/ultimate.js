@@ -12,6 +12,7 @@ const { erstelle } = require('./partner-ablauf.js');
 const { LEUTE, POSTS } = require('./leute.js');
 const K = require('./kanal.js')(R, LEUTE);
 const kanalAblauf = require('./kanal-ablauf.js');
+const PK = require('./presse.js')(R);
 
 const ENGINE = ['advance', 'nextUserSeries', 'startNextSeason', 'setDayNote', 'applyUserResult', 'simulateFixture', 'simulateNextGame', 'forfeitUserSeries', 'talkBoostFor', 'userSideId', 'grantXp', 'postTweet', 'pushNews', 'handleFor'];
 const BLEIBT = 50; // ended entries
@@ -158,6 +159,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
   }
   function woche(state, rl, montag) {
     const tage = [-7, -6, -5, -4, -3, -2, -1].map((n) => R.plusTage(montag, n));
+    R.chemieWoche(rl, montag);
     const scrim = rl.plan.some((e) => e.art === 'scrim' && e.st === 'played' && tage.includes(e.tag));
     const camp = rl.camp && rl.camp.montag === tage[0];
     if (!scrim && !camp && !R.hat(rl, 'halten') && !(rl.seit > tage[0]) && !tage.some((tag) => R.sperre(state, tag))) rl.abst = begrenzt(rl.abst - 5);
@@ -182,6 +184,68 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
     }
     if (Object.keys(punkte).length) rl.rivalenListe = R.rivalenListe(state, rl);
   }
+  // The hub's own 2v2 events count for the chemistry too, once per series, with whoever played next to me.
+  function duoImHub(state, rl, tag) {
+    const zaehlt = (rl.chemieFx ||= []);
+    for (const f of state.fixtures) {
+      if (f.rlhu != null || !f.played || f.date !== tag || zaehlt.includes(f.id)) continue;
+      const g = (f.games || [])[0], seite = g && ['homeLines', 'awayLines'].find((s) => (g[s] || []).some((z) => z && z.id === state.userPlayerId));
+      if (!seite || g[seite].length !== 2) continue;
+      const partner = g[seite].find((z) => z.id !== state.userPlayerId).id, [wir, sie] = seite === 'homeLines' ? [f.homeWins, f.awayWins] : [f.awayWins, f.homeWins];
+      R.chemieNach(rl, partner, wir > sie, tag, R.CHEMIE.hub);
+      rl.chemieFx = [...zaehlt, f.id].slice(-40);
+    }
+  }
+  // ---- Press conference (W-0014) ----
+  // After a series of mine: one at a time, at most one a week, open for three days.
+  const presse = (rl) => (rl.presse ||= { offen: null, zuletzt: null, serie: 0, fx: [] });
+  function presseNach(state, rl, { fx, gewonnen, gegner, finale, event, club }) {
+    const p = presse(rl), heute = state.currentDate;
+    p.serie = gewonnen ? Math.max(0, p.serie) + 1 : Math.min(0, p.serie) - 1;
+    if (p.offen || (p.zuletzt && R.plusTage(p.zuletzt, 7) > heute)) return;
+    const rivale = gegner.find((id) => (rl.rivalenListe || []).includes(id)) ?? null;
+    const anlass = PK.anlass({ finale, rivale, gewonnen, serie: Math.abs(p.serie) });
+    if (anlass) p.offen = { anlass, seit: heute, bis: R.plusTage(heute, 3), kontext: { fx, event, club, rivale }, antworten: [] };
+  }
+  function presseImHub(state, rl, tag) {
+    const p = presse(rl);
+    if (p.offen && p.offen.bis < state.currentDate) p.offen = null;
+    const turniere = [...(state.events || []), ...((state.duels && state.duels.events) || [])];
+    for (const f of state.fixtures) {
+      if (f.rlhu != null || !f.played || f.date !== tag || p.fx.includes(f.id) || f.kickoff) continue;
+      const g = (f.games || [])[0], seite = g && ['homeLines', 'awayLines'].find((s) => (g[s] || []).some((z) => z && z.id === state.userPlayerId));
+      if (!seite) continue;
+      p.fx = [...p.fx, f.id].slice(-40);
+      const daheim = seite === 'homeLines', [wir, sie] = daheim ? [f.homeWins, f.awayWins] : [f.awayWins, f.homeWins], turnier = turniere.find((e) => e.id === (f.duelId ?? f.eventId));
+      presseNach(state, rl, { fx: f.id, gewonnen: wir > sie, gegner: (g[daheim ? 'awayLines' : 'homeLines'] || []).map((z) => z.id), finale: /final/i.test(f.stage || ''), event: turnier ? turnier.name : '', club: (R.club(state, daheim ? f.awayId : f.homeId) || {}).name || '?' });
+    }
+  }
+  function presseAntwort(state, rl, art) {
+    const p = presse(rl), o = p.offen;
+    if (!o || !PK.ARTEN.includes(art) || o.antworten.length >= 3) return false;
+    const f = PK.folgen(state, art, o.kontext.rivale != null);
+    ich(state).followers = (ich(state).followers || 0) + f.follower;
+    if (f.rivalitaet) { rl.extra[o.kontext.rivale] = Math.max(0, (rl.extra[o.kontext.rivale] || 0) + f.rivalitaet / 4); rl.rivalenListe = R.rivalenListe(state, rl); }
+    if (state.trust != null) state.trust = begrenzt(state.trust + f.vertrauen);
+    o.antworten.push(art);
+    if (o.antworten.length === 3) presseFertig(state, rl, o);
+    return true;
+  }
+  // The boldest answer makes the news. A rival who was not answered humbly answers on social media.
+  function presseFertig(state, rl, o) {
+    const p = presse(rl), frage = PK.FRAGEN[o.anlass], stufe = Math.max(...o.antworten.map((a) => PK.ARTEN.indexOf(a))), i = o.antworten.findIndex((a) => PK.ARTEN.indexOf(a) === stufe);
+    const werte = { event: o.kontext.event, club: o.kontext.club, rival: (R.spieler(state, o.kontext.rivale) || {}).name, me: ich(state).name };
+    alt.pushNews(state, () => 0.5, { category: 'interview', playerId: state.userPlayerId, teamId: state.userTeamId, ...nachricht(state, { headline: [satz('{me} at the press conference', werte)], body: [satz(frage[i][1][stufe], werte)] }) });
+    const er = o.kontext.rivale != null && R.spieler(state, o.kontext.rivale);
+    if (er && stufe > 0) {
+      const liste = PK.ANTWORT[PK.ARTEN[stufe]], text = liste[Math.floor(R.zufall(`${state.startDate}|presse|${o.seit}`) * liste.length)].replace('{me}', String(engine.handleFor(ich(state).name)));
+      (state.social ||= {}).posts ||= [];
+      state.social.posts.unshift({ id: state.nextId++, date: state.currentDate, likes: Math.round((er.followers || 0) * 0.004), reposts: Math.round((er.followers || 0) * 0.0005), replies: Math.round((er.followers || 0) * 0.0002), views: Math.round((er.followers || 0) * 0.2),
+        kind: 'player', authorId: er.id, name: er.name, handle: engine.handleFor(er.name), club: (R.club(state, er.teamId) || {}).name || '', followers: er.followers || 0, verified: true, text, mine: false, tone: 'trash', targetId: state.userPlayerId });
+    }
+    Object.assign(p, { offen: null, zuletzt: state.currentDate });
+  }
+
   // Saves from an earlier version of the add-on.
   function anpassen(state, rl) {
     if (rl.v < 2) {
@@ -321,6 +385,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       versuch(() => ablauf.ergebnisse(state, rl, gestern));
       versuch(() => campVerbrauchen(state, rl, gestern));
       versuch(() => kanal.sammeln(state, rl, gestern));
+      versuch(() => duoImHub(state, rl, gestern));
+      versuch(() => presseImHub(state, rl, gestern));
       versuch(() => { for (const e of rl.plan) if (e.st === 'waiting' && e.angefragt < rl.heute) { antworten(state, rl, e); neu = true; } });
       if (R.montag(rl.heute) === rl.heute) versuch(() => woche(state, rl, rl.heute));
       versuch(() => camp(state, rl, rl.heute));
@@ -447,6 +513,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
     ich(state).followers += x.follower;
     if (state.wallet) state.wallet.balance += x.geld;
     const modus = e.gegner.length;
+    if (modus === 2 && e.partner != null) R.chemieNach(rl, e.partner, gewonnen, e.tag);
+    try { presseNach(state, rl, { fx: fx.id, gewonnen, gegner: e.gegner, finale: false, event: `${e.von || R.GASTGEBER} Showmatch`, club: name(state, e) }); } catch (fehler) { log(`Ultimate, press: ${fehler.stack}`); }
     rl.rang = { ...rl.rang, [modus]: R.rangNachShow(rl.rang[modus], modus === 1 ? e.gegner[0] : R.spieler(state, e.gegner[0]).teamId, gewonnen) };
     for (const id of e.gegner) rl.extra[id] = (rl.extra[id] || 0) + R.RIVALE_SHOW;
     const tore = (seite) => fx.games.flatMap((g) => g[seite] || []).reduce((n, l) => n + (l.goals || 0), 0);
@@ -633,6 +701,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
     'replay-stern'(state, rl, { fx }) { const a = replays ? replays.stern(state, { fx }) : { error: GEHT_NICHT }; return a.ok ? { ok: true } : nein(a.error); },
     'replay-regeln'(state, rl, { regeln }) { const a = replays && regeln && typeof regeln === 'object' ? replays.regeln(state, regeln) : { error: GEHT_NICHT }; return a.ok ? { ok: true } : nein(a.error); },
     'replay-aufraeumen'(state) { const a = replays ? replays.aufraeumen(state) : { error: GEHT_NICHT }; return a.ok ? { ok: true } : nein(a.error); },
+    presse(state, rl, { wahl }) { return presseAntwort(state, rl, wahl) ? { ok: true } : nein(GEHT_NICHT); },
+    'presse-weg'(state, rl) { const p = presse(rl); if (!p.offen) return nein(GEHT_NICHT); Object.assign(p, { offen: null, zuletzt: state.currentDate }); return { ok: true }; },
     'camp-weg'(state, rl) {
       if (!rl.camp || rl.camp.montag <= state.currentDate) return nein(GEHT_NICHT);
       campAbsagen(state, rl, 0.5, null);

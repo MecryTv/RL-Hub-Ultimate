@@ -59,7 +59,7 @@ function fensterTeile(ordner, daten, ultimate = true) {
   const partie = (nurKarte) => `(${lies('partie-fenster.js')})({ regeln: ${modul('regeln.js')}, spielerkarte: ${modul('spielerkarte.js')}.spielerkarte, nurKarte: ${nurKarte} })`;
   return {
     karte: ultimate ? partie(true) : null,
-    css: ['ui', 'profil', 'ultimate', 'mans', 'liga', 'sponsoren', 'kanal', 'wiki', 'replays'].map((name) => lies(`${name}.css`)).join(''),
+    css: ['ui', 'profil', 'ultimate', 'mans', 'liga', 'sponsoren', 'kanal', 'wiki', 'replays', 'presse'].map((name) => lies(`${name}.css`)).join(''),
     skripte: [
       `(${lies('ui.js')})(${JSON.stringify(daten)})`,
       `(${lies('profil.js')})({ karriere: ${modul('karriere.js')}, bausteine: ${bausteine('rlhu-')} })`,
@@ -73,6 +73,8 @@ function fensterTeile(ordner, daten, ultimate = true) {
         `(() => { const regeln = ${modul('regeln.js')}, leute = ${modul('leute.js')}; (${lies('kanal-fenster.js')})({ regeln, kanal: ${modul('kanal.js')}(regeln, leute.LEUTE), leute, bausteine: ${bausteine('rlhu-u-')} }); })()`,
         // Adds the tab Replays to the profile window.
         `(${lies('replays-fenster.js')})({ werte: ${modul('replays-werte.js')}, bausteine: ${bausteine('rlhu-r-')} })`,
+        // Press conference over the hub, after finals, rival games and streaks.
+        `(${lies('presse-fenster.js')})({ presse: ${modul('presse.js')}(${modul('regeln.js')}), bausteine: ${bausteine('rlhu-p-')} })`,
       ] : []),
     ],
   };

@@ -30,7 +30,7 @@ test('the scripts for the hub window are valid, even with special characters in 
   const { css, skripte } = fensterTeile(addon, { marke: '+ "Ultimate" </script>' });
   assert.ok(css.includes('.rlhu-marke') && css.includes('.rlhu-profil'));
   for (const s of skripte) assert.doesNotThrow(() => new Function(`${s};0`));
-  assert.deepEqual(fensterTeile(addon, {}, false).skripte.length, skripte.length - 6, 'without their part in the main process there is no Ultimate tab and no wiki, there are no partners, no channel and no replays');
+  assert.deepEqual(fensterTeile(addon, {}, false).skripte.length, skripte.length - 7, 'without their part in the main process there is no Ultimate tab and no wiki, there are no partners, no channel, no replays and no press conference');
 });
 
 test('every text of the Ultimate tab is translated, by us or by the hub', () => {
@@ -48,6 +48,11 @@ test('every text of the Ultimate tab is translated, by us or by the hub', () => 
   const replays = [...texte(lies('replays-fenster.js')), ...[...lies('replays-fenster.js').matchAll(/(?:ART|FILTER|STUFE|UEBUNG|UNTER|SZENE) = (\{.*?\}|\[.*?\]);/g)].flatMap((m) => [...m[1].matchAll(/'([A-Z][^']+)'/g)].map((x) => x[1])), ...[...lies('replays-werte.js').matchAll(/text: (?:[^?]+\? )?'([^']+)'(?: : '([^']+)')?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean)];
   assert.ok(replays.length > 80, String(replays.length));
   for (const text of replays) assert.ok(worte[text] || hubReplays.has(text), `replays: ${text}`);
+  // Press conference: every question and answer, and the texts of its window.
+  const PK = require('../addon/presse.js')(require('../addon/regeln.js'));
+  const presse = [...Object.values(PK.FRAGEN).flatMap((liste) => liste.flatMap(([frage, antworten]) => [frage, ...antworten])), ...texte(lies('presse-fenster.js')), ...[...lies('presse-fenster.js').matchAll(/(?:ANLASS|ART) = (\{.*?\});/g)].flatMap((m) => [...m[1].matchAll(/'([A-Za-z][^']+)'/g)].map((x) => x[1])).filter((x) => !['sieg', 'niederlage', 'rivale_sieg', 'rivale_niederlage', 'bescheiden', 'selbst', 'frech'].includes(x))];
+  assert.ok(presse.length > 45, String(presse.length));
+  for (const text of presse) assert.ok(worte[text] || vomHub.has(text), `presse: ${text}`);
   // Mans and league: what stands in lists is translated where it is shown.
   for (const datei of ['mans-ablauf.js', 'mans-fenster.js', 'liga-ablauf.js', 'liga-fenster.js']) {
     const code = lies(datei), aus = [...texte(code), ...[...code.matchAll(/(?:MODUS|ANSICHT|TITEL) = (\{.*?\});/g)].flatMap((m) => [...m[1].matchAll(/'([A-Z][^']+)'/g)].map((x) => x[1]))];

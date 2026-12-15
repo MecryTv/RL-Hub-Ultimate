@@ -1,0 +1,29 @@
+/* Press conference (presse-fenster.js), over the whole hub window */
+.rlhu-p-pk-dlg { position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content; border: 0; padding: 0; background: transparent; max-width: none; max-height: none; overflow: visible; color: #fff; }
+.rlhu-p-pk-dlg::backdrop { background: rgba(6, 9, 14, 0.75); }
+.rlhu-p-pk-dlg * { box-sizing: border-box; margin: 0; }
+.rlhu-p-pk { width: min(1100px, 92vw); background: #232a38; border-radius: 6px; padding: 24px 28px; font: 16px/1.4 "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
+.rlhu-p-pk-kopf { display: flex; gap: 14px; align-items: center; }
+.rlhu-p-pk-mic { width: 44px; height: 44px; padding: 10px; border-radius: 50%; background: #24c6dc; color: #08191e; fill: none; stroke: currentColor; stroke-width: 2; flex: none; }
+.rlhu-p-pk-kopf > div { flex: 1; min-width: 0; }
+.rlhu-p-pk-kopf small { color: #24c6dc; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; font-size: 13px; }
+.rlhu-p-pk-kopf h2 { font: 800 26px/1.15 "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif; text-transform: uppercase; overflow-wrap: anywhere; }
+.rlhu-p-pk-fort { display: flex; gap: 6px; }
+.rlhu-p-pk-fort i { width: 32px; height: 6px; border-radius: 99px; background: #414a5c; }
+.rlhu-p-pk-fort i.rlhu-p-an { background: #24c6dc; }
+.rlhu-p-pk-frage { margin: 18px 0 14px; padding: 16px 20px; background: #1b212c; border-radius: 5px; border-inline-start: 5px solid #24c6dc; }
+.rlhu-p-pk-frage span { color: #b3bdd0; font-size: 13px; font-weight: 700; }
+.rlhu-p-pk-frage p { font-size: 22px; line-height: 1.3; margin-top: 3px; }
+.rlhu-p-pk-ant { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.rlhu-p-pk-a { border: 2px solid transparent; background: #2e3647; color: #fff; text-align: start; padding: 14px 16px; border-radius: 6px; font: inherit; display: grid; gap: 8px; align-content: start; cursor: pointer; }
+.rlhu-p-pk-a:hover, .rlhu-p-pk-a:focus-visible { border-color: #24c6dc; outline: none; }
+.rlhu-p-pk-a b { color: #24c6dc; text-transform: uppercase; letter-spacing: 0.06em; font-size: 14px; }
+.rlhu-p-pk-a p { font-size: 17px; }
+.rlhu-p-pk-a span { display: flex; flex-wrap: wrap; gap: 5px; }
+.rlhu-p-pk-a i { font-style: normal; font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 3px; background: #414a5c; }
+.rlhu-p-pk-a i.rlhu-p-gut { background: rgba(74, 222, 128, 0.18); color: #9df0b8; }
+.rlhu-p-pk-a i.rlhu-p-ab { background: rgba(255, 141, 149, 0.18); color: #ffb3b8; }
+.rlhu-p-pk-a i.rlhu-p-heiss { background: #ff9a4d; color: #2a1200; }
+.rlhu-p-pk-fuss { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+.rlhu-p-pk-fuss p { flex: 1; color: #b3bdd0; font-size: 13.5px; }
+.rlhu-p-pk-weg { border: 0; background: none; color: #b3bdd0; font: 700 14px "Bahnschrift", sans-serif; text-decoration: underline; cursor: pointer; }

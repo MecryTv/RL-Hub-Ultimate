@@ -246,8 +246,20 @@
       wochenende.includes(z.stag) && h('option', { value: z.stag, selected: true }, t('Another day')), x.tage.filter((tag) => !wochenende.includes(tag)).map((tag) => h('option', { value: tag, selected: tag === z.stag }, datum(tag))));
     return [
       beschriftet(t('Day'), x.e ? h('div.seg', null, h('button', { disabled: true, ...dran(true) }, datum(x.e.tag))) : x.tage.length ? h('div.seg', null, wochenende.map((tag) => h('button', { ...dran(tag === z.stag), onclick: () => { z.stag = tag; zeichne(); } }, knapp(tag))), x.tage.length > wochenende.length && anderer) : h('p.leer', null, t('No free day with two evenings in the next five weeks.'))),
-      modus() === 2 && beschriftet(t('Your partner'), wahl((x.e ? [x.e.partner] : x.partner).map((id) => [id, (spieler(id) || {}).name]), x.e ? x.e.partner : z.partner, (id) => { z.partner = id; }, !!x.e)),
+      modus() === 2 && beschriftet(t('Your partner'), duoWahl(x)),
     ];
+  }
+  // The chosen partner as a card with the chemistry of the two of you, the others as a small link to switch.
+  function duoWahl(x) {
+    const ids = (x.e ? [x.e.partner] : x.partner).filter((id) => id != null), jetzt = x.e ? x.e.partner : z.partner;
+    if (!ids.length) return h('p.leer', null, t('No team mate is free on that day.'));
+    const chemie = (id) => R.chemie(rl(), id), stand = (id) => (rl().chemie || {})[id] || { spiele: 0, s: 0, n: 0 };
+    const duo = ids.reduce((a, b) => (chemie(b) > chemie(a) ? b : a), ids[0]), c = chemie(jetzt), k = stand(jetzt);
+    return h('div.duo', null,
+      h('div.duo-k', null, foto(jetzt, 'duo-fo'),
+        h('span', null, h('b', null, (spieler(jetzt) || {}).name, chemie(duo) > 0 && jetzt === duo && h('i', null, t('Your duo')), k.spiele > 0 && h('em', { dir: 'ltr' }, `${k.s}:${k.n}`)),
+          balken(c), h('small', null, reihe(t('Chemistry {n} of 100', { n: zahl(c) }), R.duoStaerke(c) > 0 && t('+{n} strength', { n: zahl(R.duoStaerke(c)) }), R.duoZuschauer(c) > 0 && t('+{n} % viewers', { n: zahl(R.duoZuschauer(c)) }))))),
+      !x.e && ids.filter((id) => id !== jetzt).map((id) => h('button.duo-alt', { onclick: () => { z.partner = id; zeichne(); } }, t('Switch partner: {name}, chemistry {n}', { name: (spieler(id) || {}).name, n: zahl(chemie(id)) }), ' ›')));
   }
   // One of my partners can present it. null if there is nobody who could.
   function praesentiert(x) {

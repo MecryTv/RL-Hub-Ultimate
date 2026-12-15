@@ -198,9 +198,29 @@ const vorbereitet = ({ team: t }, eventId, clubId) => !!t && !t.pause && t.leute
 
 const bonusStufe = (abst) => STUFEN.filter((s) => abst >= s).length;
 
+// ---- A fixed 2v2 partner (W-0015) ----
+// Chemistry per team mate, 0 to 100. It grows with every 2v2 played together and fades by one a week without one.
+const CHEMIE = { spiel: 8, sieg: 4, hub: 6, woche: 1 };
+const chemie = (rl, id) => Math.round((((rl && rl.chemie) || {})[id] || {}).c || 0);
+const duoStaerke = (c) => (c >= 60 ? 2 : c >= 25 ? 1 : 0);
+const duoZuschauer = (c) => Math.round(c * 0.2); // per cent more viewers
+function chemieNach(rl, id, gewonnen, tag, n = CHEMIE.spiel) {
+  const x = ((rl.chemie ||= {})[id] ||= { c: 0, spiele: 0, s: 0, n: 0, zuletzt: null });
+  Object.assign(x, { c: Math.min(100, x.c + n + (gewonnen ? CHEMIE.sieg : 0)), spiele: x.spiele + 1, zuletzt: tag });
+  x[gewonnen ? 's' : 'n']++;
+}
+function chemieWoche(rl, montag) {
+  for (const x of Object.values(rl.chemie || {})) if (!x.zuletzt || plusTage(x.zuletzt, 7) < montag) x.c = Math.max(0, x.c - CHEMIE.woche);
+}
+
 // Extra strength for one player in one match. Only counts in 3v3 RLCS matches of my club, and in the league without the bootcamp.
+// In a 2v2 showmatch: the chemistry with the partner, for both of us.
 function bonus(state, rl, fx, playerId) {
   const ich = state.userTeamId, liga = !!fx && fx.rlhu != null && fx.stage === 'league';
+  if (fx && fx.rlhu != null && fx.stage === 'showmatch' && fx.teamSize === 2) {
+    const wir = ((fx.lineups || {})[ich] || []), partner = wir.find((id) => id !== state.userPlayerId);
+    return wir.includes(playerId) && partner != null ? duoStaerke(chemie(rl, partner)) : 0;
+  }
   if (!fx || (!liga && (fx.eventId == null || fx.duelId != null || fx.wcId != null || fx.kickoff)) || (fx.homeId !== ich && fx.awayId !== ich)) return 0;
   const gegner = fx.homeId === ich ? fx.awayId : fx.homeId, w = rl.wissen[gegner] || { wir: 0, sie: 0 };
   const in_ = (id) => ((club(state, id) || {}).playerIds || []).includes(playerId);
@@ -429,7 +449,7 @@ const hype = (e, rl) => Math.min(100, (e.basis ?? (OFFEN[1] === e.st || e.st ===
 
 function showErtrag(state, rl, e, selbst = true) {
   const ich = (spieler(state, state.userPlayerId) || {}).followers || 0;
-  const zuschauer = Math.round((follower(state, unsere(state, e.partner)) + follower(state, e.gegner)) * 0.035 * (hat(rl, 'zuschauer') ? 1.2 : 1) * (e.marke ? PRAESENTIERT.zuschauer : 1) * (0.5 + hype(e, rl) / 100) * (1 + rivalitaet(rl, e.gegner) / 200) * (e.gegner.length === 2 ? 1.25 : 1) * (SHOW_LAENGE[e.bo] ?? 1));
+  const zuschauer = Math.round((follower(state, unsere(state, e.partner)) + follower(state, e.gegner)) * 0.035 * (hat(rl, 'zuschauer') ? 1.2 : 1) * (e.marke ? PRAESENTIERT.zuschauer : 1) * (0.5 + hype(e, rl) / 100) * (1 + rivalitaet(rl, e.gegner) / 200) * (e.gegner.length === 2 ? 1.25 * (1 + duoZuschauer(chemie(rl, e.partner)) / 100) : 1) * (SHOW_LAENGE[e.bo] ?? 1));
   const neu = (anteil) => Math.round(Math.min(ich * 0.05 + 1000, zuschauer * anteil) * (selbst ? 1 : 0.5));
   const mal = geldMal(state), grund = zuschauer * ERTRAG.gage, rund = (n) => Math.round(n / 100) * 100, mehr = hat(rl, 'follower') ? 1.15 : 1;
   const gage = rund(grund * (hat(rl, 'gage') ? 1.5 : 1) * (e.marke ? PRAESENTIERT.gage : 1)), praemie = rund(grund) * ERTRAG.praemie * (hat(rl, 'praemie') ? 2 : 1);
@@ -497,6 +517,7 @@ module.exports = {
   plusTage, tageBis, montag, zufall, wuerfel, spieler, club, meinClub, kader, staerke, partner, aufstellung, fehlt, verfuegbar,
   turniere, sperre, freiAb, saisonEnde, letzterTag, abende, planbar, hat, geldMal, abendeWoche, CAMPS, CAMP_PAUSE, CAMP_VERTRAUEN, campPreis, campWochen, campErtrag, abwesend,
   gruppe, scrimClubs, laune, scrimChance, scrimErtrag, bonusStufe, bonus, vorbereitet,
+  CHEMIE, chemie, duoStaerke, duoZuschauer, chemieNach, chemieWoche,
   begegnungen, rivalenPunkte, bilanzen, rivalitaet, rivalenListe, istRivale, postPunkte, pauseBis, showFrei, PAUSE, ZOFF_MAX, ZOFF_WOCHE, STAND, gegnerMoeglich, rangStart, rangPflegen, rangWoche, rangNachShow, rangPlatz, duo,
   angebote, SHOW_LAENGE, ABSAGE, KRANK, TURNIER_NAH, absagbar, absage, seitenName, tafelName, partieArt, showChance, hype, hypeStart, showErtrag, antwort, pruefe,
 };
