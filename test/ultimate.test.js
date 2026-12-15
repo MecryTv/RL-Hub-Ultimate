@@ -1052,12 +1052,15 @@ test('the score board gets its own picture, and without pictures the logos stay'
   assert.equal(x.logs.length, 2);
 });
 
+const x2gesammelt = [];
 test('replays: the plugin is armed in the same batch, the career is collected once, and watch in game goes to the replays part', () => {
-  const r = { gesammelt: [], befehle: (state, b) => [...b, `arm ${state.currentDate}`], einsammeln: (state) => r.gesammelt.push(state), abspielen: (state, d) => ({ ok: true, d }) };
+  const r = { gesammelt: [], befehle: (state, b) => [...b, `arm ${state.currentDate}`], einsammeln: (state) => r.gesammelt.push(state), saisonwechsel: () => {}, abspielen: (state, d) => ({ ok: true, d }) };
   const x = verabredet({}, (_s, u) => { u.replays = r; });
-  assert.equal(r.gesammelt.length, 1, 'once for this career');
-  x.weiter();
-  assert.equal(r.gesammelt.length, 1);
+  const x2 = start((_s, u) => { u.replays = { ...r, gesammelt: [], einsammeln: (state) => x2gesammelt.push(state) }; });
+  x2.tu({ art: 'start' });
+  x2.tu({ art: 'hype', id: 0, was: 'ank' });
+  assert.equal(x2gesammelt.length, 1, 'once for this career when the hub first works with it, without a new day');
+  assert.ok(r.gesammelt.length >= 1);
   x.rcon.send([`rlcareer_arm ${x.fx().id}`], {});
   assert.deepEqual(x.rcon.gesendet.at(-1)[0], [`rlcareer_arm ${x.fx().id}`, `arm ${x.s.currentDate}`]);
   assert.deepEqual(x.tu({ art: 'replay', fx: 7, spiel: 1, t: 12, mehr: 1 }), { ok: true, d: { fx: 7, spiel: 1, t: 12 } });
@@ -1071,4 +1074,21 @@ test('without the replays part watch in game says no', () => {
   const x = start();
   x.tu({ art: 'start' });
   assert.equal(x.tu({ art: 'replay', fx: 1, spiel: 1, t: 0 }).ok, false);
+});
+
+test('replays: favourites, rules and clean-up go to the replays part, and recordings are collected before played matches leave the list', () => {
+  const r = { gerufen: [], befehle: (s, b) => b, einsammeln: () => r.gerufen.push('einsammeln'), saisonwechsel: () => r.gerufen.push('saison'),
+    stern: (s, d) => { r.gerufen.push(['stern', d]); return { ok: true }; }, regeln: (s, d) => (d.nach === 9 ? { ok: false, error: 'This is not possible anymore.' } : { ok: true }), aufraeumen: () => ({ ok: true, n: 2 }), abspielen: () => ({ ok: true }) };
+  const x = verabredet({}, (_s, u) => { u.replays = r; });
+  r.gerufen.length = 0;
+  assert.deepEqual(x.tu({ art: 'replay-stern', fx: 7 }), { ok: true });
+  assert.deepEqual(r.gerufen.filter((g) => Array.isArray(g)), [['stern', { fx: 7 }]]);
+  assert.ok(r.gerufen.includes('saison'), 'the season check runs with every action');
+  assert.deepEqual(x.tu({ art: 'replay-regeln', regeln: { nach: 1 } }), { ok: true });
+  assert.equal(x.tu({ art: 'replay-regeln', regeln: { nach: 9 } }).ok, false);
+  assert.equal(x.tu({ art: 'replay-regeln' }).ok, false);
+  assert.deepEqual(x.tu({ art: 'replay-aufraeumen' }), { ok: true }, 'only ok, the window gets the new state from the hub');
+  r.gerufen.length = 0;
+  x.weiter();
+  assert.ok(r.gerufen.includes('einsammeln'));
 });

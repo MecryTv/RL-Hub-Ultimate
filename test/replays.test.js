@@ -176,3 +176,73 @@ test('watch in game says why it cannot', (t) => {
   assert.deepEqual(w.r.abspielen(w.s, { fx: 7, spiel: 1, t: 10 }), { ok: false, error: 'Possible after your match' });
   assert.deepEqual(w.gesendet, []);
 });
+
+test('the entry keeps the series and the game, also after Ultimate took its match out of the hub list', (t) => {
+  const u = umgebung(t);
+  Object.assign(u.s, { season: 2, userTeamId: 1, userPlayerId: 11, players: [{ id: 11, rating: 84 }], events: [{ id: 5, name: 'Open 4' }] });
+  Object.assign(u.fx, { date: '2028-02-22', stage: 'final', eventId: 5, bestOf: 5, homeWins: 1, awayWins: 0 });
+  u.fx.games[0].homeLines = [{ id: 11, name: 'Ich', goals: 1, assists: 0, saves: 2, shots: 4, points: 420 }];
+  u.fx.games[0].awayLines = [{ id: 21, name: 'G1', goals: 1, assists: 0, saves: 1, shots: 2, points: 300 }];
+  u.s.rlhu.replays = { schluessel: 'k', spiele: {} };
+  fs.writeFileSync(path.join(u.quelle, 'k-7-1.json'), JSON.stringify(aufnahme()));
+  u.r.einsammeln(u.s);
+  const e = u.s.rlhu.replays.spiele['7-1'];
+  assert.deepEqual([e.saison, e.wertung], [2, 84]);
+  assert.deepEqual(e.fx, { id: 7, date: '2028-02-22', stage: 'final', event: 'Open 4', bestOf: 5, wir: 1, gegner: 2, siege: [1, 0], rlhu: null });
+  assert.deepEqual(e.spiel.tore, [1, 1]);
+  assert.equal(e.spiel.replay, 'Karriere\\2028-02-22 A vs B - Game 1.replay');
+  assert.deepEqual(e.spiel.zeilen.map((z) => [z.id, z.wir, z.points]), [[11, true, 420], [21, false, 300]]);
+  assert.ok(u.s.rlhu.replays.platz.mb >= 0 && u.s.rlhu.replays.platz.anzahl === 1);
+  u.s.fixtures = [];
+  u.r.festhalten(u.s);
+  assert.equal(u.s.rlhu.replays.spiele['7-1'].fx.event, 'Open 4', 'stays when the fixture is gone');
+  assert.deepEqual(u.r.abspielen(u.s, { fx: 7, spiel: 1, t: 20 }), { ok: true });
+});
+
+test('a star marks the whole series, a second click takes it away', (t) => {
+  const u = umgebung(t);
+  u.s.rlhu.replays = { schluessel: 'k', spiele: { '7-1': { kurz: {} }, '7-2': { kurz: {} }, '8-1': { kurz: {} } } };
+  assert.deepEqual(u.r.stern(u.s, { fx: 7 }), { ok: true });
+  assert.deepEqual(Object.values(u.s.rlhu.replays.spiele).map((e) => !!e.stern), [true, true, false]);
+  u.r.stern(u.s, { fx: 7 });
+  assert.equal(u.s.rlhu.replays.spiele['7-1'].stern, false);
+  assert.equal(u.r.stern(u.s, { fx: 99 }).ok, false);
+});
+
+test('clean-up removes old recordings and their replays, keeps what is protected and the evaluation', (t) => {
+  const u = umgebung(t);
+  u.s.season = 4;
+  u.s.rlhu.rivalenListe = [30];
+  const datei = (key) => { fs.mkdirSync(path.join(u.ziel, 'k'), { recursive: true }); fs.writeFileSync(path.join(u.ziel, 'k', `${key}.json`), 'x'); };
+  const replay = (name) => { fs.writeFileSync(path.join(u.root, 'Karriere', name), 'r'); return `Karriere\\${name}`; };
+  const e = (saison, extra = {}) => ({ kurz: { ich: 0 }, saison, fx: { id: 1, stage: 'group' }, spiel: { replay: replay(`${saison}-${Object.keys(extra).join('')}.replay`), zeilen: [] }, ...extra });
+  u.s.rlhu.replays = { schluessel: 'k', spiele: {
+    '1-1': e(1), '2-1': e(2), '3-1': e(3), '4-1': e(1, { stern: true }), '5-1': { ...e(1), fx: { id: 5, stage: 'grand_final' } },
+    '6-1': { ...e(1), spiel: { replay: null, zeilen: [{ id: 30, wir: false }] } }, '9-1': e(1, { tdm: true }),
+  } };
+  for (const key of Object.keys(u.s.rlhu.replays.spiele)) datei(key);
+  assert.deepEqual(u.r.wegDamit(u.s).map(([k]) => k), ['1-1', '2-1'], 'two seasons: 1 and 2 go, 3 stays');
+  assert.deepEqual(u.r.aufraeumen(u.s), { ok: true, n: 2 });
+  const sp = u.s.rlhu.replays.spiele;
+  assert.deepEqual([sp['1-1'].weg, sp['1-1'].spiel.replay, sp['1-1'].kurz], [true, null, { ich: 0 }]);
+  assert.equal(fs.existsSync(path.join(u.ziel, 'k', '1-1.json')), false);
+  assert.equal(fs.existsSync(path.join(u.root, 'Karriere', '1-.replay')), false);
+  assert.ok(fs.existsSync(path.join(u.root, 'Karriere', '3-.replay')));
+  assert.deepEqual(u.r.regeln(u.s, { nach: 1, fav: false }), { ok: true });
+  assert.deepEqual(u.r.wegDamit(u.s).map(([k]) => k), ['3-1', '4-1']);
+  assert.equal(u.r.regeln(u.s, { nach: 5 }).ok, false);
+  assert.equal(u.r.regeln(u.s, { fremd: true }).ok, false);
+  assert.deepEqual(u.r.regeln(u.s, { nach: 0 }), { ok: true });
+  assert.deepEqual(u.r.wegDamit(u.s), [], 'never');
+});
+
+test('clean-up runs by itself once at the start of a new season', (t) => {
+  const u = umgebung(t);
+  u.s.season = 2;
+  u.s.rlhu.replays = { schluessel: 'k', spiele: { '1-1': { kurz: {}, saison: 0, spiel: { replay: null } } } };
+  assert.equal(u.r.saisonwechsel(u.s), false, 'the first time it only notes the season');
+  u.s.season = 3;
+  assert.equal(u.r.saisonwechsel(u.s), true);
+  assert.equal(u.s.rlhu.replays.spiele['1-1'].weg, true);
+  assert.equal(u.r.saisonwechsel(u.s), false);
+});

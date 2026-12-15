@@ -59,7 +59,7 @@ function fensterTeile(ordner, daten, ultimate = true) {
   const partie = (nurKarte) => `(${lies('partie-fenster.js')})({ regeln: ${modul('regeln.js')}, spielerkarte: ${modul('spielerkarte.js')}.spielerkarte, nurKarte: ${nurKarte} })`;
   return {
     karte: ultimate ? partie(true) : null,
-    css: ['ui', 'profil', 'ultimate', 'mans', 'liga', 'sponsoren', 'kanal', 'wiki'].map((name) => lies(`${name}.css`)).join(''),
+    css: ['ui', 'profil', 'ultimate', 'mans', 'liga', 'sponsoren', 'kanal', 'wiki', 'replays'].map((name) => lies(`${name}.css`)).join(''),
     skripte: [
       `(${lies('ui.js')})(${JSON.stringify(daten)})`,
       `(${lies('profil.js')})({ karriere: ${modul('karriere.js')}, bausteine: ${bausteine('rlhu-')} })`,
@@ -71,6 +71,8 @@ function fensterTeile(ordner, daten, ultimate = true) {
         `(() => { const regeln = ${modul('regeln.js')}; (${lies('ultimate-fenster.js')})({ regeln, bausteine: ${bausteine('rlhu-u-')}, seiten: { mans: [${lies('mans-fenster.js')}, ${modul('mans.js')}(regeln)], liga: [${lies('liga-fenster.js')}, ${modul('liga.js')}(regeln)] } }); })()`,
         `(() => { const regeln = ${modul('regeln.js')}, { MARKEN, VORTEIL } = ${modul('marken.js')}; (${lies('sponsoren-fenster.js')})({ regeln, partner: ${modul('partner.js')}(regeln, MARKEN), sponsoren: ${modul('sponsoren.js')}(regeln, MARKEN), marken: MARKEN, vorteil: VORTEIL, bausteine: ${bausteine('rlhu-u-')} }); })()`,
         `(() => { const regeln = ${modul('regeln.js')}, leute = ${modul('leute.js')}; (${lies('kanal-fenster.js')})({ regeln, kanal: ${modul('kanal.js')}(regeln, leute.LEUTE), leute, bausteine: ${bausteine('rlhu-u-')} }); })()`,
+        // Adds the tab Replays to the profile window.
+        `(${lies('replays-fenster.js')})({ werte: ${modul('replays-werte.js')}, bausteine: ${bausteine('rlhu-r-')} })`,
       ] : []),
     ],
   };

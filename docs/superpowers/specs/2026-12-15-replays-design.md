@@ -78,9 +78,20 @@ Without BakkesMod nothing happens, the next check tries again. In the dev app th
 - Files of other careers stay in the folder until their career is loaded. Files without a career key that is still known are deleted after 30 days.
 - "Watch in game": the window sends `{ art: 'replay', fx, spiel, t }` via `setDayNote`. Ultimate looks up the hub's replay of that game (`fx.games[spiel-1].replay`, relative to `Documents\RL Career Replays`) and sends `ultimatereplays_play` over RCON. Without a hub replay, or while a match runs, the button says why it cannot.
 
+## 4. Profile → Replays (part 2)
+
+A fourth tab in the profile window, added through `window.__rlhuProfilReiter` in `profil.js` (only with the Ultimate part, like every page that needs the main process). Sub pages and clean-up sit on the right of the tab bar (`seite.leiste`). Logic without DOM in `addon/replays-werte.js`, used by the window and the tests; the page in `addon/replays-fenster.js`, styles in `addon/replays.css` with the prefix `rlhu-r-`.
+
+- **Snapshot.** Ultimate takes its own played matches out of the hub's list on the next day (ultimate.js, `advance`). So every entry keeps a copy of what the pages need: `fx` (date, stage, event, best of, both clubs, series score) and `spiel` (goals, the hub's replay path, the hub's lines of all players). Recordings are collected right before that clean-up, and on every collection the copies of entries whose fixture still exists are refreshed.
+- **Games:** list with filters (all, RLCS, league, scrims, showmatches, Mans, favourites), header with "Watch in game" and star (marks the whole series), timeline with every goal to click (close goals keep only their score, the name is in the tooltip), pressure curve, player values per team with the hub's points as rating (2 + points / 90, A+ to F), coach with at most two remarks and one drill of the hub (rings, saving, shooting, dribbling, parkour).
+- **Form curve:** rating, speed and accuracy of this season's recorded games, smoothed over three, with what changed between the first and the last third (from six games on).
+- **Rival file:** the rivals of Ultimate (`rl.rivalenListe`, `rl.bilanz`), their duels with a play button where a replay exists, goals, saves and speed against me from the recordings, my best scenes against him.
+- **Season review:** the hub's season numbers and titles, my ten best scenes (five per page), game of the season (best rating), rival of the season, rating from the first recorded game until today.
+- **Clean-up:** delete after one season, two (default) or never; always keep favourites, finals, games against rivals and goals of the month (the design showed "simulated games" there, but those never have a replay). Runs by itself once at the start of every season and on "Clean up now" with a second click. Deletes our recording and the hub's .replay, keeps the evaluation, so statistics and the review keep working.
+
 ## Not in this step
 
-The pages (part 2 and 3), their texts in six languages, and clean-up. They follow in the same task once the data arrives.
+Goal of the month and the video channel with real scenes (part 3).
 
 ## Checks
 

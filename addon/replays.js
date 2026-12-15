@@ -2,6 +2,7 @@
 // Replays of career games, in the hub's main process: arms the plugin before a game, collects its recording afterwards,
 // evaluates it once for the pages, and opens a replay at a moment.
 const crypto = require('crypto');
+const W = require('./replays-werte.js');
 
 const LAENGE = 5120, BREITE = 4096, DRITTEL = LAENGE / 3; // the field in Unreal units, goals at y = ±5120
 const UEBERSCHALL = 79; // km/h, from 2200 units per second
@@ -84,13 +85,25 @@ function auswerten(d) {
   }
   const hoechstes = Math.max(1, ...raster.flat());
   const waerme = ich >= 0 ? raster.map((z) => z.map((c) => Math.round((9 * c) / hoechstes))) : null;
-  const tore = d.tore.map((g) => ({ t: g.t, uhr: g.uhr, team: g.team, schuetze: g.schuetze, vorlage: g.vorlage, kmh: g.kmh, luft: g.hoehe > LUFT }));
+  // weg: players of the team that conceded who were in the other half at that moment.
+  const tore = d.tore.map((g) => {
+    const i = n ? stelle(d.t, g.t) : -1, weg = [];
+    if (i >= 0) d.spieler.forEach((s, j) => { const a = d.autos[i] && d.autos[i][j]; if (s.team !== g.team && a && richtung(s.team) * a[1] > 0) weg.push(j); });
+    return { t: g.t, uhr: g.uhr, team: g.team, schuetze: g.schuetze, vorlage: g.vorlage, kmh: g.kmh, luft: g.hoehe > LUFT, weg };
+  });
+  // The ball in the 1.5 s before a scene, for the small pictures of the field. In the direction of my team.
+  const bahn = (t) => {
+    if (!n) return [];
+    const i = stelle(d.t, t), r = richtung(meinTeam), raus = [];
+    for (let k = Math.max(0, i - 15); k <= i; k += 3) raus.push([Math.round(r * d.ball[k][1]), Math.round(r * d.ball[k][0])]);
+    return raus;
+  };
   const szenen = [
     ...tore.map((g) => ({ art: 'tor', t: g.t, spieler: g.schuetze, luft: g.luft, kmh: g.kmh, wert: 3 + (g.luft ? 1 : 0) + g.kmh / 200 })),
     ...rettungen(d, richtung),
     ...d.demos.filter(([, a]) => a >= 0).map(([t, a, o]) => ({ art: 'demo', t, spieler: a, opfer: o, wert: 1 })),
-  ].sort((a, b) => b.wert - a.wert).slice(0, 8).sort((a, b) => a.t - b.t).map(({ wert, ...s }) => ({ ...s, t: Math.round(s.t * 10) / 10 }));
-  return { v: 1, ich: ich >= 0 ? ich : null, stand: d.stand, verlaengerung: !!d.verlaengerung, fertig: d.fertig !== false, dauer: Math.round(dauer), karte: d.karte, spieler, tore, druck, waerme, szenen };
+  ].sort((a, b) => b.wert - a.wert).slice(0, 8).sort((a, b) => a.t - b.t).map((s) => ({ ...s, t: Math.round(s.t * 10) / 10, wert: Math.round(s.wert * 100) / 100, bahn: bahn(s.t) }));
+  return { v: 1, ich: ich >= 0 ? ich : null, start: n ? d.t[0] : 0, stand: d.stand, verlaengerung: !!d.verlaengerung, fertig: d.fertig !== false, dauer: Math.round(dauer), karte: d.karte, spieler, tore, druck, waerme, szenen };
 }
 
 function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval, jetzt = Date.now, schluessel = () => crypto.randomBytes(4).toString('hex') }) {
@@ -116,7 +129,43 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval,
       return;
     }
     if (wegZiehen) verschieben(datei, eigen);
-    r.spiele[spiel] = { kurz, am: state.currentDate };
+    const ich = (state.players || []).find((p) => p.id === state.userPlayerId);
+    r.spiele[spiel] = { kurz, am: state.currentDate, saison: state.season, wertung: ich ? ich.rating : null };
+  }
+
+  // The pages need the series and the game, but Ultimate takes its own matches out of the hub's list after the next day.
+  // So everything is copied into the entry while the fixture is still there.
+  function festhalten(state) {
+    const r = eigene(state);
+    if (!r) return;
+    const turniere = [...(state.events || []), ...((state.duels && state.duels.events) || [])];
+    for (const [key, e] of Object.entries(r.spiele)) {
+      const [id, n] = key.split('-').map(Number), fx = (state.fixtures || []).find((f) => f.id === id);
+      if (!fx) continue;
+      const daheim = fx.homeId === state.userTeamId || (fx.homeId !== state.userTeamId && fx.awayId !== state.userTeamId && (fx.lineups && fx.lineups[fx.homeId] || []).includes(state.userPlayerId));
+      const [wir, sie] = daheim ? [fx.homeId, fx.awayId] : [fx.awayId, fx.homeId], g = (fx.games || [])[n - 1];
+      const turnier = turniere.find((t) => t.id === (fx.duelId ?? fx.eventId));
+      e.fx = { id, date: fx.date, stage: fx.stage || null, event: turnier ? turnier.name : null, bestOf: fx.bestOf, wir, gegner: sie, siege: daheim ? [fx.homeWins, fx.awayWins] : [fx.awayWins, fx.homeWins], rlhu: fx.rlhu ?? null };
+      if (!g) continue;
+      const zeilen = (seite, eigen) => (g[seite] || []).map((z) => ({ id: z.id, name: z.name, wir: eigen, goals: z.goals || 0, assists: z.assists || 0, saves: z.saves || 0, shots: z.shots || 0, points: z.points || 0 }));
+      e.spiel = { tore: daheim ? [g.homeGoals, g.awayGoals] : [g.awayGoals, g.homeGoals], replay: typeof g.replay === 'string' && !e.weg ? g.replay : (e.spiel && e.spiel.replay) || null,
+        zeilen: [...zeilen(daheim ? 'homeLines' : 'awayLines', true), ...zeilen(daheim ? 'awayLines' : 'homeLines', false)] };
+    }
+  }
+
+  // Space on the disk: recordings and the hub's replays of this career.
+  const groesse = (datei) => { try { return fs.statSync(datei).size; } catch { return 0; } };
+  function platz(state) {
+    const r = eigene(state);
+    if (!r) return;
+    let bytes = 0, anzahl = 0;
+    for (const [key, e] of Object.entries(r.spiele)) {
+      if (e.weg) continue;
+      anzahl++;
+      bytes += groesse(path.join(ziel, r.schluessel, `${key}.json`));
+      if (e.spiel && e.spiel.replay) bytes += groesse(path.resolve(root, e.spiel.replay));
+    }
+    r.platz = { mb: Math.round(bytes / 1e5) / 10, anzahl };
   }
 
   // Collects the recordings of this career: new ones from BakkesMod, and ones that were moved but not yet saved with the career.
@@ -130,6 +179,8 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval,
       const m = /^(\d+-\d+)\.json$/.exec(name);
       if (m && !r.spiele[m[1]]) aufnehmen(state, r, path.join(ziel, r.schluessel, name), m[1], false);
     }
+    festhalten(state);
+    platz(state);
   }
 
   // The career of the last arming. Loading another one replaces the object, so its files stay apart by their key.
@@ -163,8 +214,9 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval,
   const nein = (error) => ({ ok: false, error });
   function abspielen(state, { fx, spiel, t }) {
     const f = (state.fixtures || []).find((x) => x.id === fx), g = f && Number.isInteger(spiel) && (f.games || [])[spiel - 1];
-    if (!g || typeof g.replay !== 'string' || !/\.replay$/i.test(g.replay)) return nein('There is no replay of this game.');
-    const datei = path.resolve(root, g.replay), innen = path.relative(root, datei);
+    const r = eigene(state), e = r && r.spiele[`${fx}-${spiel}`], pfad = g && typeof g.replay === 'string' ? g.replay : e && !e.weg && e.spiel && e.spiel.replay;
+    if (!pfad || typeof pfad !== 'string' || !/\.replay$/i.test(pfad)) return nein('There is no replay of this game.');
+    const datei = path.resolve(root, pfad), innen = path.relative(root, datei);
     // A semicolon would end the command in the BakkesMod console.
     if (!innen || innen.startsWith('..') || path.isAbsolute(innen) || datei.includes(';') || datei.includes('"')) return nein('There is no replay of this game.');
     if (state.career && state.career.pendingMatch != null) return nein('Possible after your match');
@@ -177,7 +229,56 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval,
     return { ok: true };
   }
 
-  return { befehle, einsammeln, abspielen, beobachten };
+  function stern(state, { fx }) {
+    const r = eigene(state), alle = r ? Object.entries(r.spiele).filter(([key]) => key.startsWith(`${fx}-`)) : [];
+    if (!alle.length) return nein('This is not possible anymore.');
+    const an = !alle.some(([, e]) => e.stern);
+    for (const [, e] of alle) e.stern = an;
+    return { ok: true };
+  }
+
+  const { REGELN, regelnVon } = W;
+  function regeln(state, neu) {
+    const r = eigene(state);
+    if (!r || ![0, 1, 2].includes(neu.nach ?? 2) || Object.entries(neu).some(([k, v]) => !(k in REGELN) || (k !== 'nach' && typeof v !== 'boolean'))) return nein('This is not possible anymore.');
+    r.regeln = { ...regelnVon(r), ...neu };
+    return { ok: true };
+  }
+
+  const wegDamit = (state, r) => W.wegDamit(r, state.season, (state.rlhu && state.rlhu.rivalenListe) || []);
+
+  // Deletes the recording and the hub's replay of each entry. The evaluation stays, so statistics and the review keep working.
+  function aufraeumen(state) {
+    const r = eigene(state);
+    if (!r) return nein('This is not possible anymore.');
+    let n = 0;
+    for (const [key, e] of wegDamit(state, r)) {
+      const weg = (datei) => { try { fs.unlinkSync(datei); } catch (x) { if (x.code !== 'ENOENT') throw x; } };
+      try {
+        weg(path.join(ziel, r.schluessel, `${key}.json`));
+        const pfad = e.spiel && e.spiel.replay, datei = pfad && path.resolve(root, pfad), innen = datei && path.relative(root, datei);
+        if (innen && !innen.startsWith('..') && !path.isAbsolute(innen) && /\.replay$/i.test(datei)) weg(datei);
+        e.weg = true;
+        if (e.spiel) e.spiel.replay = null;
+        n++;
+      } catch (x) { log(`Replays, clean-up of ${key}: ${x.message}`); }
+    }
+    platz(state);
+    if (n) log(`Replays: ${n} cleaned up`);
+    return { ok: true, n };
+  }
+
+  // Once at the start of every season.
+  function saisonwechsel(state) {
+    const r = eigene(state);
+    if (!r || r.saison === state.season) return false;
+    const neu = r.saison != null;
+    r.saison = state.season;
+    if (neu) aufraeumen(state);
+    return neu;
+  }
+
+  return { befehle, einsammeln, abspielen, beobachten, festhalten, stern, regeln, aufraeumen, saisonwechsel, wegDamit: (state) => wegDamit(state, eigene(state)) };
 }
 
 module.exports = { erstelle, auswerten };

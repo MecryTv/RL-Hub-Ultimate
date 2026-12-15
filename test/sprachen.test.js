@@ -30,7 +30,7 @@ test('the scripts for the hub window are valid, even with special characters in 
   const { css, skripte } = fensterTeile(addon, { marke: '+ "Ultimate" </script>' });
   assert.ok(css.includes('.rlhu-marke') && css.includes('.rlhu-profil'));
   for (const s of skripte) assert.doesNotThrow(() => new Function(`${s};0`));
-  assert.deepEqual(fensterTeile(addon, {}, false).skripte.length, skripte.length - 5, 'without their part in the main process there is no Ultimate tab and no wiki, there are no partners and no channel');
+  assert.deepEqual(fensterTeile(addon, {}, false).skripte.length, skripte.length - 6, 'without their part in the main process there is no Ultimate tab and no wiki, there are no partners, no channel and no replays');
 });
 
 test('every text of the Ultimate tab is translated, by us or by the hub', () => {
@@ -43,6 +43,11 @@ test('every text of the Ultimate tab is translated, by us or by the hub', () => 
   assert.ok(main.length > 15 && fenster.length > 80, `${main.length} ${fenster.length}`);
   for (const text of [...main, ...Object.values(TEXT.grund), ...Object.values(TEXT.weg)]) assert.ok(worte[text], text);
   for (const text of fenster) assert.ok(worte[text] || vomHub.has(text), text);
+  // Replays: drill names, stages and a few words come from the hub's dictionary.
+  const hubReplays = new Set(['Aerial rings', 'Saving', 'Shooting', 'Dribbling', 'Parkour', 'Close', 'Games', 'Next', 'Back', 'Quarter-final', 'Semi-final', 'Rating', 'Rating {n}', 'Shots', 'Wins', 'Replays', 'Goals', 'Assists', 'Saves', 'Accuracy', 'Best of {n}', 'Game {n}', 'None yet', 'All', 'Final', 'Group stage', 'Upper bracket', 'Lower bracket', 'Season {n}']);
+  const replays = [...texte(lies('replays-fenster.js')), ...[...lies('replays-fenster.js').matchAll(/(?:ART|FILTER|STUFE|UEBUNG|UNTER|SZENE) = (\{.*?\}|\[.*?\]);/g)].flatMap((m) => [...m[1].matchAll(/'([A-Z][^']+)'/g)].map((x) => x[1])), ...[...lies('replays-werte.js').matchAll(/text: (?:[^?]+\? )?'([^']+)'(?: : '([^']+)')?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean)];
+  assert.ok(replays.length > 80, String(replays.length));
+  for (const text of replays) assert.ok(worte[text] || hubReplays.has(text), `replays: ${text}`);
   // Mans and league: what stands in lists is translated where it is shown.
   for (const datei of ['mans-ablauf.js', 'mans-fenster.js', 'liga-ablauf.js', 'liga-fenster.js']) {
     const code = lies(datei), aus = [...texte(code), ...[...code.matchAll(/(?:MODUS|ANSICHT|TITEL) = (\{.*?\});/g)].flatMap((m) => [...m[1].matchAll(/'([A-Z][^']+)'/g)].map((x) => x[1]))];

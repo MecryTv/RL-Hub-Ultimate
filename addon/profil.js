@@ -182,14 +182,17 @@
       const titelText = h('div.pht', { dir: 'ltr' });
       const zeigeTitel = (x) => { titelText.textContent = x ? x.text : ''; titelText.className = `${VOR}pht ${VOR}k${x ? FARBE[x.stufe] : 0}`; };
       if (p.titel) zeigeTitel(p.titel.find((x) => x.key === p.aktiv));
-      const reiter = [p.ich && [t('Me'), () => reiterIch(p)], p.team && [t('Team'), () => reiterTeam(p)], p.ich && [t('Titles'), () => reiterTitel(p, zeigeTitel)]].filter(Boolean);
-      const inhalt = h('div.inhalt', { role: 'tabpanel' });
+      // Other parts add their own tabs here (replays-fenster.js): { name(), wenn(p), bau(p) }. A page may bring controls for the tab bar in .leiste.
+      const weitere = (window.__rlhuProfilReiter || []).filter((r) => { try { return r.wenn(p); } catch { return false; } }).map((r) => [r.name(), () => r.bau(p)]);
+      const reiter = [p.ich && [t('Me'), () => reiterIch(p)], p.team && [t('Team'), () => reiterTeam(p)], p.ich && [t('Titles'), () => reiterTitel(p, zeigeTitel)], ...weitere].filter(Boolean);
+      const inhalt = h('div.inhalt', { role: 'tabpanel' }), extra = h('div.extra');
       let seite = null;
       const tabs = reiter.map(([name, bau], i) => h('button', { role: 'tab', onclick: () => wechsle(i, bau) }, name));
       function wechsle(i, bau) {
         tabs.forEach((b, n) => b.setAttribute('aria-selected', n === i));
         seite = bau();
         inhalt.replaceChildren(seite);
+        extra.replaceChildren(...(seite.leiste ? [seite.leiste] : []));
         if (seite.sichtbar) seite.sichtbar();
       }
       const ich = p.ich && p.ich.spieler, club = p.team && p.team.club;
@@ -199,7 +202,7 @@
             ich && h('div.phc', null, reihe(club && club.name, t('{n} years old', { n: zahl(ich.age) }), ich.nation && window.I18N.nationName(ich.nation)))),
           ich && h('div.ovr', null, zahl(ich.rating))),
         h('button.px', { onclick: () => fenster.close(), 'aria-label': t('Close') }, '×'));
-      const fenster = h('dialog.profil', { dir: window.I18N.dir(), lang: sprache(), 'aria-label': ich ? ich.name : club.name, tabindex: -1 }, h('div.prof', null, kopf, h('div.tabs', { role: 'tablist' }, tabs), inhalt));
+      const fenster = h('dialog.profil', { dir: window.I18N.dir(), lang: sprache(), 'aria-label': ich ? ich.name : club.name, tabindex: -1 }, h('div.prof', null, kopf, h('div.tz', null, h('div.tabs', { role: 'tablist' }, tabs), extra), inhalt));
       fenster.addEventListener('click', (e) => { if (e.target === fenster) fenster.close(); });
       fenster.addEventListener('close', () => { offen = null; fenster.remove(); removeEventListener('resize', groesse); const n = document.querySelector('.topbar .ident-wrap'); if (n) n.focus(); });
       const groesse = () => fenster.style.setProperty('--rlhu-zoom', Math.max(0.7, Math.min(innerWidth / 1280, innerHeight / 720)));

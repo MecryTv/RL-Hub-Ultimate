@@ -224,7 +224,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
     try { liga.vonSelbst(state, rl); } catch (e) { ligaFehler = state.currentDate; log(`Ultimate, league: ${e.stack}`); }
   }
   // Before anything else uses our data: a time without the add-on, an older version, a new club.
-  const ABGLEICH = [luecke, (state, rl) => { if (rl.team) kanal.luecke(state, rl); }, anpassen, clubWechsel, (state, rl) => sponsoren.angleichen(state, rl), ligaVonSelbst];
+  const ABGLEICH = [luecke, (state, rl) => { if (rl.team) kanal.luecke(state, rl); }, anpassen, clubWechsel, (state, rl) => sponsoren.angleichen(state, rl), ligaVonSelbst, (state) => { if (replays) replays.saisonwechsel(state); }];
 
   // ---- Sponsors: partners, jobs, relationship ----
   const sponsoren = require('./sponsoren-ablauf.js').erstelle({ R, P, S: Sp, MARKEN, engine, post, satz, t, tweet: alt.postTweet, mansDa: (state) => !!M.region(state), log });
@@ -333,6 +333,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
     merke(state);
     if (!aktiv(state)) return alt.advance.call(this, state, rand, wie, ...rest);
     // The result window needed them until now. From here on they would count in the hub's table.
+    // Recordings of these matches take what they need from them first.
+    if (replays) try { replays.einsammeln(state); } catch (e) { log(`Ultimate, replays: ${e.message}`); }
     state.fixtures = state.fixtures.filter((f) => f.rlhu == null || !f.played);
     if (nachholen(state)) return { stopped: 'rlhu' };
     // "next" jumps up to 200 days inside the hub. Answers arrive in between, so walk day by day.
@@ -622,6 +624,9 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       const a = replays ? replays.abspielen(state, { fx, spiel, t }) : { error: GEHT_NICHT };
       return a.ok ? a : nein(a.error);
     },
+    'replay-stern'(state, rl, { fx }) { const a = replays ? replays.stern(state, { fx }) : { error: GEHT_NICHT }; return a.ok ? { ok: true } : nein(a.error); },
+    'replay-regeln'(state, rl, { regeln }) { const a = replays && regeln && typeof regeln === 'object' ? replays.regeln(state, regeln) : { error: GEHT_NICHT }; return a.ok ? { ok: true } : nein(a.error); },
+    'replay-aufraeumen'(state) { const a = replays ? replays.aufraeumen(state) : { error: GEHT_NICHT }; return a.ok ? { ok: true } : nein(a.error); },
     'camp-weg'(state, rl) {
       if (!rl.camp || rl.camp.montag <= state.currentDate) return nein(GEHT_NICHT);
       campAbsagen(state, rl, 0.5, null);
