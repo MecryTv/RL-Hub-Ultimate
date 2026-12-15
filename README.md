@@ -27,7 +27,7 @@ My own take on **RL Career Hub** for Rocket League. It starts the normal hub and
 - **Coach prices:** Better coaches cost more, so saving up for them is worth something.
 - **Profile:** Click your nameplate to see your best placements, stats, awards and former clubs, plus everything about your team.
 - **Pick your title:** Choose which of your earned titles shows under your name in game. There are new titles for RLCS 1v1 and 2v2, from Contender to World Champion. Titles you earned before installing count too, as long as the tournament is in your save.
-- **Blue or orange (still switched off):** Before every series it draws which side you play on, so you get to see the other car presets too. I will switch it on once a real match on orange has been counted correctly.
+- **Blue or orange:** Before every series it draws which side you play on, so you get to see the other car presets too. Your team stays on the left of the score bug, on orange in an orange box.
 - **Lighter hub:** The hub takes up less memory. While it is in the background, for example during a match, it steps back even further and leaves your PC to Rocket League.
 - **Updates:** The hub tells you when a new version is out. One click installs it.
 - **Six languages:** English, Spanish, Portuguese (Brazil), French, German and Arabic. It follows the language you set in the hub.

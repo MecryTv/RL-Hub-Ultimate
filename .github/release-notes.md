@@ -1,4 +1,4 @@
-Your career games now become replays you can look at in the hub. On top come press conferences and a fixed 2v2 partner. Everything from [0.5.2](https://github.com/MecryTv/RL-Hub-Ultimate/releases/tag/v0.5.2) stays as it is.
+Your career games now become replays you can look at in the hub. On top come press conferences, a fixed 2v2 partner and games on orange. Everything from [0.5.2](https://github.com/MecryTv/RL-Hub-Ultimate/releases/tag/v0.5.2) stays as it is.
 
 - **Replays in your profile:** a new tab shows every career game you played yourself, with the goals on a timeline, the pressure of both teams, a grade for every player and what your coach says, plus your form curve, a file on each rival and a review of your season
 - **Straight to the moment:** a click on a goal opens the replay in Rocket League a few seconds before it
@@ -9,6 +9,7 @@ Your career games now become replays you can look at in the hub. On top come pre
 - **Homework from your coach:** your weakest point of a game becomes a goal for the week. Three recorded games that meet it bring XP and the trust of your coach
 - **Records:** fastest, highest and quickest goal, most goals and saves in a game, a goal from the air in a final, at 0:00, and 100 career goals. Some of them are titles
 - **Season highlights in Rocket League:** one click plays the ten best scenes of your season one after another in the game
+- **Blue or orange:** the team color is on. Before every series it draws your side, so about every second series you play on orange. Your team stays on the left of the score bug, then in an orange box
 - **Scouting:** before a league match or a final, a message tells you who scores against you, when the other side presses and which drill helps
 
 Old replays are cleaned up at the start of a season. Favourites and finals stay, and in the tab you decide what else is kept.
