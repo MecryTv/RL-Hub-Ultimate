@@ -24,7 +24,7 @@ const FELDER = ['intl', 'duels', 'season', 'form', 'formLossCarry', 'followers',
 const begrenzt = (n) => Math.max(0, Math.min(100, n));
 const OHNE_CAMP = () => ({ camp: null, campBonus: { rest: 0, events: [] }, campEnde: null, camps: 0 });
 
-function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, worte, version, sichern, replays, log }) {
+function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, worte, version, sichern, replays, log, dev = false }) {
   const noetig = [['engine', engine, ENGINE], ['talk', talk, ['boostFor']], ['kickoffCalls', kickoffCalls, ['learn', 'isLearned']], ['scorebug', scorebug, ['specFor']], ['i18n', i18n, ['getLanguage']]];
   for (const [teil, modul, namen] of noetig) for (const name of namen) if (!modul || typeof modul[name] !== 'function') throw new Error(`${teil}.${name} is missing in this hub version`);
   const alt = Object.fromEntries(ENGINE.map((name) => [name, engine[name]]));
@@ -96,9 +96,9 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
     const e = eintrag(state, fx.rlhu);
     if (!e) return mans.zustaendig(state, state.rlhu, fx) || liga.zustaendig(state, state.rlhu, fx);
     return {
-      geheim: e.art === 'scrim', titel: e.art === 'scrim' ? 'SCRIM' : `${e.von || R.GASTGEBER} SHOWMATCH`.toUpperCase(),
+      geheim: e.art === 'scrim' || !!e.test, titel: e.test ? 'TEST MATCH' : e.art === 'scrim' ? 'SCRIM' : `${e.von || R.GASTGEBER} SHOWMATCH`.toUpperCase(),
       // The tab has promised these numbers. The match changes the followers they are based on.
-      vorher: () => e.art === 'show' && { selbst: R.showErtrag(state, state.rlhu, e, true), simuliert: R.showErtrag(state, state.rlhu, e, false) },
+      vorher: () => e.art === 'show' && !e.test && { selbst: R.showErtrag(state, state.rlhu, e, true), simuliert: R.showErtrag(state, state.rlhu, e, false) },
       fertig: (ertrag) => werten(state, e, fx, ertrag), aus: () => { e.st = 'cancelled'; },
     };
   }
@@ -495,12 +495,14 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
     if (fx.stage === 'mans') sponsoren.zaehle(state, state.rlhu, 'mans');
     if (fx.stage === 'league' && gewonnen) sponsoren.zaehle(state, state.rlhu, 'liga');
     if (fx.stage === 'scrim' && gewonnen) sponsoren.zaehle(state, state.rlhu, 'scrimsiege');
-    if (fx.stage === 'showmatch') sponsoren.show(state, state.rlhu, (eintrag(state, fx.rlhu) || {}).marke, gewonnen);
+    if (fx.stage === 'showmatch' && !(eintrag(state, fx.rlhu) || {}).test) sponsoren.show(state, state.rlhu, (eintrag(state, fx.rlhu) || {}).marke, gewonnen);
   }
   function werten(state, e, fx, ertrag) {
     const rl = state.rlhu, selbst = !!fx.userPlayed, [wir, sie] = fx.homeId === state.userTeamId ? [fx.homeWins, fx.awayWins] : [fx.awayWins, fx.homeWins];
     const gewonnen = wir > sie, werte = { name: name(state, e), a: wir, b: sie };
     Object.assign(e, { st: 'played', ergebnis: { wir, sie, selbst, gewonnen } });
+    // A test match of the dev app changes nothing in the career.
+    if (e.test) { post(state, satz('Test match against {name}: {a}-{b}', werte)); return; }
     try {
       ablauf.zaehle(rl, e.art === 'scrim' ? 'scrims' : 'shows');
       if (e.art === 'show' && gewonnen && R.istRivale(rl, e.gegner)) ablauf.zaehle(rl, 'rivale');
@@ -655,6 +657,19 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       if (!istTag(tag) || !Object.hasOwn(R.SHOW_LAENGE, bo) || !passt || !R.showFrei(state, rl, ids)) return nein(GEHT_NICHT);
       if (marke != null && !Sp.praesentierbar(rl, tag).includes(marke)) return nein(GEHT_NICHT);
       return anfrage(state, rl, { art: 'show', ...(marke != null && { marke, von: MARKEN[marke].n }), gegner: ids, partner: partner ?? null, tag, bo, aktionen: {}, chance: R.showChance(state, rl, ids, partner ?? null) });
+    },
+    // Only in the dev app: a 1v1, best of 1, tomorrow against a random pro, to try the replays quickly. Changes nothing in the career.
+    // Tomorrow, because the hub stops at the matches of the next day; one of today it would pass by.
+    testspiel(state, rl) {
+      const heute = state.currentDate, morgen = R.plusTage(heute, 1);
+      if (!dev || (state.career && state.career.pendingMatch != null)) return nein(GEHT_NICHT);
+      if (rl.plan.some((e) => e.test && R.OFFEN.includes(e.st))) return nein('There is a test match already.');
+      const ids = (state.players || []).filter((p) => p.teamId != null && p.teamId !== state.userTeamId && R.gegnerMoeglich(state, p.id)).map((p) => p.id);
+      if (!ids.length) return nein('Nobody is available for that right now.');
+      const e = { id: rl.naechste++, art: 'show', test: true, st: 'waiting', angefragt: heute, meinClub: state.userTeamId, gegner: [ids[Math.floor(Math.random() * ids.length)]], partner: null, tag: morgen, bo: 1, aktionen: {} };
+      rl.plan.push(e);
+      zusagen(state, e);
+      return { ok: true };
     },
     weg(state, rl, { id, warum }) {
       const e = eintrag(state, id), zugesagt = e && e.st === 'accepted', preis = zugesagt && e.art === 'show' ? R.absage(state, rl, warum) : {};

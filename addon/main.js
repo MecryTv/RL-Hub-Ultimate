@@ -189,12 +189,12 @@ function start(ordner, log) {
         engine: hubModul('engine/league.js'), talk: hubModul('engine/team-talk.js'), kickoffCalls: hubModul('engine/kickoff-calls.js'), scorebug: hubModul('setup/scorebug.js'), rcon: hubModul('setup/rcon.js'), bilder, i18n: hubModul('renderer/i18n.js'),
         worte: jsonLesen(path.join(ordner, 'sprachen.json')) || {}, version, log,
         sichern: (state) => sicherung(path.join(dev ? path.dirname(dev) : wurzel, 'backups'), state),
-        replays,
+        replays, dev: !!dev,
       });
       ultimate = true;
     }],
     ['Replays plugin', () => require('./plugin.js').aktivieren({ fs, path, bakkes, dll: path.join(ordner, 'ultimatereplays.dll'), hub: hubModul('setup/bakkes.js'), ziel: installation && path.join(wurzel, 'bakkesmod.json'), log })],
-    ['Profile and label', () => fensterErweitern(ordner, { marke: marke(installation, dev) }, ultimate, eigenerName(ordner, installation, exe, dev), log)],
+    ['Profile and label', () => fensterErweitern(ordner, { marke: marke(installation, dev), dev: !!dev }, ultimate, eigenerName(ordner, installation, exe, dev), log)],
     // During development there is no installation and so nothing to update.
     ...(installation ? [['Updater', () => updaterStarten(installation.version, exe, log)]] : []),
     ['Saving memory', () => sparsamStarten(dev || exe, hubModul('engine/league.js'), { getestet: version === stand.getestet, messen: !!dev }, log)],

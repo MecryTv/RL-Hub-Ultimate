@@ -54,6 +54,7 @@
     if (start && a && a.ok && !fertig(a)) a = { ok: false, error: t('This page could not be shown. The rest of the hub is not affected.') };
     if (a && a.ok) { S = a; fehler = null; } else { fehler = start ? (a && a.error) || '?' : null; if (!start) window.showToast((a && a.error) || '?', 'error'); }
     window.render();
+    return a;
   }
 
   // ---- Small parts ----
@@ -268,13 +269,16 @@
     return (x.marken.length > 0 || (x.e && x.e.von)) ? beschriftet(t('Presented by'), h('select.pv', { 'aria-label': t('Presented by'), 'data-f': 'marke', disabled: !!x.e, onchange: (ev) => { z.marke = ev.target.value || null; zeichne(); } },
         x.e ? h('option', null, x.e.von) : [h('option', { value: '', selected: !z.marke }, t('Nobody')), x.marken.map(([k, name]) => h('option', { value: k, selected: k === z.marke }, t('{name}: +25 % fee, +10 % viewers', { name })))])) : null;
   }
+  // Only in the dev app: a quick 1v1 for trying the replays, also while the RLCS locks the planner.
+  const testKnopf = () => window.__rlhuDev && h('button.bt', { disabled: imMatch(), onclick: async () => { const a = await tu({ art: 'testspiel' }); if (a && a.ok) window.showToast(t('The test match is in your calendar for tomorrow. Continue once to play it.')); } }, t('Test match tomorrow: 1v1, best of 1'));
   function anfrageKnopf(x) {
     if (x.e) {
       return [h('div.zl', null, stand(x.e), knoepfe(x.e)), h('p.hi', null, x.e.st === 'accepted' ? t('In your calendar on {date}.', { date: datum(x.e.tag) }) : t('{name} answers the next day.', { name: namen(x.e.gegner) }))];
     }
     const nein = x.abgelehnt && h('p.hi.ab', null, t('Declined'), ': ', t(R.TEXT.grund[x.abgelehnt.grund]));
     return [x.abgelehnt && knoepfe(x.abgelehnt), nein, h('button.bt.haupt', { disabled: !z.stag || imMatch() || (modus() === 2 && z.partner == null), onclick: () => tu({ art: 'show', ids: z.geg, partner: x.mit, tag: z.stag, bo: z.sbo, ...(z.marke && { marke: z.marke }) }) }, t('Ask for a showmatch')),
-      !nein && h('p.hi', null, t('{host} asks them. The answer comes the next day.', { host: x.entwurf.von || R.GASTGEBER }))];
+      !nein && h('p.hi', null, t('{host} asks them. The answer comes the next day.', { host: x.entwurf.von || R.GASTGEBER })),
+      testKnopf()];
   }
   function hypeKarte(x, klasse) {
     const an = x.e && x.e.st === 'accepted' && x.e.tag > heute(), getan = an && Object.values(x.e.aktionen).filter((tag) => tag === heute()).length >= (R.hat(rl(), 'aktion') ? 2 : 1);
@@ -307,7 +311,7 @@
     const letzte = [...k.l.map(([tag, name, wir, sie]) => ({ tag, name: name || 'RLCS', wir, sie })), ...shows.map((x) => ({ tag: x.tag, name: t('Showmatch'), wir: x.wir, sie: x.sie }))];
     return { letzte: letzte.sort((a, b) => b.tag.localeCompare(a.tag)).slice(0, 8), siege: k.s + plus((x) => x.wir > x.sie), niederlagen: k.n + plus((x) => x.wir < x.sie), tore: [k.a + plus((x) => x.a), k.b + plus((x) => x.b)] };
   }
-  const planKarte = (x, inhalt) => (gesperrt() ? karte('spl', null, null, schloss('No showmatches during the RLCS. You can plan again from {date}.')) : inhalt(x));
+  const planKarte = (x, inhalt) => (gesperrt() ? karte('spl', null, null, schloss('No showmatches during the RLCS. You can plan again from {date}.'), testKnopf()) : inhalt(x));
 
   // My rivals. A click selects them, unless they are taking a break after a showmatch.
   function rivalenReihe() {

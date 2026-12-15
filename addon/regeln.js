@@ -449,7 +449,7 @@ const hype = (e, rl) => Math.min(100, (e.basis ?? (OFFEN[1] === e.st || e.st ===
 
 function showErtrag(state, rl, e, selbst = true) {
   const ich = (spieler(state, state.userPlayerId) || {}).followers || 0;
-  const zuschauer = Math.round((follower(state, unsere(state, e.partner)) + follower(state, e.gegner)) * 0.035 * (hat(rl, 'zuschauer') ? 1.2 : 1) * (e.marke ? PRAESENTIERT.zuschauer : 1) * (0.5 + hype(e, rl) / 100) * (1 + rivalitaet(rl, e.gegner) / 200) * (e.gegner.length === 2 ? 1.25 * (1 + duoZuschauer(chemie(rl, e.partner)) / 100) : 1) * (SHOW_LAENGE[e.bo] ?? 1));
+  const zuschauer = Math.round((follower(state, unsere(state, e.partner)) + follower(state, e.gegner)) * 0.035 * (hat(rl, 'zuschauer') ? 1.2 : 1) * (e.marke ? PRAESENTIERT.zuschauer : 1) * (0.5 + hype(e, rl) / 100) * (1 + rivalitaet(rl, e.gegner) / 200) * (e.gegner.length === 2 ? 1.25 * (1 + duoZuschauer(chemie(rl, e.partner)) / 100) : 1) * ((SHOW_LAENGE[e.bo] ?? SHOW_LAENGE[3]) ?? 1));
   const neu = (anteil) => Math.round(Math.min(ich * 0.05 + 1000, zuschauer * anteil) * (selbst ? 1 : 0.5));
   const mal = geldMal(state), grund = zuschauer * ERTRAG.gage, rund = (n) => Math.round(n / 100) * 100, mehr = hat(rl, 'follower') ? 1.15 : 1;
   const gage = rund(grund * (hat(rl, 'gage') ? 1.5 : 1) * (e.marke ? PRAESENTIERT.gage : 1)), praemie = rund(grund) * ERTRAG.praemie * (hat(rl, 'praemie') ? 2 : 1);

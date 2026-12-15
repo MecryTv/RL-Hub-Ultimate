@@ -1108,3 +1108,24 @@ test('replays: my goal of the month comes as a message, someone else\'s does not
   assert.match(m.body, /Februar/);
   assert.match(m.body, /3/);
 });
+
+test('dev app: a test match tomorrow, 1v1 best of 1 against a pro, that changes nothing in the career', () => {
+  const ohne = start();
+  ohne.tu({ art: 'start' });
+  assert.equal(ohne.tu({ art: 'testspiel' }).ok, false, 'only in the dev app');
+  const x = start((_s, u) => { u.dev = true; });
+  x.tu({ art: 'start' });
+  const rl = x.s.rlhu, vorher = { f: spieler(x.s, ICH).followers, geld: x.s.wallet && x.s.wallet.balance, shows: rl.shows.length, rang: JSON.stringify(rl.rang), news: x.s.news.length };
+  assert.deepEqual(x.tu({ art: 'testspiel' }), { ok: true });
+  assert.equal(x.tu({ art: 'testspiel' }).ok, false, 'one at a time');
+  const e = rl.plan.find((p) => p.test), fx = x.s.fixtures.find((f) => f.rlhu === e.id);
+  const morgen = R.plusTage(x.s.currentDate, 1);
+  assert.deepEqual([e.st, e.bo, e.tag, e.gegner.length, fx.bestOf, fx.teamSize, fx.date, fx.stage], ['accepted', 1, morgen, 1, 1, 1, morgen, 'showmatch']);
+  assert.notEqual(spieler(x.s, e.gegner[0]).teamId, MEIN);
+  x.engine.applyUserResult(x.s, fx, { wir: true }, x.rand);
+  assert.ok(fx.played, 'one game decides it');
+  assert.deepEqual([e.st, e.ergebnis.gewonnen], ['played', true]);
+  assert.deepEqual({ f: spieler(x.s, ICH).followers, geld: x.s.wallet && x.s.wallet.balance, shows: rl.shows.length, rang: JSON.stringify(rl.rang), news: x.s.news.length }, vorher);
+  assert.match(x.s.inbox.at(-1).title, /Testspiel gegen .+: 1-0/);
+  assert.deepEqual(x.logs, []);
+});
