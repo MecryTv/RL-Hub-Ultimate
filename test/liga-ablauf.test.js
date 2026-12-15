@@ -180,6 +180,24 @@ test('300 days at once are the same as day by day, apart from my own matches', (
   assert.equal(b.l().ko, 4);
 });
 
+test('a message after every league match of my club, with the score and what it means', () => {
+  // Joining a running league: what was played before is not reported.
+  assert.deepEqual(bereit().s.inbox.filter((m) => /schlägt|verliert/.test(m.title)), []);
+  const x = bereit({ aenderung: (s) => { s.currentDate = '2028-01-01'; s.fixtures = []; } });
+  x.weiter();
+  const name = (id) => x.s.teams.find((t) => t.id === id).name, ergebnisse = () => x.s.inbox.filter((m) => /schlägt|verliert/.test(m.title));
+  x.bis(R.plusTage(x.l().termine.tage[0], 1));
+  const [a, b, sa, sb] = x.l().letzte.at(-1).find((z) => z[0] === MEIN || z[1] === MEIN), wir = a === MEIN ? sa : sb, sie = a === MEIN ? sb : sa;
+  assert.equal(ergebnisse().length, 1);
+  assert.equal(ergebnisse()[0].title, wir > sie ? `Ultimate League: ${name(MEIN)} schlägt ${name(a === MEIN ? b : a)} ${wir}:${sie}` : `Ultimate League: ${name(MEIN)} verliert ${wir}:${sie} gegen ${name(a === MEIN ? b : a)}`);
+  assert.match(ergebnisse()[0].body, /^Spieltag 1 von 7: Ihr steht jetzt auf Platz [1-8] in Gruppe [A-D]\.$/);
+  // Through the groups and the bracket: one message for each match, with the next round or the title.
+  x.bis('2028-09-10');
+  assert.equal(ergebnisse().length, L.SPIELTAGE + 4);
+  assert.deepEqual(ergebnisse().slice(-4).map((m) => m.body), ['Ihr steht im Viertelfinale.', 'Ihr steht im Halbfinale.', 'Ihr steht im Finale.', 'Ihr gewinnt das Finale.']);
+  assert.deepEqual(x.logs, []);
+});
+
 test('won through: champion, unbeaten, money, and one message for each', () => {
   const x = bereit({ aenderung: (s) => { s.currentDate = '2028-01-01'; s.fixtures = []; } });
   assert.deepEqual([x.l().tag, x.l().neu, x.l().div[0].g], [0, 0, null]);

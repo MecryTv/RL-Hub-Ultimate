@@ -69,6 +69,7 @@ function erstelle({ R, L, post, satz, neuePartie, grantXp, geldDazu, abstimmen }
       if (los2 <= heute && l.tag >= L.SPIELTAGE) baum(state, l);
       while (l.div[0].baum && l.ko < 4 && ko[l.ko] < heute) runde(state, l);
       l.neu = l.tag; // how many matchdays were played without me, for a note on the page
+      if (l.zuletzt) l.zuletzt.gemeldet = true;
       // Titles only for what is still to come.
       Object.assign(l, { verpasst: l.tag >= L.SPIELTAGE, fertig: l.ko === 4, zuSpaet: l.ko === 4 });
     }
@@ -103,6 +104,17 @@ function erstelle({ R, L, post, satz, neuePartie, grantXp, geldDazu, abstimmen }
     for (const [id, z] of Object.entries(e.z)) { const x = (l.st[id] ||= [0, 0, 0, 0, 0]); z.forEach((n, i) => { x[i] += n; }); }
     if (e.mvp != null && l.st[e.mvp]) l.st[e.mvp][4]++;
   }
+  // My club's side of a match.
+  const seite = (state, a, b, sa, sb) => (a === state.userTeamId ? { gegner: b, wir: sa, sie: sb } : { gegner: a, wir: sb, sie: sa });
+  const WEITER = ['You are through to the quarterfinal.', 'You are through to the semifinal.', 'You are through to the final.', 'You win the final.'];
+  // The result of my club's last match as a message, once. Played, simulated or calculated without me.
+  function melden(state, l) {
+    const z = l.zuletzt, sieg = z.wir > z.sie, werte = { us: name(state, state.userTeamId), them: name(state, z.gegner), score: `${z.wir}:${z.sie}` };
+    z.gemeldet = true;
+    post(state, satz(sieg ? 'Ultimate League: {us} beat {them} {score}' : 'Ultimate League: {us} lose to {them} {score}', werte),
+      z.art === 'tag' ? satz('Matchday {n} of {total}: you are now in place {p} in group {x}.', { n: z.n + 1, total: L.SPIELTAGE, p: z.platz, x: GRUPPE[z.gruppe] })
+        : satz(sieg ? WEITER[z.n] : z.n === 3 ? 'You lose the final.' : 'The league is over for you.'));
+  }
   const passt = (e, a, b) => !!e && ((e.a === a && e.b === b) || (e.a === b && e.b === a));
   // Plays the next matchday in the whole world. eigene: the result of my own match if I have played it.
   function spieltag(state, l, eigene) {
@@ -118,6 +130,7 @@ function erstelle({ R, L, post, satz, neuePartie, grantXp, geldDazu, abstimmen }
       L.eintragen(d.tab, e);
       if (hier) zaehlen(l, e);
       if (hier && g.includes(state.userTeamId)) zeilen.push([e.a, e.b, e.sa, e.sb]);
+      if (hier && (e.a === state.userTeamId || e.b === state.userTeamId)) l.zuletzt = { art: 'tag', n: k, ...seite(state, e.a, e.b, e.sa, e.sb), platz: L.ordnen(g, d.tab).indexOf(state.userTeamId) + 1, gruppe: d.g.indexOf(g) };
     }
     l.letzte.push(zeilen);
   }
@@ -127,12 +140,14 @@ function erstelle({ R, L, post, satz, neuePartie, grantXp, geldDazu, abstimmen }
       const e = i === mein && passt(eigene, m[0], m[1]) ? eigene : L.partie(von(m[0]), von(m[1]), gemischt(state, l, 'ko', r, i, n), L.SIEGE[r]), gedreht = e.a !== m[0];
       [m[2], m[3]] = gedreht ? [e.sb, e.sa] : [e.sa, e.sb];
       if (r < 3) d.baum[r + 1][n >> 1][n % 2] = m[2] > m[3] ? m[0] : m[1];
+      if (i === mein && m.slice(0, 2).includes(state.userTeamId)) l.zuletzt = { art: 'ko', n: r, ...seite(state, ...m) };
     }));
     l.ko++;
   }
   // After a day: what follows from it.
   function danach(state, rl) {
     const l = rl.liga, i = meine(state, l), d = l.div[i], id = state.userTeamId;
+    if (l.zuletzt && !l.zuletzt.gemeldet) melden(state, l);
     belegen(state, l);
     if (!d) return;
     if (l.tag === L.SPIELTAGE && !l.einzeln) {
