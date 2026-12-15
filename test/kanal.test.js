@@ -209,3 +209,24 @@ for (const shows of [8, 12]) {
     assert.ok(x.lohn - x.geld <= 6000, JSON.stringify(x));
   });
 }
+
+// ---- Real scenes from replays ----
+test('a recorded game brings its best scene of mine: the editor prefers it, its title names it, and it gets more views', () => {
+  const s = mit(100000);
+  const f = { id: 900, date: '2028-02-20', homeId: MEIN, awayId: 10, stage: 'final', bestOf: 3, games: [
+    { homeLines: [{ id: ICH, name: 'Ich', goals: 1, assists: 1, saves: 0, shots: 4 }], awayLines: [{ id: 30, name: 'A', goals: 0 }], homeGoals: 2, awayGoals: 0 },
+    { homeLines: [{ id: ICH, name: 'Ich', goals: 1, assists: 0, saves: 0, shots: 2 }], awayLines: [{ id: 30, name: 'A', goals: 0 }], homeGoals: 1, awayGoals: 0 },
+  ] };
+  const ohne = K.stoff(s, [f], { art: 'rlcs', name: 'Lyon Major', modus: 3 });
+  assert.equal(ohne.v, 1, 'without recordings the game with goal and assist');
+  assert.equal(ohne.szene, undefined);
+  s.rlhu = { replays: { spiele: { '900-2': { kurz: { ich: 0, szenen: [{ art: 'tor', t: 40, spieler: 0, luft: true, kmh: 120, wert: 5, bahn: [[1, 2]] }, { art: 'rettung', t: 80, spieler: 1, wert: 9 }] } } } } };
+  const mitSzene = K.stoff(s, [f], { art: 'rlcs', name: 'Lyon Major', modus: 3 });
+  assert.equal(mitSzene.v, 0, 'the recorded game wins with its scene, a real scene is worth more than an assist');
+  assert.deepEqual(mitSzene.szene, { art: 'tor', luft: true, kmh: 120, t: 40, key: '900-2', bahn: [[1, 2]] }, 'only my scenes');
+  assert.deepEqual(K.titel(mitSzene, 'ehrlich'), ['I score from the AIR against {name} | {event}', { name: 'Adler', event: 'Lyon Major' }]);
+  assert.deepEqual(K.titel(mitSzene, 'reiss')[0], 'From the AIR against {name}?!');
+  assert.equal(K.titel(mitSzene, 'rival', { name: 'A', clubId: 10 })[0], '{name} asked for it', 'the rival picture keeps its title');
+  const rl = daten();
+  assert.ok(K.aussicht(s, rl, { ...stoff(), szene: mitSzene.szene }, 'ehrlich').auf > K.aussicht(s, rl, stoff(), 'ehrlich').auf * 1.25);
+});

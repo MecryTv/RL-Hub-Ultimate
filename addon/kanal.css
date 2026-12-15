@@ -198,3 +198,11 @@
 .rlhu-u-ka-ka > p.rlhu-u-ka-zu { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; font-weight: 700; }
 .rlhu-u-ka-ka.rlhu-u-zu .rlhu-u-ka-kb { filter: grayscale(1); }
 @media (prefers-reduced-motion: reduce) { .rlhu-u-ka * { transition: none !important; } }
+
+/* Real scenes from replays (replays.js) */
+.rlhu-u-ka-echt { display: inline-block; align-self: flex-start; font-size: 12.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ak); }
+.rlhu-u-ka-sicht { margin-top: 14px; display: grid; gap: 6px; }
+.rlhu-u-ka-sicht h4 { color: var(--ko); font-size: 16px; text-transform: uppercase; margin-bottom: 2px; }
+.rlhu-u-ka-sz { display: flex; align-items: center; gap: 12px; padding: 7px 10px; border-radius: 5px; background: var(--r3); }
+.rlhu-u-ka-sz > span { flex: 1; min-width: 0; }
+.rlhu-u-ka-sz b, .rlhu-u-ka-sz small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

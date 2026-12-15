@@ -834,3 +834,19 @@ test('a new club resets the choice, a break keeps it', () => {
   x.weiter();
   assert.deepEqual([x.team.leute.analyst, x.team.ziel], [1, { event: 204, clubs: [16] }], 'the staff stays with the player');
 });
+
+// ---- Real scenes ----
+test('"next up" turns a recorded game into the next video, once, and only with an editor', () => {
+  const x = bereit();
+  const e = { kurz: { ich: 0, szenen: [{ art: 'rettung', t: 30, spieler: 0, wert: 3 }] }, fx: { id: 950, date: '2028-02-20', stage: 'scrim', event: null, bestOf: 3, wir: MEIN, gegner: 10 },
+    spiel: { tore: [2, 1], replay: 'a.replay', zeilen: [{ id: ICH, name: 'Ich', wir: true, goals: 1, assists: 0, saves: 3, shots: 2, points: 400 }, { id: 30, name: 'A', wir: false, goals: 1 }] } };
+  x.s.rlhu.replays = { schluessel: 'k', spiele: { '950-2': e } };
+  assert.match(x.tu({ art: 'k-szene', key: '950-2' }).error, NICHT, 'no editor');
+  x.leute(1, 'cutter');
+  assert.deepEqual(x.tu({ art: 'k-szene', key: '950-2' }), { ok: true });
+  const auftrag = x.kanal.stapel.at(-1);
+  assert.deepEqual([auftrag.stoff.name, auftrag.stoff.gegner, auftrag.stoff.p, auftrag.stoff.szene.art, auftrag.stoff.wunsch], ['Scrim', 'Adler', 3, 'rettung', true]);
+  assert.match(x.tu({ art: 'k-szene', key: '950-2' }).error, NICHT, 'the same scene again');
+  x.s.rlhu.replays.spiele['951-1'] = { ...e, fx: { ...e.fx, id: 951 } };
+  assert.match(x.tu({ art: 'k-szene', key: '951-1' }).error, /schon an einer Szene|already/);
+});

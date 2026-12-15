@@ -162,3 +162,19 @@
 .rlhu-r-kn { display: flex; gap: 8px; margin-top: 12px; }
 .rlhu-r-seite .rlhu-r-bt { flex: 1; padding: 8px; border-radius: 4px; background: #414a5c; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; font-size: 13px; }
 .rlhu-r-seite .rlhu-r-bt.rlhu-r-haupt { background: var(--ak); color: var(--aki); }
+
+/* Goal of the month on the start page, in place of the news picture */
+.hero.rlhu-r-tdm { display: grid !important; grid-template-columns: 1.15fr 1fr; gap: 22px; align-items: center; padding: 20px 24px !important; background: radial-gradient(circle at 20% 30%, #3b2a6e, #1a1f2c 70%) !important; color: #fff; font-family: "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif; border-radius: 4px; overflow: hidden; }
+.rlhu-r-tdm-bild { min-width: 0; }
+.rlhu-r-tdm-werte { display: flex; gap: 20px; margin-top: 8px; font-size: 13px; color: #c8d0de; }
+.rlhu-r-tdm-werte b { display: block; font-size: 26px; color: #ffd257; }
+.rlhu-r-tdm-text { min-width: 0; }
+.rlhu-r-tdm-text small { color: #ffd257; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; font-size: 13px; }
+.rlhu-r-tdm-text h2 { font: 800 36px/1.05 "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif; margin: 6px 0; text-transform: uppercase; overflow-wrap: anywhere; }
+.rlhu-r-tdm-text p { color: #c8d0de; font-size: 16px; margin: 0; }
+.rlhu-r-tdm-titel { margin-top: 12px; background: rgba(255, 210, 87, 0.15); border-inline-start: 4px solid #ffd257; padding: 8px 12px; font-size: 15px; }
+.rlhu-r-tdm-titel b { color: #ffd257; }
+.rlhu-r-tdm-kn { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.rlhu-r-tdm-kn button { white-space: nowrap; border: 0; padding: 11px 16px; border-radius: 4px; background: #414a5c; color: #fff; font: 800 14px "Bahnschrift", sans-serif; letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; }
+.rlhu-r-tdm-kn .rlhu-r-tdm-an { background: #ffd257; color: #2a1d00; }
+.rlhu-r-tdm-kn button:disabled { opacity: 0.5; cursor: not-allowed; }

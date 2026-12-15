@@ -94,6 +94,7 @@ function erstelle({ R, K, LEUTE, POSTS, post, satz, t, tweet, hype, log }) {
   }
   function hochladen(state, rl, e, bild, tag) {
     const k = rl.kanal, v = K.video(state, rl, e.id, e.stoff, bild, tag);
+    if (e.stoff.szene) k.szenen = [...(k.szenen || []), e.stoff.szene.key].slice(-60);
     k.stapel = k.stapel.filter((x) => x !== e);
     k.videos = [v, ...k.videos].slice(0, VIDEOS);
     k.summe.videos++;
@@ -214,6 +215,22 @@ function erstelle({ R, K, LEUTE, POSTS, post, satz, t, tweet, hype, log }) {
 
   // ---- What the player does. true, false (not possible anymore) or the reason ----
   const aktionen = {
+    // "Next": the editor turns this recorded game into the next video, with its best scene.
+    'k-szene'(state, rl, { key }) {
+      const e = state.rlhu.replays && state.rlhu.replays.spiele[key], k = rl.kanal, n = Number(String(key).split('-')[1]);
+      if (!e || !e.fx || !e.spiel || !n || !K.person(rl, 'cutter') || rl.team.pause || (k.szenen || []).includes(key)) return false;
+      if (k.stapel.some((x) => x.stoff && x.stoff.szene && x.stoff.szene.key === key)) return false;
+      if (k.stapel.some((x) => x.stoff && x.stoff.wunsch && x.st !== 'wahl')) return 'Your editor is already working on a scene.';
+      // The match itself may be gone from the hub's list, the entry has a copy (replays.js festhalten).
+      const zeilen = (wir) => e.spiel.zeilen.filter((z) => z.wir === wir).map((z) => ({ id: z.id, name: z.name, goals: z.goals, assists: z.assists, saves: z.saves, shots: z.shots, points: z.points }));
+      const f = { id: e.fx.id, date: e.fx.date, homeId: e.fx.wir, awayId: e.fx.gegner, stage: e.fx.stage, bestOf: e.fx.bestOf, games: Array.from({ length: n }, (_, i) => (i === n - 1 ? { homeLines: zeilen(true), awayLines: zeilen(false), homeGoals: e.spiel.tore[0], awayGoals: e.spiel.tore[1] } : {})) };
+      const NAMEN = { league: 'Ultimate League', mans: 'Mans', scrim: 'Scrim', showmatch: 'Showmatch' };
+      const stoff = K.stoff(state, [f], { art: 'rlcs', name: e.fx.event || NAMEN[e.fx.stage] || 'RLCS', modus: 3 });
+      if (!stoff || !stoff.szene) return false;
+      stoff.wunsch = true;
+      aufnehmen(rl, stoff, state.currentDate);
+      return true;
+    },
     'k-nimm'(state, rl, { rolle, stufe }) {
       const { team } = rl, heute = state.currentDate;
       if (!K.ROLLEN.includes(rolle) || ![0, 1, 2].includes(stufe) || team.leute[rolle] === stufe || !K.frei(state, stufe)) return false;

@@ -191,3 +191,10 @@ test('active title: the choice, otherwise the highest 3v3 title like the hub', (
 test('season MVP from the honours, only your own', () => {
   assert.deepEqual(lade((s) => { s.honours = ['Saison 1: Adler ist Weltmeister  |  MVP: Ich (19 MVPs)', 'Saison 2: Biber ist Weltmeister  |  MVP: Ichabod (3 MVPs)', 'RLCS 1v1']; }).ich.saisonMvp, [1]);
 });
+
+test('a goal of the month of mine is a title to wear', () => {
+  const { zusatzTitel } = require('../addon/karriere.js');
+  const s = { players: [{ id: 1 }], userPlayerId: 1, season: 3, events: [], fixtures: [], rlhu: { replays: { tdm: [{ monat: '2028-02', ich: true, datum: '2028-03-01' }, { monat: '2028-03', ich: false }] } } };
+  const t = zusatzTitel(s, []).filter((x) => x.key.startsWith('rlhu:tdm'));
+  assert.deepEqual(t.map((x) => [x.key, x.text, x.jahr]), [['rlhu:tdm:2028-02', 'Goal of the Month February 2028', 2028]]);
+});

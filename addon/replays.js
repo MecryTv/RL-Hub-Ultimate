@@ -89,7 +89,7 @@ function auswerten(d) {
   const tore = d.tore.map((g) => {
     const i = n ? stelle(d.t, g.t) : -1, weg = [];
     if (i >= 0) d.spieler.forEach((s, j) => { const a = d.autos[i] && d.autos[i][j]; if (s.team !== g.team && a && richtung(s.team) * a[1] > 0) weg.push(j); });
-    return { t: g.t, uhr: g.uhr, team: g.team, schuetze: g.schuetze, vorlage: g.vorlage, kmh: g.kmh, luft: g.hoehe > LUFT, weg };
+    return { t: g.t, uhr: g.uhr, team: g.team, schuetze: g.schuetze, vorlage: g.vorlage, kmh: g.kmh, hoehe: g.hoehe, luft: g.hoehe > LUFT, weg };
   });
   // The ball in the 1.5 s before a scene, for the small pictures of the field. In the direction of my team.
   const bahn = (t) => {
@@ -268,6 +268,36 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval,
     return { ok: true, n };
   }
 
+  // Goal of the month: on the first day of a new month, the best goal of the month before from all recorded games.
+  // Speed and a goal from the air count most, then finals and semi-finals. Returns the winner once, otherwise null.
+  function monat(state) {
+    const r = eigene(state);
+    if (!r) return null;
+    const jetzt = state.currentDate.slice(0, 7), vorher = r.monat;
+    if (vorher === jetzt) return null;
+    r.monat = jetzt;
+    if (!vorher) return null;
+    const kandidaten = [];
+    for (const [key, e] of Object.entries(r.spiele)) {
+      if (!e.fx || !String(e.fx.date).startsWith(vorher) || !e.kurz) continue;
+      const k = e.kurz;
+      for (const g of k.tore || []) {
+        const s = k.spieler[g.schuetze];
+        if (!s) continue;
+        const szene = (k.szenen || []).find((x) => x.art === 'tor' && Math.abs(x.t - g.t) < 0.2);
+        const wert = (g.kmh || 0) / 10 + (g.luft ? 6 : 0) + ({ final: 4, grand_final: 4, semi: 2 }[e.fx.stage] || 0);
+        kandidaten.push({ wert, monat: vorher, key, t: g.t, name: s.name, ich: g.schuetze === k.ich, kmh: g.kmh || 0, hoehe: g.hoehe || 0, luft: !!g.luft, bahn: szene ? szene.bahn : [],
+          club: s.team === (k.ich != null ? k.spieler[k.ich].team : 0) ? e.fx.wir : e.fx.gegner, gegen: s.team === (k.ich != null ? k.spieler[k.ich].team : 0) ? e.fx.gegner : e.fx.wir, event: e.fx.event, stage: e.fx.stage });
+      }
+    }
+    if (!kandidaten.length) return null;
+    const { wert, ...sieger } = kandidaten.sort((a, b) => b.wert - a.wert)[0];
+    Object.assign(sieger, { anzahl: kandidaten.length, datum: state.currentDate });
+    r.tdm = [...(r.tdm || []), sieger].slice(-24);
+    r.spiele[sieger.key].tdm = true;
+    return sieger;
+  }
+
   // Once at the start of every season.
   function saisonwechsel(state) {
     const r = eigene(state);
@@ -278,7 +308,7 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval,
     return neu;
   }
 
-  return { befehle, einsammeln, abspielen, beobachten, festhalten, stern, regeln, aufraeumen, saisonwechsel, wegDamit: (state) => wegDamit(state, eigene(state)) };
+  return { befehle, einsammeln, abspielen, beobachten, festhalten, stern, regeln, aufraeumen, saisonwechsel, monat, wegDamit: (state) => wegDamit(state, eigene(state)) };
 }
 
 module.exports = { erstelle, auswerten };

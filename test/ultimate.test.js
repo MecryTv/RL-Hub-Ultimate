@@ -1054,7 +1054,7 @@ test('the score board gets its own picture, and without pictures the logos stay'
 
 const x2gesammelt = [];
 test('replays: the plugin is armed in the same batch, the career is collected once, and watch in game goes to the replays part', () => {
-  const r = { gesammelt: [], befehle: (state, b) => [...b, `arm ${state.currentDate}`], einsammeln: (state) => r.gesammelt.push(state), saisonwechsel: () => {}, abspielen: (state, d) => ({ ok: true, d }) };
+  const r = { gesammelt: [], befehle: (state, b) => [...b, `arm ${state.currentDate}`], einsammeln: (state) => r.gesammelt.push(state), saisonwechsel: () => {}, monat: () => null, abspielen: (state, d) => ({ ok: true, d }) };
   const x = verabredet({}, (_s, u) => { u.replays = r; });
   const x2 = start((_s, u) => { u.replays = { ...r, gesammelt: [], einsammeln: (state) => x2gesammelt.push(state) }; });
   x2.tu({ art: 'start' });
@@ -1077,7 +1077,7 @@ test('without the replays part watch in game says no', () => {
 });
 
 test('replays: favourites, rules and clean-up go to the replays part, and recordings are collected before played matches leave the list', () => {
-  const r = { gerufen: [], befehle: (s, b) => b, einsammeln: () => r.gerufen.push('einsammeln'), saisonwechsel: () => r.gerufen.push('saison'),
+  const r = { gerufen: [], befehle: (s, b) => b, einsammeln: () => r.gerufen.push('einsammeln'), saisonwechsel: () => r.gerufen.push('saison'), monat: () => null,
     stern: (s, d) => { r.gerufen.push(['stern', d]); return { ok: true }; }, regeln: (s, d) => (d.nach === 9 ? { ok: false, error: 'This is not possible anymore.' } : { ok: true }), aufraeumen: () => ({ ok: true, n: 2 }), abspielen: () => ({ ok: true }) };
   const x = verabredet({}, (_s, u) => { u.replays = r; });
   r.gerufen.length = 0;
@@ -1091,4 +1091,20 @@ test('replays: favourites, rules and clean-up go to the replays part, and record
   r.gerufen.length = 0;
   x.weiter();
   assert.ok(r.gerufen.includes('einsammeln'));
+});
+
+test('replays: my goal of the month comes as a message, someone else\'s does not', () => {
+  let sieger = null;
+  const r = { befehle: (st, b) => b, einsammeln() {}, saisonwechsel() {}, monat: () => { const x = sieger; sieger = null; return x; } };
+  const x = verabredet({}, (_s, u) => { u.replays = r; });
+  const vorher = x.s.inbox.length;
+  sieger = { ich: false, monat: '2028-02', gegen: 10, anzahl: 4 };
+  x.weiter();
+  assert.equal(x.s.inbox.length, vorher);
+  sieger = { ich: true, monat: '2028-02', gegen: 10, anzahl: 4 };
+  x.weiter();
+  const m = x.s.inbox.at(-1);
+  assert.match(m.title, /Tor des Monats|goal of the month/i);
+  assert.match(m.body, /Februar/);
+  assert.match(m.body, /3/);
 });

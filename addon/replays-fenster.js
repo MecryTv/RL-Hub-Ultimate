@@ -273,5 +273,40 @@
     return el;
   }
 
+  // ---- Goal of the month on the start page ----
+  // For a week after the pick it takes the place of the news picture. The hub builds the start page as text, so this is text too.
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+  const plusTage = (tag, n) => new Date(Date.parse(`${tag}T12:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  function tdmJetzt() {
+    const x = (r().tdm || []).at(-1), heute = C() && C().currentDate;
+    return x && heute >= x.datum && heute < plusTage(x.datum, 7) ? x : null;
+  }
+  function tdmHtml(x) {
+    const monat = new Intl.DateTimeFormat(ort(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${x.monat}-15T12:00Z`));
+    const e = r().spiele[x.key], start = e && e.kurz ? e.kurz.start || 0 : 0, replay = e && e.spiel && e.spiel.replay && !imMatch();
+    const zahlen = [[zahl(x.kmh), 'km/h'], [`${new Intl.NumberFormat(ort(), { maximumFractionDigits: 1 }).format((x.hoehe || 0) / 100)} m`, t('Height')], [uhr(x.t - start), t('Game time')]];
+    const satz = `${t(x.luft ? 'From the air, with {n} km/h, at {event}.' : 'With {n} km/h, at {event}.', { n: zahl(x.kmh), event: x.event || t(ART[W.artVon(x.stage)]) })} ${t('Chosen from {n} goals of the month.', { n: zahl(x.anzahl) })}`;
+    return `<div class="hero ${VOR}tdm" dir="${window.I18N.dir()}"><div class="${VOR}tdm-bild">${feld(x.bahn).outerHTML}<div class="${VOR}tdm-werte">${zahlen.map(([a, b]) => `<span><b dir="ltr">${esc(a)}</b>${esc(b)}</span>`).join('')}</div></div>`
+      + `<div class="${VOR}tdm-text"><small>${esc(t('Goal of the month'))} · ${esc(monat)}</small><h2 dir="auto">${esc(t('{name} against {club}', { name: x.name, club: club(x.gegen).name }))}</h2><p>${esc(satz)}</p>`
+      + (x.ich ? `<div class="${VOR}tdm-titel">${esc(t('New title:'))} <b dir="ltr">Goal of the Month ${esc(new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${x.monat}-15T12:00Z`)))}</b></div>` : '')
+      + `<div class="${VOR}tdm-kn"><button type="button" class="${VOR}tdm-an" data-rlhu-tdm="play"${replay ? '' : ' disabled'}>${esc(t('Watch in game'))}</button>`
+      + (x.ich ? `<button type="button" class="${VOR}tdm-tr" data-rlhu-tdm="tragen">${esc(t('Wear as title'))}</button>` : '') + '</div></div></div>';
+  }
+  if (typeof window.newsHeroHtml === 'function') {
+    const alt = window.newsHeroHtml;
+    window.newsHeroHtml = function (...a) {
+      try { const x = rl() && tdmJetzt(); if (x) return tdmHtml(x); } catch (e) { console.error('[RL Hub Ultimate] Goal of the month', e); }
+      return alt.apply(this, a);
+    };
+    document.addEventListener('click', async (ev) => {
+      const b = ev.target && ev.target.closest && ev.target.closest('[data-rlhu-tdm]'), was = b && b.dataset && b.dataset.rlhuTdm, x = was && tdmJetzt();
+      if (!x) return;
+      if (was === 'play') { const [fx, n] = x.key.split('-').map(Number); await ansehen(fx, n, x.t); return; }
+      try { S = await window.hub.lockerSave({ ...(C().locker || {}), title: `rlhu:tdm:${x.monat}` }); window.showToast(t('You are wearing the title now.'), 'success'); } catch { window.showToast(t('The title could not be saved.'), 'error'); }
+      window.render();
+    });
+  }
+
   (window.__rlhuProfilReiter ||= []).push({ name: () => t('Replays'), wenn: (p) => !!p.ich && !!rl(), bau: seite });
 }

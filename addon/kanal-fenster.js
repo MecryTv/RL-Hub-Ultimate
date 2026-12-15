@@ -171,14 +171,33 @@
   function ruhig({ v }) {
     const n = naechstes(), bis = kanal().showBis, editor = stufeVon('cutter') != null, { pause } = team();
     const satz = pause ? pauseText() : !editor ? t('Without an editor there is no new video.') : n ? t('The next video comes after {event}, which ends on {date}.', { event: n.name, date: tagText(n.tag) }) : t('The next video comes after your next tournament.');
-    return gross(bild(v.stoff, v.art, v.rivale), h('b.ka-ti', null, titel(v.stoff, v.art, v.rivale)), h('div.ka-zahl', null, h('b', null, zahl(v.ganz.auf)), h('span', null, t('Views'))), gewinn(v.ganz), absatz(satz, pause ? '.ka-warn' : '.ka-zu2'),
+    return gross(bild(v.stoff, v.art, v.rivale), echt(v.stoff), h('b.ka-ti', null, titel(v.stoff, v.art, v.rivale)), h('div.ka-zahl', null, h('b', null, zahl(v.ganz.auf)), h('span', null, t('Views'))), gewinn(v.ganz), absatz(satz, pause ? '.ka-warn' : '.ka-zu2'),
       editor && !pause && bis > heute() && absatz(t('A showmatch can become a video again from {date}.', { date: tagText(bis) }), '.ka-leise'), !editor && zumTeam('ka-bk.ka-gr.haupt', t('Find an editor in the agency')));
   }
   function laufend({ v }) {
     const x = K.bisher(v);
-    return gross(bild(v.stoff, v.art, v.rivale), v.viral && h('span.ka-vi', null, t('Goes viral')), h('b.ka-ti', null, titel(v.stoff, v.art, v.rivale)), h('div.ka-zahl', null, h('b', null, zahl(x.auf)), h('span', null, t('Views, day {n} of {m}', { n: zahl(v.tage), m: zahl(K.TAGE) }))), gewinn(x),
+    return gross(bild(v.stoff, v.art, v.rivale), echt(v.stoff), v.viral && h('span.ka-vi', null, t('Goes viral')), h('b.ka-ti', null, titel(v.stoff, v.art, v.rivale)), h('div.ka-zahl', null, h('b', null, zahl(x.auf)), h('span', null, t('Views, day {n} of {m}', { n: zahl(v.tage), m: zahl(K.TAGE) }))), gewinn(x),
       team().pause && absatz(pauseText(), '.ka-warn'), warteschlange(), tagebalken(v));
   }
+  // A video made from a real scene of a replay says so.
+  const echt = (x) => x && x.szene && h('span.ka-echt', null, t('Real scene from your replay'));
+  // Recorded games of the last 30 days whose scene no video has used yet. "Next" makes one of them the next video.
+  const SZENE = { tor: (s) => (s.luft ? 'Goal from the air' : 'Goal'), rettung: () => 'Save on the line', demo: () => 'Demolition' };
+  function sichtet() {
+    const r = rl().replays, cutter = K.person(rl(), 'cutter');
+    if (!r || !r.spiele || !cutter || team().pause) return null;
+    const k = kanal(), benutzt = new Set([...(k.szenen || []), ...k.stapel.map((e) => e.stoff && e.stoff.szene && e.stoff.szene.key).filter(Boolean)]), ab = R.plusTage(heute(), -30);
+    const liste = Object.entries(r.spiele).filter(([key, e]) => e.fx && e.spiel && !e.weg && e.fx.date >= ab && !benutzt.has(key))
+      .map(([key, e]) => ({ key, e, s: K.szeneVon(C(), ...key.split('-').map(Number)) })).filter((x) => x.s)
+      .sort((a, b) => String(b.e.fx.date).localeCompare(String(a.e.fx.date))).slice(0, 3);
+    if (!liste.length) return null;
+    const besetzt = k.stapel.some((e) => e.stoff && e.stoff.wunsch && e.st !== 'wahl');
+    return h('div.ka-sicht', null, h('h4', null, t('{name} is looking through your replays', { name: vorn(cutter.n) })),
+      liste.map(({ key, e, s }) => h('div.ka-sz', null, h('span', null, h('b', null, t(SZENE[s.art](s))), h('small', null, [(R.club(C(), e.fx.gegner) || {}).name, s.kmh && t('{n} km/h', { n: zahl(s.kmh) }), tagText(e.fx.date)].filter(Boolean).join(', '))),
+        knopf('ka-bk', `szene-${key}`, () => tu({ art: 'k-szene', key }), { disabled: besetzt || imMatch() }, t('Next up')))),
+      besetzt && absatz(t('Your editor is already working on a scene.'), '.ka-leise'));
+  }
+
   // Invented viewers, always the same ones for the same video.
   function kommentare(v) {
     const misch = (liste, was) => liste.map((x, i) => ({ x, w: R.zufall(`${C().startDate}|${v.id}|${was}|${i}`) })).sort((a, b) => a.w - b.w), { auf } = K.bisher(v);
@@ -199,6 +218,7 @@
         h('div.ka-ban', { style: { 'background-image': p.banner ? `url("${p.banner}")` : `linear-gradient(115deg, ${farbe(0, '#7fd0c8')} 46%, ${farbe(1, '#22303a')} 46%)` } }),
         h('header', null, gesicht(C().userPlayerId, ich().name, true, 'ka-av'), h('div', null, h('b', null, h('bdi', null, ich().name)), h('small', null, wert(t('Subscribers'), k.abos), wert(t('Videos'), k.summe.videos), wert(t('Views'), k.summe.auf))), umschalter('kanal')),
         { wahl, schnitt, leer, ruhe: ruhig, laeuft: laufend }[l.st](l),
+        sichtet(),
         andere.length > 0 && [h('h4', null, t('More videos')), h('div.ka-gal', null, andere.map((v) => h('div.ka-gk', null, bild(v.stoff, v.art, v.rivale), h('b', null, titel(v.stoff, v.art, v.rivale)), h('small', null, t('{date}, views: {n}', { n: zahl(K.bisher(v).auf), date: tagText(v.hoch) })))))]),
       h('section.ka-pa.ka-rg', null, h('h3', null, t('Most subscribers')), rangliste()),
       h('section.ka-pa.ka-ko', null, h('h3', null, l.v ? t('Comments') : t('Your team')), l.v ? kommentare(l.v) : mini(), zumTeam('ka-bk.ka-zurag', t('Your team in the agency'))));

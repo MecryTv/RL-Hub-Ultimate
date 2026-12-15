@@ -226,17 +226,24 @@ const ligaTitel = (state) => ((state.rlhu && state.rlhu.liga && state.rlhu.liga.
   return { key: ['rlhu:liga', t.k, t.div, t.jahr, t.teil].filter((x) => x != null).join(':'), id: art.id, text: t.text, modus: 'League', stufe: art.stufe, jahr: t.jahr, saison: t.season, turnier: 'Ultimate League', datum: t.datum };
 });
 
+// Goal of the month, when it was mine (replays.js monat).
+const MONATE = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const tdmTitel = (state) => ((state.rlhu && state.rlhu.replays && state.rlhu.replays.tdm) || []).filter((x) => x.ich).map((x) => {
+  const [jahr, mon] = x.monat.split('-').map(Number);
+  return { key: `rlhu:tdm:${x.monat}`, id: TITEL.regional_champion.id, text: `Goal of the Month ${MONATE[mon - 1]} ${jahr}`, modus: 'Replay', stufe: TITEL.regional_champion.stufe, jahr, saison: state.season, turnier: 'Goal of the Month', datum: x.datum };
+});
+
 function zusatzTitel(state, archiv) {
   const spieler = (state.players || []).find((p) => p.id === state.userPlayerId);
   if (!spieler) return [];
-  return [...clubTitel(spieler, gespielteTurniere(state, saisonsVon(state, archiv))).filter((t) => t.nachgetragen), ...duelTitel(state, archiv), ...ligaTitel(state)];
+  return [...clubTitel(spieler, gespielteTurniere(state, saisonsVon(state, archiv))).filter((t) => t.nachgetragen), ...duelTitel(state, archiv), ...ligaTitel(state), ...tdmTitel(state)];
 }
 
 function profil(state, archiv, { starter } = {}) {
   const saisons = saisonsVon(state, archiv);
   const gespielt = gespielteTurniere(state, saisons);
   const eigener = ichVon(state, saisons, gespielt);
-  const titel = eigener && [...clubTitel(eigener.spieler, gespielt), ...duelTitel(state, archiv), ...ligaTitel(state)]
+  const titel = eigener && [...clubTitel(eigener.spieler, gespielt), ...duelTitel(state, archiv), ...ligaTitel(state), ...tdmTitel(state)]
     .sort((a, b) => String(a.datum).localeCompare(String(b.datum)) || a.stufe - b.stufe);
   return { ich: eigener, team: teamVon(state, saisons, starter), titel, aktiv: titel && aktiverTitel(state, titel) };
 }

@@ -246,3 +246,26 @@ test('clean-up runs by itself once at the start of a new season', (t) => {
   assert.equal(u.s.rlhu.replays.spiele['1-1'].weg, true);
   assert.equal(u.r.saisonwechsel(u.s), false);
 });
+
+test('goal of the month: on the first day of a month the best goal of the month before, from the air and fast', (t) => {
+  const u = umgebung(t);
+  const e = (date, tore, stage = 'group') => ({ kurz: { ich: 0, spieler: [{ name: 'Ich', team: 0 }, { name: 'Mit', team: 0 }, { name: 'Gegner', team: 1 }], tore, szenen: [{ art: 'tor', t: 30, bahn: [[1, 2]] }] }, fx: { id: 1, date, stage, wir: 10, gegner: 20, event: 'Open 4' } });
+  u.s.rlhu.replays = { schluessel: 'k', spiele: {
+    '1-1': e('2028-02-10', [{ t: 30, team: 0, schuetze: 0, kmh: 90, hoehe: 400, luft: true }, { t: 60, team: 1, schuetze: 2, kmh: 140, hoehe: 93, luft: false }]),
+    '2-1': e('2028-02-20', [{ t: 10, team: 0, schuetze: 1, kmh: 100, hoehe: 93, luft: false }], 'final'),
+    '3-1': e('2028-03-02', [{ t: 10, team: 0, schuetze: 0, kmh: 200, hoehe: 900, luft: true }]),
+  } };
+  u.s.currentDate = '2028-02-25';
+  assert.equal(u.r.monat(u.s), null, 'the first time only notes the month');
+  assert.equal(u.r.monat(u.s), null);
+  u.s.currentDate = '2028-03-01';
+  const x = u.r.monat(u.s);
+  assert.deepEqual([x.monat, x.key, x.name, x.ich, x.club, x.gegen, x.anzahl, x.bahn], ['2028-02', '1-1', 'Ich', true, 10, 20, 3, [[1, 2]]], '9 + 6 beats 14 and 10 + 4');
+  assert.equal(u.s.rlhu.replays.spiele['1-1'].tdm, true, 'kept by the clean-up');
+  assert.equal(u.r.monat(u.s), null, 'once');
+  assert.equal(u.s.rlhu.replays.tdm.length, 1);
+  u.s.currentDate = '2028-04-01';
+  assert.equal(u.r.monat(u.s).name, 'Ich');
+  u.s.currentDate = '2028-05-01';
+  assert.equal(u.r.monat(u.s), null, 'no recorded goal in April');
+});

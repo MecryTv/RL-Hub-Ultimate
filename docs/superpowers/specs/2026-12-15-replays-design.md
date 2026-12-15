@@ -89,9 +89,13 @@ A fourth tab in the profile window, added through `window.__rlhuProfilReiter` in
 - **Season review:** the hub's season numbers and titles, my ten best scenes (five per page), game of the season (best rating), rival of the season, rating from the first recorded game until today.
 - **Clean-up:** delete after one season, two (default) or never; always keep favourites, finals, games against rivals and goals of the month (the design showed "simulated games" there, but those never have a replay). Runs by itself once at the start of every season and on "Clean up now" with a second click. Deletes our recording and the hub's .replay, keeps the evaluation, so statistics and the review keep working.
 
-## Not in this step
+## 5. Goal of the month and real scenes in the video channel (part 3)
 
-Goal of the month and the video channel with real scenes (part 3).
+- **Goal of the month** (`replays.js monat`): on the first new day of a month, every goal of the month before in all recorded games competes, mine and everyone else's. Value: km/h / 10, +6 from the air (above 3 m), +4 in a final, +2 in a semi-final. The winner is kept in `rl.replays.tdm` (last 24) and its entry is protected from clean-up.
+- If it is mine: a message, and the title "Goal of the Month <Month Year>" to wear (`karriere.js tdmTitel`, regional champion style). Its text stays English like every title in the game.
+- For seven days the start page shows it in place of the news picture (`newsHeroHtml`): the field with the ball's path, speed, height, game time, "Watch in game", and "Wear as title" if it is mine. The hub builds the start page as text, so the card is escaped text too.
+- **Video channel** (`kanal.js`): a game with a recording brings my best scene. The editor values it 10 points higher, the title names it ("I score from the AIR against …"), and the video gets 30 % more views. A label "Real scene from your replay" shows on the video.
+- "<Editor> is looking through your replays": up to three recorded games of the last 30 days whose scene no video has used. "Next up" turns one into the next video (`k-szene`), one at a time, from the copy in the entry, since Ultimate's own matches leave the hub's list.
 
 ## Checks
 

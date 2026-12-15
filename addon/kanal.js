@@ -13,6 +13,7 @@ module.exports = (R, LEUTE) => {
   const SHOW_PAUSE = 30; // days without another video of a showmatch
   const KANAELE = 14; // other channels in the ranking, those of the players with the most followers
   const MODUS = { 1: 0.35, 2: 0.6, 3: 1 }; // what a goal is worth, they come more easily in 1v1
+  const ECHT = { punkte: 10, auf: 1.3 }; // a real scene from a replay: the editor prefers it, and it gets more views
 
   const ich = (state) => R.spieler(state, state.userPlayerId) || {};
   const follower = (state) => ich(state).followers || 0;
@@ -40,21 +41,28 @@ module.exports = (R, LEUTE) => {
   // A season in the archive looks like the running one, only that the duels are among its events.
   const turniere = (s) => [...(s.events || []), ...((s.duels && s.duels.events) || [])].filter((e) => e.stage === 'done');
   const kennung = (e) => `${e.mode ? 'd' : 'e'}${e.id}`;
+  // My best scene of a game that the plugin recorded (replays.js), or null.
+  function szeneVon(state, fx, n) {
+    const e = state.rlhu && state.rlhu.replays && state.rlhu.replays.spiele && state.rlhu.replays.spiele[`${fx}-${n}`], k = e && e.kurz;
+    if (!k || k.ich == null) return null;
+    const s = (k.szenen || []).filter((x) => x.spieler === k.ich).sort((a, b) => (b.wert || 0) - (a.wert || 0))[0];
+    return s ? { art: s.art, luft: !!s.luft, kmh: s.kmh || null, t: s.t, key: `${fx}-${n}`, bahn: s.bahn || [] } : null;
+  }
   // The best game of the player in these series, with everything a video needs when the match is long gone. null if they were in none.
   function stoff(state, serien, { art, name, modus, clubs }) {
     let bestes = null;
     for (const f of serien) {
-      for (const g of f.games || []) {
+      for (const [nr, g] of (f.games || []).entries()) {
         const zeile = (seite) => (g[seite] || []).find((z) => z && z.id === state.userPlayerId), daheim = !!zeile('homeLines'), z = zeile('homeLines') || zeile('awayLines');
         if (!z) continue;
         const tore = (seite) => g[`${seite}Goals`] ?? (g[`${seite}Lines`] || []).reduce((n, x) => n + (x.goals || 0), 0);
         const [wir, sie] = daheim ? [tore('home'), tore('away')] : [tore('away'), tore('home')], x = { t: z.goals || 0, v: z.assists || 0, p: z.saves || 0, modus, runde: art === 'show' ? f.bestOf : f.stage };
-        const n = punkte({ ...x, sieg: wir > sie, verl: !!g.overtime });
+        const szene = szeneVon(state, f.id, nr + 1), n = Math.min(100, punkte({ ...x, sieg: wir > sie, verl: !!g.overtime }) + (szene ? ECHT.punkte : 0));
         if (bestes && bestes.punkte >= n) continue;
         const [mein, sein] = daheim ? [f.homeId, f.awayId] : [f.awayId, f.homeId], andere = (g[daheim ? 'awayLines' : 'homeLines'] || []).filter(Boolean).map((l) => R.spieler(state, l.id) || l);
         // In duels and showmatches the sides are players, so the club is the one they belong to.
         const gegen = art === 'rlcs' ? { gegner: ((clubs || state.teams).find((c) => c.id === sein) || {}).name || '?', clubId: sein, mein } : { gegner: andere.map((p) => p.name).join(' & ') || '?', clubId: (andere[0] || {}).teamId ?? null, mein: state.userTeamId };
-        bestes = { art, name, runde: x.runde, ...gegen, wir, sie, t: x.t, v: x.v, p: x.p, s: z.shots || 0, modus, punkte: n, tag: f.date };
+        bestes = { art, name, runde: x.runde, ...gegen, wir, sie, t: x.t, v: x.v, p: x.p, s: z.shots || 0, modus, punkte: n, tag: f.date, ...(szene && { szene }) };
       }
     }
     return bestes;
@@ -76,7 +84,7 @@ module.exports = (R, LEUTE) => {
   function zahlen(state, rl, x, art, glueck) {
     const [cutter, thumb, social] = ['cutter', 'thumb', 'social'].map((r) => person(rl, r)), { abos } = rl.kanal;
     const reichweite = 47 * Math.sqrt(follower(state)) + 40 * Math.sqrt(abos);
-    const auf = reichweite * (0.5 + x.punkte / 80) * (cutter ? cutter.q : 1) * (thumb ? thumb.q : 1) * ARTEN[art].auf * (1 + (social ? social.werb : 0) / 100) * glueck;
+    const auf = reichweite * (0.5 + x.punkte / 80) * (x.szene ? ECHT.auf : 1) * (cutter ? cutter.q : 1) * (thumb ? thumb.q : 1) * ARTEN[art].auf * (1 + (social ? social.werb : 0) / 100) * glueck;
     return {
       auf: Math.round(auf), abo: Math.round(auf * 0.05 * ARTEN[art].abo / (1 + abos / 150000)), fol: Math.round(Math.min(auf * 0.02, follower(state) * 0.02 + 300)),
       geld: Math.round(auf * 0.04 * (1 - (cutter ? cutter.anteil : 0) / 100) * R.geldMal(state)),
@@ -109,6 +117,12 @@ module.exports = (R, LEUTE) => {
       const gegen = x.art === 'rlcs' ? x.clubId === riv.clubId : x.gegner.split(' & ').includes(riv.name);
       return [gegen ? '{name} asked for it' : '{name}, did you see that?', { name: riv.name }];
     }
+    // A real scene gives the video its title.
+    if (x.szene) {
+      const welche = x.szene.art === 'tor' ? (x.szene.luft ? 'luft' : 'tor') : x.szene.art;
+      const SZENE = { luft: ['I score from the AIR against {name} | {event}', 'From the AIR against {name}?!'], tor: ['What a goal against {name} | {event}', 'This goal against {name}?!'], rettung: ['Saved on the line against {name} | {event}', 'Saved on the LINE against {name}?!'], demo: ['Demo against {name} | {event}', 'This demo against {name}?!'] }[welche];
+      if (SZENE) return [SZENE[art === 'reiss' ? 1 : 0], { name: x.gegner, event: x.name }];
+    }
     if (art === 'reiss') {
       return {
         t: () => (zwei ? ['Two goals in ONE match?!', {}] : ['{n} goals in ONE match?!', { n }]), p: () => ['{n} saves in ONE match?!', { n }],
@@ -122,5 +136,5 @@ module.exports = (R, LEUTE) => {
     }[was]();
   }
 
-  return { ROLLEN, AB, ARTEN, VERLAUF, TAGE, WAHL, WARTEN, SHOW_PAUSE, KANAELE, abosVon, monat, frei, lohn, restlohn, gehaelter, person, punkte, turniere, kennung, stoff, ausTurnier, ersterStoff, aussicht, rivale, video, bisher, staerkste, titel };
+  return { ECHT, szeneVon, ROLLEN, AB, ARTEN, VERLAUF, TAGE, WAHL, WARTEN, SHOW_PAUSE, KANAELE, abosVon, monat, frei, lohn, restlohn, gehaelter, person, punkte, turniere, kennung, stoff, ausTurnier, ersterStoff, aussicht, rivale, video, bisher, staerkste, titel };
 };
