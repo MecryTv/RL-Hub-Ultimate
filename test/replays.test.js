@@ -87,7 +87,7 @@ test('a save on the line is found', () => {
   assert.ok(k.szenen.some((s) => s.art === 'rettung' && s.spieler === 0 && Math.abs(s.t - 20) < 0.2), JSON.stringify(k.szenen));
 });
 
-function umgebung(t, { replay = true } = {}) {
+function umgebung(t, { replay = true, dateien = fs } = {}) {
   const wurzel = fs.mkdtempSync(path.join(os.tmpdir(), 'rlhu-replays-'));
   t.after(() => fs.rmSync(wurzel, { recursive: true, force: true }));
   const bakkes = path.join(wurzel, 'bakkes'), quelle = path.join(bakkes, 'data', 'ultimatereplays'), ziel = path.join(wurzel, 'ultimate'), root = path.join(wurzel, 'RL Career Replays');
@@ -99,7 +99,7 @@ function umgebung(t, { replay = true } = {}) {
   const s = { currentDate: '2028-02-22', fixtures: [fx, { id: 8, games: [] }], career: {}, rlhu: {} };
   const gesendet = [], logs = [], uhren = [];
   const rcon = { readConfig: (datei) => ({ password: 'geheim', port: 9002, datei }), send: async (befehle, o) => { gesendet.push([befehle, o]); } };
-  const r = erstelle({ fs, path, bakkes: () => bakkes, ziel, root, rcon, zustand: () => s, log: (m) => logs.push(m), takt: (f, ms) => { uhren.push([f, ms]); return { unref() {} }; }, schluessel: () => 'k' });
+  const r = erstelle({ fs: dateien, path, bakkes: () => bakkes, ziel, root, rcon, zustand: () => s, log: (m) => logs.push(m), takt: (f, ms) => { uhren.push([f, ms]); return { unref() {} }; }, schluessel: () => 'k' });
   return { r, s, fx, quelle, ziel, root, gesendet, logs, uhren, bakkes };
 }
 
@@ -234,6 +234,48 @@ test('clean-up removes old recordings and their replays, keeps what is protected
   assert.equal(u.r.regeln(u.s, { fremd: true }).ok, false);
   assert.deepEqual(u.r.regeln(u.s, { nach: 0 }), { ok: true });
   assert.deepEqual(u.r.wegDamit(u.s), [], 'never');
+});
+
+test('a star on a series keeps all of its games, also those recorded after the click', (t) => {
+  const u = umgebung(t);
+  u.s.season = 4;
+  u.s.rlhu.replays = { schluessel: 'k', spiele: { '7-1': { kurz: {}, saison: 1, stern: true }, '7-2': { kurz: {}, saison: 1 }, '8-1': { kurz: {}, saison: 1 } } };
+  assert.deepEqual(u.r.wegDamit(u.s).map(([k]) => k), ['8-1']);
+});
+
+test('a recording collected again keeps its star and its goal of the month', (t) => {
+  const u = umgebung(t);
+  u.s.rlhu.replays = { schluessel: 'k', spiele: { '7-1': { kurz: {}, stern: true, tdm: '2028-01' } } };
+  fs.writeFileSync(path.join(u.quelle, 'k-7-1.json'), JSON.stringify(aufnahme()));
+  u.r.einsammeln(u.s);
+  const e = u.s.rlhu.replays.spiele['7-1'];
+  assert.deepEqual([e.stern, e.tdm, e.kurz.v], [true, '2028-01', 1]);
+});
+
+test('a recording that cannot be moved right now does not stop the others', (t) => {
+  const fehler = (code) => () => { throw Object.assign(new Error(code), { code }); };
+  const dateien = { ...fs, renameSync: (a, b) => (/k-7-1/.test(a) ? fehler('EPERM')() : fs.renameSync(a, b)), unlinkSync: (a) => (/k-7-1/.test(a) ? fehler('EBUSY')() : fs.unlinkSync(a)) };
+  const u = umgebung(t, { dateien });
+  u.s.rlhu.replays = { schluessel: 'k', spiele: {} };
+  fs.writeFileSync(path.join(u.quelle, 'k-7-1.json'), JSON.stringify(aufnahme()));
+  fs.writeFileSync(path.join(u.quelle, 'k-8-1.json'), JSON.stringify(aufnahme()));
+  u.r.einsammeln(u.s);
+  assert.ok(u.s.rlhu.replays.spiele['8-1'], 'the next one is collected');
+  assert.ok(u.s.rlhu.replays.spiele['8-1'].fx, 'and noted with its series');
+  assert.ok(fs.existsSync(path.join(u.quelle, 'k-7-1.json')), 'the busy one waits for the next try');
+  assert.match(u.logs.join(), /7-1/);
+});
+
+test('odd values from the window: no endless time, no inherited rule names', (t) => {
+  const u = umgebung(t);
+  u.s.rlhu.replays = { schluessel: 'k', spiele: {} };
+  for (const zeit of ['1e999', 1e21, -5, 'x']) {
+    u.gesendet.length = 0;
+    u.r.abspielen(u.s, { fx: 7, spiel: 1, t: zeit });
+    const ab = Number(u.gesendet[0][0][1].split(' ').at(-1));
+    assert.ok(Number.isFinite(ab) && ab >= 0 && ab <= 7200, `${zeit} gives ${ab}`);
+  }
+  for (const k of ['constructor', 'toString', '__proto__']) assert.equal(u.r.regeln(u.s, JSON.parse(`{"${k}":true}`)).ok, false, k);
 });
 
 test('clean-up runs by itself once at the start of a new season', (t) => {

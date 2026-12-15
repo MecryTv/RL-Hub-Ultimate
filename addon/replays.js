@@ -128,9 +128,13 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval,
       try { verschieben(datei, path.join(ziel, r.schluessel, 'kaputt', `${spiel}.json`)); } catch { /* stays for the next try */ }
       return;
     }
-    if (wegZiehen) verschieben(datei, eigen);
+    // Busy for a moment (a virus scan): the next round tries again, the other recordings go on.
+    if (wegZiehen) try { verschieben(datei, eigen); } catch (e) { log(`Replays: ${spiel} could not be moved yet: ${e.message}`); return; }
     const ich = (state.players || []).find((p) => p.id === state.userPlayerId);
-    r.spiele[spiel] = { kurz, am: state.currentDate, saison: state.season, wertung: ich ? ich.rating : null };
+    // Collected again: star, goal of the month and the noted series stay.
+    const alt = { ...r.spiele[spiel] };
+    delete alt.weg;
+    r.spiele[spiel] = { ...alt, kurz, am: state.currentDate, saison: state.season, wertung: ich ? ich.rating : null };
   }
 
   // The pages need the series and the game, but Ultimate takes its own matches out of the hub's list after the next day.
@@ -223,7 +227,7 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval,
     if (!fs.existsSync(datei)) return nein('The replay file is no longer there.');
     const b = bakkes();
     if (!b) return nein('BakkesMod was not found.');
-    const ab = Math.max(0, Math.round((Number(t) - VORHER) * 10) / 10) || 0;
+    const sek = Number(t), ab = Number.isFinite(sek) ? Math.min(7200, Math.max(0, Math.round((sek - VORHER) * 10) / 10)) : 0;
     rcon.send(['rcon_refresh_allowed', `ultimatereplays_play "${datei.replace(/\\/g, '/')}" ${ab}`], { ...rcon.readConfig(path.join(b, 'cfg', 'config.cfg')), timeoutMs: 6000 })
       .catch((e) => log(`Replays, watch in game: ${e.message}`));
     return { ok: true };
@@ -240,7 +244,7 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval,
   const { REGELN, regelnVon } = W;
   function regeln(state, neu) {
     const r = eigene(state);
-    if (!r || ![0, 1, 2].includes(neu.nach ?? 2) || Object.entries(neu).some(([k, v]) => !(k in REGELN) || (k !== 'nach' && typeof v !== 'boolean'))) return nein('This is not possible anymore.');
+    if (!r || ![0, 1, 2].includes(neu.nach ?? 2) || Object.entries(neu).some(([k, v]) => !Object.hasOwn(REGELN, k) || (k !== 'nach' && typeof v !== 'boolean'))) return nein('This is not possible anymore.');
     r.regeln = { ...regelnVon(r), ...neu };
     return { ok: true };
   }

@@ -88,3 +88,13 @@ test('without BakkesMod, or without the plugin in the addon, nothing breaks', (t
   assert.equal(fs.existsSync(path.join(o.bakkes, 'cfg', 'plugins.cfg')), false, 'no line for a plugin that is not there');
   assert.deepEqual(o.lies('data', 'rcon_commands.cfg').trim().split('\n'), alle, 'the commands of the hub are fixed anyway');
 });
+
+test('a config file that cannot be read right now is left alone, not emptied', (t) => {
+  const o = ordner(t);
+  fs.writeFileSync(path.join(o.bakkes, 'cfg', 'plugins.cfg'), 'plugin load rlcareermode\nplugin load andere\nwriteplugins\n');
+  fs.writeFileSync(path.join(o.bakkes, 'data', 'rcon_commands.cfg'), 'rlcareer_arm\nanderes_tool\n');
+  const vorher = [o.lies('cfg', 'plugins.cfg'), o.lies('data', 'rcon_commands.cfg')];
+  const busy = { ...fs, readFileSync: (d, ...r) => (/\.cfg$/.test(String(d)) ? (() => { throw Object.assign(new Error('busy'), { code: 'EBUSY' }); })() : fs.readFileSync(d, ...r)) };
+  assert.throws(() => einrichten({ fs: busy, path, bakkes: o.bakkes, dll: o.dll, log: o.log }), /busy/, 'this round is skipped, the next one tries again');
+  assert.deepEqual([o.lies('cfg', 'plugins.cfg'), o.lies('data', 'rcon_commands.cfg')], vorher);
+});

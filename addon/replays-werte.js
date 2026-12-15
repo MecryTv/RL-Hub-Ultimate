@@ -145,8 +145,10 @@ const regelnVon = (r) => ({ ...REGELN, ...((r && r.regeln) || {}) });
 function wegDamit(r, saison, rivalen = []) {
   const g = regelnVon(r);
   if (!r || !g.nach) return [];
-  return Object.entries(r.spiele || {}).filter(([, e]) => !e.weg && e.saison != null && e.saison <= saison - g.nach
-    && !(g.fav && e.stern) && !(g.tdm && e.tdm)
+  // A star marks the whole series, also games recorded after the click.
+  const spiele = Object.entries(r.spiele || {}), serie = (key) => key.split('-')[0], sterne = new Set(spiele.filter(([, e]) => e.stern).map(([key]) => serie(key)));
+  return spiele.filter(([key, e]) => !e.weg && e.saison != null && e.saison <= saison - g.nach
+    && !(g.fav && sterne.has(serie(key))) && !(g.tdm && e.tdm)
     && !(g.finale && e.fx && /final/i.test(e.fx.stage || ''))
     && !(g.rivale && e.spiel && (e.spiel.zeilen || []).some((z) => !z.wir && rivalen.includes(z.id))));
 }

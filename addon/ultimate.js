@@ -193,7 +193,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       if (!seite || g[seite].length !== 2) continue;
       const partner = g[seite].find((z) => z.id !== state.userPlayerId).id, [wir, sie] = seite === 'homeLines' ? [f.homeWins, f.awayWins] : [f.awayWins, f.homeWins];
       R.chemieNach(rl, partner, wir > sie, tag, R.CHEMIE.hub);
-      rl.chemieFx = [...zaehlt, f.id].slice(-40);
+      zaehlt.push(f.id);
+      if (zaehlt.length > 40) zaehlt.splice(0, zaehlt.length - 40);
     }
   }
   // ---- Press conference (W-0014) ----

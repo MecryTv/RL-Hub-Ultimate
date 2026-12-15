@@ -51,6 +51,8 @@
     if (!o || C().pendingMatch != null || (typeof window.isPlayerMode === 'function' && !window.isPlayerMode())) { zu(); return; }
     const stand = `${o.seit}|${o.anlass}|${o.antworten.length}`;
     if (fenster && gezeigt === stand) return;
+    // Built before the dialog opens: a fault leaves no empty window without its Skip button.
+    const teile = inhalt(o);
     gezeigt = stand;
     if (!fenster) {
       fenster = h('dialog.pk-dlg', { dir: window.I18N.dir(), 'aria-label': t('Press conference') });
@@ -58,7 +60,7 @@
       document.body.append(fenster);
       fenster.showModal();
     }
-    fenster.replaceChildren(inhalt(o));
+    fenster.replaceChildren(teile);
   }
   const { render } = window;
   window.render = function (...a) {

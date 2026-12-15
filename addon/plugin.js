@@ -9,7 +9,10 @@ const HUB_FEHLT = ['rlcareer_save_replays', 'rlcareer_replay_name'];
 const ALLE = [...BEFEHLE, ...HUB_FEHLT];
 const LADEN = new RegExp(`^\\s*plugin\\s+(load|unload)\\s+"?${NAME}"?\\s*(?://.*)?$`, 'i');
 
-const zeilen = (fs, datei) => { try { return fs.readFileSync(datei, 'utf8').split(/\r?\n/).map((z) => z.replace(/\s+$/, '')); } catch { return null; } };
+// Only a missing file counts as empty. A file that is busy right now is left alone until the next round, not rewritten with our lines only.
+const zeilen = (fs, datei) => {
+  try { return fs.readFileSync(datei, 'utf8').split(/\r?\n/).map((z) => z.replace(/\s+$/, '')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+};
 const schreiben = (fs, path, datei, liste) => { fs.mkdirSync(path.dirname(datei), { recursive: true }); fs.writeFileSync(datei, `${liste.join('\n').replace(/\n+$/, '')}\n`); };
 const gleich = (fs, a, b) => { try { return fs.readFileSync(a).equals(fs.readFileSync(b)); } catch { return false; } };
 
