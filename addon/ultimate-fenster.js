@@ -273,7 +273,7 @@
   const testKnopf = () => window.__rlhuDev && h('button.bt', { disabled: imMatch(), onclick: async () => { const a = await tu({ art: 'testspiel' }); if (a && a.ok) window.showToast(t('The test match is in your calendar for tomorrow. Continue once to play it.')); } }, t('Test match tomorrow: 1v1, best of 1'));
   function anfrageKnopf(x) {
     if (x.e) {
-      return [h('div.zl', null, stand(x.e), knoepfe(x.e)), h('p.hi', null, x.e.st === 'accepted' ? t('In your calendar on {date}.', { date: datum(x.e.tag) }) : t('{name} answers the next day.', { name: namen(x.e.gegner) }))];
+      return [h('div.zl', null, stand(x.e), knoepfe(x.e)), h('p.hi', null, x.e.st === 'accepted' ? t('In your calendar on {date}.', { date: datum(x.e.tag) }) : t('{name} answers the next day.', { name: namen(x.e.gegner) })), testKnopf()];
     }
     const nein = x.abgelehnt && h('p.hi.ab', null, t('Declined'), ': ', t(R.TEXT.grund[x.abgelehnt.grund]));
     return [x.abgelehnt && knoepfe(x.abgelehnt), nein, h('button.bt.haupt', { disabled: !z.stag || imMatch() || (modus() === 2 && z.partner == null), onclick: () => tu({ art: 'show', ids: z.geg, partner: x.mit, tag: z.stag, bo: z.sbo, ...(z.marke && { marke: z.marke }) }) }, t('Ask for a showmatch')),

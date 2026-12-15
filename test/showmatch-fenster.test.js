@@ -84,3 +84,14 @@ test('a tournament as a reason needs one within two weeks', async () => {
   assert.match(x.text(), /Only possible in the two weeks before a tournament/);
   assert.equal(x.knopf('absage-turnier').attr.disabled, '');
 });
+
+test('dev app: the test match button is there also when the chosen opponent has a showmatch already', async () => {
+  const x = await bereit();
+  assert.doesNotMatch(x.text(), /Test match tomorrow/, 'not in the normal app');
+  x.w.__rlhuDev = true;
+  await x.neu();
+  await x.klick('Showmatches');
+  assert.match(x.text(), /In your calendar on/);
+  assert.match(x.text(), /Test match tomorrow: 1v1, best of 1/);
+  assert.deepEqual(x.fehler, []);
+});
