@@ -126,12 +126,15 @@ function erstelle({ R, L, post, satz, neuePartie, grantXp, geldDazu, abstimmen }
       return { d, g, hier: i === mein, e: i === mein && passt(eigene, a, b) ? eigene : L.partie(von(a), von(b), gemischt(state, l, 'tag', k, i, gi, n)) };
     })));
     l.tag++;
+    let meins = null;
     for (const { d, g, hier, e } of alle) {
       L.eintragen(d.tab, e);
       if (hier) zaehlen(l, e);
       if (hier && g.includes(state.userTeamId)) zeilen.push([e.a, e.b, e.sa, e.sb]);
-      if (hier && (e.a === state.userTeamId || e.b === state.userTeamId)) l.zuletzt = { art: 'tag', n: k, ...seite(state, e.a, e.b, e.sa, e.sb), platz: L.ordnen(g, d.tab).indexOf(state.userTeamId) + 1, gruppe: d.g.indexOf(g) };
+      if (hier && (e.a === state.userTeamId || e.b === state.userTeamId)) meins = { d, g, e };
     }
+    // The place only once the whole matchday is in the table.
+    if (meins) { const { d, g, e } = meins; l.zuletzt = { art: 'tag', n: k, ...seite(state, e.a, e.b, e.sa, e.sb), platz: L.ordnen(g, d.tab).indexOf(state.userTeamId) + 1, gruppe: d.g.indexOf(g) }; }
     l.letzte.push(zeilen);
   }
   function runde(state, l, eigene) {

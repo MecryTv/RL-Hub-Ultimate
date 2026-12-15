@@ -198,6 +198,18 @@ test('a message after every league match of my club, with the score and what it 
   assert.deepEqual(x.logs, []);
 });
 
+// The place counts all matches of the matchday, not only those before mine (audit: with my club at 80 it said place 1 instead of 4).
+test('the place in the message is the one after the whole matchday', () => {
+  const x = bereit({ aenderung: (s) => { s.currentDate = '2028-01-01'; s.fixtures = []; for (const p of s.players) if (p.teamId === MEIN) p.rating = 80; } });
+  x.weiter();
+  for (let k = 0; k < L.SPIELTAGE; k++) {
+    x.bis(R.plusTage(x.l().termine.tage[k], 1));
+    const m = x.s.inbox.filter((m) => /schlägt|verliert/.test(m.title)).at(-1);
+    const d = x.l().div.find((d) => d.g.some((g) => g.includes(MEIN))), g = d.g.find((g) => g.includes(MEIN));
+    assert.equal(Number(/Platz (\d)/.exec(m.body)[1]), L.ordnen(g, d.tab).indexOf(MEIN) + 1, `matchday ${k + 1}`);
+  }
+});
+
 test('won through: champion, unbeaten, money, and one message for each', () => {
   const x = bereit({ aenderung: (s) => { s.currentDate = '2028-01-01'; s.fixtures = []; } });
   assert.deepEqual([x.l().tag, x.l().neu, x.l().div[0].g], [0, 0, null]);
