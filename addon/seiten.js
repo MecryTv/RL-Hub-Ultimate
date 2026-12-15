@@ -4,6 +4,7 @@
 // Tied to the series: the color can be worked out again at any time and survives a restart.
 function orange(state, fx) {
   if (!state || !fx || fx.spectating || state.userPlayerId == null) return false;
+  if (fx.seite === 'orange') return true; // the test match of the dev app
   let h = 0x811c9dc5;
   for (const c of `${state.startDate}|${fx.id}`) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
   // Mix again, otherwise the colors of consecutive series are related.

@@ -1122,6 +1122,7 @@ test('dev app: a test match tomorrow, 1v1 best of 1 against a pro, that changes 
   const morgen = R.plusTage(x.s.currentDate, 1);
   assert.deepEqual([e.st, e.bo, e.tag, e.gegner.length, fx.bestOf, fx.teamSize, fx.date, fx.stage], ['accepted', 1, morgen, 1, 1, 1, morgen, 'showmatch']);
   assert.notEqual(spieler(x.s, e.gegner[0]).teamId, MEIN);
+  assert.deepEqual([fx.seite, require('../addon/seiten.js').orange(x.s, fx)], ['orange', true], 'always on orange, to test the team color');
   x.engine.applyUserResult(x.s, fx, { wir: true }, x.rand);
   assert.ok(fx.played, 'one game decides it');
   assert.deepEqual([e.st, e.ergebnis.gewonnen], ['played', true]);

@@ -5,6 +5,10 @@ const { orange, tauscheAutos, tauscheAnstoss, tauschePunktezeile } = require('..
 
 const s = { startDate: '2026-10-01', userPlayerId: 19 };
 
+test('the test match of the dev app is always on orange', () => {
+  for (let id = 1; id < 20; id++) assert.equal(orange({ startDate: '2026-10-01', userPlayerId: 1 }, { id, seite: 'orange' }), true);
+});
+
 test('same series, same color', () => {
   const erste = orange(s, { id: 3518 });
   for (let i = 0; i < 50; i++) assert.equal(orange(s, { id: 3518 }), erste);

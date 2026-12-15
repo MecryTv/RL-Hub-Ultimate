@@ -31,7 +31,8 @@ function sicherung(ordner, state) {
 
 // "teamfarbe" (team color) in hub-version.json becomes true once a real match on orange has been counted correctly.
 // Until then it only runs in test matches, which set the color through RLHU_FARBE.
-const darfTeamfarbe = (version, { getestet, teamfarbe }, erzwungen) => !!version && version === getestet && !!(teamfarbe || erzwungen);
+// The dev app has it on, so that it can be tested there before it is switched on for everyone.
+const darfTeamfarbe = (version, { getestet, teamfarbe }, erzwungen, dev = false) => !!version && version === getestet && !!(teamfarbe || erzwungen || dev);
 const marke = (installation, dev) => (dev ? 'Ultimate (Dev)' : installation?.art === 'erweiterung' ? '+ Ultimate' : 'RL Hub Ultimate');
 
 function hubModul(name) {
@@ -136,9 +137,11 @@ function spielStarter(app, log) {
         if (!rl || !rl.exe || !fs.existsSync(rl.exe)) return 'Rocket League was not found.';
         if ((wahl.platform || rl.platform) !== 'steam') return 'Start Rocket League from the hub first, as for a match. Then the replay opens there.';
         if (!laeuft('steam.exe')) return 'Start Steam first.';
-        const bm = finden.bakkesModExe && finden.bakkesModExe();
-        if (bm && fs.existsSync(bm) && !laeuft('BakkesMod.exe')) spawn(bm, [], { detached: true, stdio: 'ignore' }).unref();
-        starter.startGameVerbatim(rl.exe, `${starter.rlbotGameArgs()} ${starter.QUIET_ARGS}`, { env: starter.steamGameEnv() }).catch((e) => log(`Replays, starting Rocket League: ${e.message}`));
+        // BakkesMod has to run before the game starts, otherwise it does not join it (first test: both in the same second, no BakkesMod).
+        const bm = finden.bakkesModExe && finden.bakkesModExe(), bmStarten = bm && fs.existsSync(bm) && !laeuft('BakkesMod.exe');
+        if (bmStarten) spawn(bm, [], { cwd: path.dirname(bm), detached: true, stdio: 'ignore' }).unref();
+        const los = () => starter.startGameVerbatim(rl.exe, `${starter.rlbotGameArgs()} ${starter.QUIET_ARGS}`, { env: starter.steamGameEnv() }).catch((e) => log(`Replays, starting Rocket League: ${e.message}`));
+        if (bmStarten) setTimeout(los, 6000); else los();
         log('Replays: starting Rocket League for watching');
         return null;
       } catch (e) { log(`Replays, starting Rocket League: ${e.message}`); return 'Start Rocket League from the hub first, as for a match. Then the replay opens there.'; }
@@ -225,7 +228,7 @@ function start(ordner, log) {
     ['Coach prices', () => require('./trainer.js').aktivieren({ engine: hubModul('engine/league.js') })],
     ['Titles', () => require('./titel.js').aktivieren({ engine: hubModul('engine/league.js'), titles: hubModul('engine/titles.js'), log })],
     ['Team color', () => {
-      if (!darfTeamfarbe(version, stand, erzwungen)) throw new Error(version === stand.getestet ? 'waiting for the test match' : 'this hub version has not been tested yet');
+      if (!darfTeamfarbe(version, stand, erzwungen, !!dev)) throw new Error(version === stand.getestet ? 'waiting for the test match' : 'this hub version has not been tested yet');
       const bakkes = hubModul('setup/discover.js').bakkesModDir();
       require('./teamfarbe.js').aktivieren({
         engine: hubModul('engine/league.js'),

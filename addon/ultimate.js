@@ -669,6 +669,9 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       const e = { id: rl.naechste++, art: 'show', test: true, st: 'waiting', angefragt: heute, meinClub: state.userTeamId, gegner: [ids[Math.floor(Math.random() * ids.length)]], partner: null, tag: morgen, bo: 1, aktionen: {} };
       rl.plan.push(e);
       zusagen(state, e);
+      // Always on orange: the team color is tested with it (seiten.js).
+      const fx = partie(state, e);
+      if (fx) fx.seite = 'orange';
       return { ok: true };
     },
     weg(state, rl, { id, warum }) {

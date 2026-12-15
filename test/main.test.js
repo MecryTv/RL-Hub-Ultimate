@@ -30,6 +30,8 @@ test('team color only with the tested hub version and only after the test match'
   assert.equal(darfTeamfarbe('0.2.0-beta.38', gesperrt, 'orange'), true, 'the test match itself');
   assert.equal(darfTeamfarbe('0.2.0-beta.39', gesperrt, 'orange'), false);
   assert.equal(darfTeamfarbe('0.2.0-beta.38', {}), false);
+  assert.equal(darfTeamfarbe('0.2.0-beta.38', gesperrt, undefined, true), true, 'the dev app tests it');
+  assert.equal(darfTeamfarbe('0.2.0-beta.39', gesperrt, undefined, true), false, 'not with a hub version nobody tested');
 });
 
 test('loading twice does no harm', (t) => {
