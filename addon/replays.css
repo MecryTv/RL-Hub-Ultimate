@@ -73,6 +73,9 @@
 .rlhu-r-tor::after { content: ""; width: 2px; height: 9px; background: currentColor; }
 .rlhu-r-tor.rlhu-r-wir { color: var(--ak); } .rlhu-r-tor.rlhu-r-sie { color: #ff8a3d; }
 .rlhu-r-tor b { color: var(--t1); font-size: 15px; } .rlhu-r-tor small { font-size: 12px; }
+.rlhu-r-seite .rlhu-r-tor.rlhu-r-gold .rlhu-r-pl { box-shadow: 0 0 0 3px #ffd257; }
+.rlhu-r-leg .rlhu-r-tdm { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 10px; color: #ffd257; font-weight: 700; }
+.rlhu-r-seite .rlhu-r-leg svg.rlhu-r-ic { width: 13px; height: 13px; fill: currentColor; }
 .rlhu-r-seite .rlhu-r-pl { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: currentColor; }
 .rlhu-r-seite .rlhu-r-pl svg.rlhu-r-ic { width: 14px; height: 14px; color: #0b1a22; }
 .rlhu-r-achse { position: absolute; inset-inline: 0; top: 100%; }

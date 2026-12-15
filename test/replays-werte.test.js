@@ -14,6 +14,18 @@ function eintrag({ id = 1, n = 1, date = '2028-02-01', stage = 'group', saison =
 }
 const rl = (...eintraege) => ({ replays: { schluessel: 'k', spiele: Object.fromEntries(eintraege) } });
 
+test('goal of the month: every goal of a month with its value, the best one is the candidate', () => {
+  const r = rl(
+    eintrag({ id: 1, date: '2028-02-03', tore: [{ t: 10, team: 0, schuetze: 0, kmh: 90 }, { t: 20, team: 0, schuetze: 0, kmh: 100, luft: true }] }),
+    eintrag({ id: 2, date: '2028-02-10', stage: 'final', tore: [{ t: 30, team: 1, schuetze: 2, kmh: 130 }] }),
+    eintrag({ id: 3, date: '2028-03-01', tore: [{ t: 5, team: 0, schuetze: 0, kmh: 200, luft: true }] }),
+  ).replays;
+  assert.deepEqual(W.monatsTore(r, '2028-02').map((x) => [x.key, x.t, x.wert]), [['1-1', 10, 9], ['1-1', 20, 16], ['2-1', 30, 17]]);
+  const k = W.kandidat(r, '2028-02');
+  assert.deepEqual([k.key, k.t], ['2-1', 30]);
+  assert.equal(W.kandidat(r, '2028-04'), null);
+});
+
 test('ratings: about 350 points is a 5.9, letters from F to A+', () => {
   assert.equal(W.note(350), 5.9);
   assert.equal(W.note(0), 2);

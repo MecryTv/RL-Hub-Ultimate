@@ -58,6 +58,30 @@ test('with recordings the profile has a fourth tab, and every sub page draws', a
   assert.deepEqual(p.fehler, []);
 });
 
+test('the best goal of the running month has a golden ring, a decided one says so', async () => {
+  const tore = (p) => p.fenster.alle().filter((e) => e.className.split(' ').includes('rlhu-r-tor'));
+  const ring = (p) => tore(p).map((e) => e.className.split(' ').includes('rlhu-r-gold'));
+  // February 2028 is running: the air goal at 45 s in a final is the best of the month so far.
+  let p = await oeffne({ schluessel: 'k', spiele: { '7-1': eintrag(7, 1) } });
+  p.reiter[3].klick();
+  await pause();
+  assert.deepEqual(ring(p), [true, false]);
+  assert.match(p.text(), /Kandidat für das Tor des Monats/);
+  // A month that is over: only its winner keeps the ring.
+  const alt = eintrag(8, 1, { fx: { ...eintrag(8, 1).fx, id: 8, date: '2028-01-12' } });
+  p = await oeffne({ schluessel: 'k', spiele: { '8-1': alt }, tdm: [{ monat: '2028-01', key: '8-1', t: 50 }] });
+  p.reiter[3].klick();
+  await pause();
+  assert.deepEqual(ring(p), [false, true]);
+  assert.match(p.text(), /Tor des Monats/);
+  assert.doesNotMatch(p.text(), /Kandidat/);
+  p = await oeffne({ schluessel: 'k', spiele: { '8-1': alt } });
+  p.reiter[3].klick();
+  await pause();
+  assert.deepEqual(ring(p), [false, false]);
+  assert.deepEqual(p.fehler, []);
+});
+
 test('the buttons send their actions: watch a goal, star, clean-up rules', async () => {
   const p = await oeffne({ schluessel: 'k', spiele: { '7-1': eintrag(7, 1) }, platz: { mb: 1, anzahl: 1 } });
   p.reiter[3].klick();

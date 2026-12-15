@@ -1249,6 +1249,7 @@
   "With {n} km/h, at {event}.": { "de": "Mit {n} km/h, bei {event}.", "es": "A {n} km/h, en {event}.", "pt": "A {n} km/h, em {event}.", "fr": "À {n} km/h, lors de {event}.", "ar": "بسرعة {n} كم/س، في {event}." },
   "Chosen from {n} goals of the month.": { "de": "Gewählt aus {n} Toren des Monats.", "es": "Elegido entre {n} goles del mes.", "pt": "Escolhido entre {n} gols do mês.", "fr": "Choisi parmi {n} buts du mois.", "ar": "اختير من بين {n} أهداف في الشهر." },
   "Goal of the month": { "de": "Tor des Monats", "es": "Gol del mes", "pt": "Gol do mês", "fr": "But du mois", "ar": "هدف الشهر" },
+  "Candidate for the goal of the month": {"de":"Kandidat für das Tor des Monats","es":"Candidato a gol del mes","pt":"Candidato a gol do mês","fr":"Candidat au but du mois","ar":"مرشح لهدف الشهر"},
   "{name} against {club}": { "de": "{name} gegen {club}", "es": "{name} contra {club}", "pt": "{name} contra {club}", "fr": "{name} contre {club}", "ar": "{name} ضد {club}" },
   "New title:": { "de": "Neuer Titel:", "es": "Nuevo título:", "pt": "Novo título:", "fr": "Nouveau titre :", "ar": "لقب جديد:" },
   "Wear as title": { "de": "Als Titel tragen", "es": "Llevar como título", "pt": "Usar como título", "fr": "Porter comme titre", "ar": "ارتدِه كلقب" },

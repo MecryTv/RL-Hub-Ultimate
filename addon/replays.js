@@ -281,22 +281,12 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval,
     if (vorher === jetzt) return null;
     r.monat = jetzt;
     if (!vorher) return null;
-    const kandidaten = [];
-    for (const [key, e] of Object.entries(r.spiele)) {
-      if (!e.fx || !String(e.fx.date).startsWith(vorher) || !e.kurz) continue;
-      const k = e.kurz;
-      for (const g of k.tore || []) {
-        const s = k.spieler[g.schuetze];
-        if (!s) continue;
-        const szene = (k.szenen || []).find((x) => x.art === 'tor' && Math.abs(x.t - g.t) < 0.2);
-        const wert = (g.kmh || 0) / 10 + (g.luft ? 6 : 0) + ({ final: 4, grand_final: 4, semi: 2 }[e.fx.stage] || 0);
-        kandidaten.push({ wert, monat: vorher, key, t: g.t, name: s.name, ich: g.schuetze === k.ich, kmh: g.kmh || 0, hoehe: g.hoehe || 0, luft: !!g.luft, bahn: szene ? szene.bahn : [],
-          club: s.team === (k.ich != null ? k.spieler[k.ich].team : 0) ? e.fx.wir : e.fx.gegner, gegen: s.team === (k.ich != null ? k.spieler[k.ich].team : 0) ? e.fx.gegner : e.fx.wir, event: e.fx.event, stage: e.fx.stage });
-      }
-    }
-    if (!kandidaten.length) return null;
-    const { wert, ...sieger } = kandidaten.sort((a, b) => b.wert - a.wert)[0];
-    Object.assign(sieger, { anzahl: kandidaten.length, datum: state.currentDate });
+    const best = W.kandidat(r, vorher);
+    if (!best) return null;
+    const { key, e, g } = best, k = e.kurz, s = k.spieler[g.schuetze], meins = s.team === (k.ich != null ? k.spieler[k.ich].team : 0);
+    const szene = (k.szenen || []).find((x) => x.art === 'tor' && Math.abs(x.t - g.t) < 0.2);
+    const sieger = { monat: vorher, key, t: g.t, name: s.name, ich: g.schuetze === k.ich, kmh: g.kmh || 0, hoehe: g.hoehe || 0, luft: !!g.luft, bahn: szene ? szene.bahn : [],
+      club: meins ? e.fx.wir : e.fx.gegner, gegen: meins ? e.fx.gegner : e.fx.wir, event: e.fx.event, stage: e.fx.stage, anzahl: W.monatsTore(r, vorher).length, datum: state.currentDate };
     r.tdm = [...(r.tdm || []), sieger].slice(-24);
     r.spiele[sieger.key].tdm = true;
     return sieger;

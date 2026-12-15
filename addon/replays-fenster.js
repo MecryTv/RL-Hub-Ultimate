@@ -77,6 +77,10 @@
   function zeitleiste(s, e) {
     const k = e.kurz, ich = k.ich != null ? k.spieler[k.ich].team : 0, dauer = Math.max(k.dauer || 0, 60), stand = [0, 0];
     let zuletzt = -1;
+    // The golden ring: the best goal of the running month so far, or the decided goal of the month.
+    const key = `${s.id}-${z.spiel}`, monat = String(s.fx.date || '').slice(0, 7), heute = (C() && C().currentDate) || '';
+    const sieger = (r().tdm || []).find((x) => x.key === key), best = !sieger && monat && heute.startsWith(monat) ? W.kandidat(r(), monat) : null;
+    const gold = sieger || (best && best.key === key ? best : null);
     const marken = k.tore.map((g) => {
       const wo = Math.min(100, Math.max(0, ((g.t - k.start) / dauer) * 100)), eng = wo - zuletzt < 11;
       zuletzt = eng ? zuletzt : wo;
@@ -85,7 +89,7 @@
       const wer = g.schuetze >= 0 && k.spieler[g.schuetze] ? k.spieler[g.schuetze].name : t('Own goal');
       // Goals close to the one before keep only their score, the name is in the tooltip.
       const text = `${wer} · ${uhr(g.t - k.start)}`;
-      return h(`div.tor.${wir ? 'wir' : 'sie'}`, { style: { 'inset-inline-start': `${wo}%` } },
+      return h(`div.tor.${wir ? 'wir' : 'sie'}${gold && Math.abs(g.t - gold.t) < 0.05 ? '.gold' : ''}`, { style: { 'inset-inline-start': `${wo}%` } },
         h('button.pl', { onclick: () => ansehen(s.id, z.spiel, g.t), disabled: !e.spiel || !e.spiel.replay || imMatch(), 'aria-label': `${t('Watch in game')}: ${text}`, title: text }, icon('play')),
         h('b', { dir: 'ltr' }, stand.join(':')), h('small', eng ? { 'aria-hidden': 'true', style: { visibility: 'hidden' } } : null, text));
     });
@@ -93,7 +97,8 @@
     return karte('zeit', null, null,
       h('div.zk', null,
         h('div.spiele', null, s.spiele.map((x) => h('button', { ...dran(x.n === z.spiel), onclick: () => { z.spiel = x.n; neuZeichnen(); } }, t('Game {n}', { n: x.n }), ' ', h('b', { dir: 'ltr' }, x.e.spiel ? x.e.spiel.tore.join(':') : `${x.e.kurz.stand[ich]}:${x.e.kurz.stand[1 - ich]}`)))),
-        h('span.leg', null, h('i.wir'), t('Pressure {name}', { name: club(s.fx.wir).name }), h('i.sie'), t('Pressure {name}', { name: club(s.fx.gegner).name }))),
+        h('span.leg', null, h('i.wir'), t('Pressure {name}', { name: club(s.fx.wir).name }), h('i.sie'), t('Pressure {name}', { name: club(s.fx.gegner).name }),
+          gold && h('span.tdm', null, icon('stern'), t(sieger ? 'Goal of the month' : 'Candidate for the goal of the month')))),
       h('div.leiste', null, marken, h('div.achse', null, minuten)),
       druckKurve(k.druck),
       !k.fertig && h('p.hin', null, t('This game was left before the end, the recording stops there.')));
