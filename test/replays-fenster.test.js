@@ -24,10 +24,10 @@ async function oeffne(replays) {
   const x = start((s) => { Object.assign(s.players.find((p) => p.id === ICH), { season: { games: 4, goals: 3, shots: 12 } }); s.season = 2; });
   x.tu({ art: 'start' });
   if (replays) x.s.rlhu.replays = replays;
-  const fehler = [], klicks = [], gesendet = [], body = new El('body'), kopf = new El('div');
+  const fehler = [], hinweise = [], klicks = [], gesendet = [], body = new El('body'), kopf = new El('div');
   const w = {
     Intl, console: { error: (...a) => fehler.push(a.map((e) => e.stack || e).join(' ')) }, innerWidth: 1920, innerHeight: 1080, addEventListener() {}, removeEventListener() {}, setInterval() {}, clearInterval() {},
-    S: { version: '0.2.0', career: structuredClone(x.s), starters: [ICH, 5, 6], social: null, saveId: 'a', logoLums: {} }, logoSrc: String, photoOf: () => null, render() {}, showToast: (m) => fehler.push(`toast ${m}`),
+    S: { version: '0.2.0', career: structuredClone(x.s), starters: [ICH, 5, 6], social: null, saveId: 'a', logoLums: {} }, logoSrc: String, photoOf: () => null, render() {}, showToast: (m, art) => (art === 'error' ? fehler : hinweise).push(`toast ${m}`),
     I18N: { getLanguage: () => 'de', localeOf: () => 'de-DE', tl: (t) => t, ordinal: (n) => `${n}.`, dir: () => 'ltr', nationName: String },
     hub: { getSeasonHistory: async (n) => x.s.seasonHistory.find((s) => s.season === n), setDayNote: async (a) => { gesendet.push(JSON.parse(a.text)); return { ok: true, career: w.S.career }; } },
     MutationObserver: class { observe() {} }, DOMParser: class { parseFromString() { return { documentElement: new El('svg') }; } },
@@ -41,7 +41,7 @@ async function oeffne(replays) {
   await pause();
   const fenster = body.kinder[0], reiter = fenster.alle().filter((k) => k.attr.role === 'tab');
   const knopf = (klasse) => fenster.alle().filter((e) => e.tag === 'button' && e.className.split(' ').includes(`rlhu-r-${klasse}`));
-  return { fehler, fenster, reiter, gesendet, knopf, text: () => fenster.textContent };
+  return { fehler, hinweise, fenster, reiter, gesendet, knopf, text: () => fenster.textContent };
 }
 
 test('with recordings the profile has a fourth tab, and every sub page draws', async () => {
@@ -95,7 +95,9 @@ test('the buttons send their actions: watch a goal, star, clean-up rules', async
   const nie = p.fenster.alle().find((e) => e.className === 'rlhu-r-seg').children[2];
   nie.klick();
   await pause();
-  assert.deepEqual(p.gesendet, [{ art: 'replay', fx: 7, spiel: 1, t: 45 }, { art: 'replay-stern', fx: 7 }, { art: 'replay-regeln', regeln: { nach: 0 } }]);
+  assert.deepEqual(p.gesendet.filter((a) => a.art !== 'replay-holen'), [{ art: 'replay', fx: 7, spiel: 1, t: 45 }, { art: 'replay-stern', fx: 7 }, { art: 'replay-regeln', regeln: { nach: 0 } }]);
+  assert.equal(p.gesendet.filter((a) => a.art === 'replay-holen').length, 1, 'new recordings are fetched once when the page opens');
+  assert.equal(p.hinweise.length, 1, 'after watch in game a hint where it opens');
   assert.deepEqual(p.fehler, []);
 });
 

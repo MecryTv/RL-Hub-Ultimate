@@ -721,6 +721,12 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       const a = replays ? replays.abspielen(state, { fx, spiel, t }) : { error: GEHT_NICHT };
       return a.ok ? a : nein(a.error);
     },
+    // The page asks for new recordings when it opens, so a game just played is there at once.
+    'replay-holen'(state, rl) {
+      if (replays) try { replays.einsammeln(state); } catch (e) { log(`Ultimate, replays: ${e.message}`); }
+      try { extras.aufnahmen(state, rl); } catch (e) { log(`Ultimate, replays: ${e.message}`); }
+      return { ok: true };
+    },
     'replay-highlights'(state) { const a = replays ? replays.highlights(state) : { error: GEHT_NICHT }; return a.ok ? { ok: true } : nein(a.error); },
     'replay-stern'(state, rl, { fx }) { const a = replays ? replays.stern(state, { fx }) : { error: GEHT_NICHT }; return a.ok ? { ok: true } : nein(a.error); },
     'replay-regeln'(state, rl, { regeln }) { const a = replays && regeln && typeof regeln === 'object' ? replays.regeln(state, regeln) : { error: GEHT_NICHT }; return a.ok ? { ok: true } : nein(a.error); },

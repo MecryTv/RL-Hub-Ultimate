@@ -122,6 +122,30 @@ function mitHauptfenster(f) {
   app.on('browser-window-created', (_e, win) => einhaengen(win));
 }
 
+// Rocket League for "watch in game": is it running, and if not, start it the way the hub starts it for its own menu
+// (the exe without anticheat, so that BakkesMod can join). Steam only for now. starten gives a reason when it cannot.
+function spielStarter(app, log) {
+  const { execFileSync, spawn } = require('child_process');
+  const laeuft = (exe) => { try { return execFileSync('tasklist', ['/FI', `IMAGENAME eq ${exe}`, '/NH'], { windowsHide: true, encoding: 'utf8' }).toLowerCase().includes(exe.toLowerCase()); } catch { return false; } };
+  return {
+    laeuft: () => laeuft('RocketLeague.exe'),
+    starten: () => {
+      try {
+        const finden = hubModul('setup/discover.js'), starter = hubModul('setup/game-launch.js');
+        const wahl = jsonLesen(path.join(app.getPath('userData'), 'platform.json')) || {}, rl = wahl.exe ? wahl : finden.rocketLeague();
+        if (!rl || !rl.exe || !fs.existsSync(rl.exe)) return 'Rocket League was not found.';
+        if ((wahl.platform || rl.platform) !== 'steam') return 'Start Rocket League from the hub first, as for a match. Then the replay opens there.';
+        if (!laeuft('steam.exe')) return 'Start Steam first.';
+        const bm = finden.bakkesModExe && finden.bakkesModExe();
+        if (bm && fs.existsSync(bm) && !laeuft('BakkesMod.exe')) spawn(bm, [], { detached: true, stdio: 'ignore' }).unref();
+        starter.startGameVerbatim(rl.exe, `${starter.rlbotGameArgs()} ${starter.QUIET_ARGS}`, { env: starter.steamGameEnv() }).catch((e) => log(`Replays, starting Rocket League: ${e.message}`));
+        log('Replays: starting Rocket League for watching');
+        return null;
+      } catch (e) { log(`Replays, starting Rocket League: ${e.message}`); return 'Start Rocket League from the hub first, as for a match. Then the replay opens there.'; }
+    },
+  };
+}
+
 function sparsamStarten(exe, engine, { getestet, messen }, log) {
   const { app } = require('electron');
   const stand = () => { const m = app.getAppMetrics(); return `${Math.round(m.reduce((n, p) => n + p.memory.workingSetSize, 0) / 1024)} MB in ${m.length} processes`; };
@@ -180,7 +204,7 @@ function start(ordner, log) {
   log(`Hub ${version}, tested with ${stand.getestet}`);
   let ultimate = false;
   const bakkes = () => { try { return hubModul('setup/discover.js').bakkesModDir() || null; } catch { return null; } };
-  const replays = require('./replays.js').erstelle({ fs, path, bakkes, ziel: path.join(app.getPath('userData'), 'rl-hub-ultimate', 'replays'), root: path.join(app.getPath('documents'), 'RL Career Replays'), rcon: hubModul('setup/rcon.js'), log });
+  const replays = require('./replays.js').erstelle({ fs, path, bakkes, ziel: path.join(app.getPath('userData'), 'rl-hub-ultimate', 'replays'), root: path.join(app.getPath('documents'), 'RL Career Replays'), rcon: hubModul('setup/rcon.js'), log, spiel: spielStarter(app, log) });
   funktionen([
     ['Ultimate tab', () => {
       const hub = hubOrdner(), bilder = hub && require('./spielerbilder.js').erstelle({ fs, fotos: path.join(hub, 'renderer', 'players'), ziel: path.join(app.getPath('temp'), 'rl-hub-ultimate', 'cards'), engine: hubModul('engine/league.js') });

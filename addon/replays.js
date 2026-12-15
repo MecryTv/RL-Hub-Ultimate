@@ -102,15 +102,18 @@ function auswerten(d) {
     for (let k = Math.max(0, i - 15); k <= i; k += 3) raus.push([Math.round(r * d.ball[k][1]), Math.round(r * d.ball[k][0])]);
     return raus;
   };
+  // The game clock (seconds left) at a moment. The replay is found by it: the recorded time also runs during goal replays.
+  const uhrAm = (t) => (n && Array.isArray(d.uhr) && Number.isFinite(d.uhr[stelle(d.t, t)]) ? d.uhr[stelle(d.t, t)] : null);
   const szenen = [
-    ...tore.map((g) => ({ art: 'tor', t: g.t, spieler: g.schuetze, luft: g.luft, kmh: g.kmh, wert: 3 + (g.luft ? 1 : 0) + g.kmh / 200 })),
+    ...tore.map((g) => ({ art: 'tor', t: g.t, uhr: g.uhr, spieler: g.schuetze, luft: g.luft, kmh: g.kmh, wert: 3 + (g.luft ? 1 : 0) + g.kmh / 200 })),
     ...rettungen(d, richtung),
     ...d.demos.filter(([, a]) => a >= 0).map(([t, a, o]) => ({ art: 'demo', t, spieler: a, opfer: o, wert: 1 })),
-  ].sort((a, b) => b.wert - a.wert).slice(0, 8).sort((a, b) => a.t - b.t).map((s) => ({ ...s, t: Math.round(s.t * 10) / 10, wert: Math.round(s.wert * 100) / 100, bahn: bahn(s.t) }));
+  ].sort((a, b) => b.wert - a.wert).slice(0, 8).sort((a, b) => a.t - b.t).map((s) => ({ ...s, t: Math.round(s.t * 10) / 10, uhr: Number.isFinite(s.uhr) ? s.uhr : uhrAm(s.t), wert: Math.round(s.wert * 100) / 100, bahn: bahn(s.t) }));
   return { v: 1, ich: ich >= 0 ? ich : null, start: n ? d.t[0] : 0, stand: d.stand, verlaengerung: !!d.verlaengerung, fertig: d.fertig !== false, dauer: Math.round(dauer), karte: d.karte, spieler, tore, druck, waerme, szenen };
 }
 
-function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval, jetzt = Date.now, schluessel = () => crypto.randomBytes(4).toString('hex') }) {
+// spiel: { laeuft(), starten() } for Rocket League, starten gives a reason if it cannot. warte: setTimeout.
+function erstelle({ fs, path, bakkes, ziel, root, rcon, log, spiel = null, takt = setInterval, warte = setTimeout, jetzt = Date.now, schluessel = () => crypto.randomBytes(4).toString('hex') }) {
   const quelle = () => { const b = bakkes(); return b && path.join(b, 'data', 'ultimatereplays'); };
   function eigene(state) {
     const rl = state && state.rlhu;
@@ -232,10 +235,51 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval,
     if (!fs.existsSync(datei)) return nein('The replay file is no longer there.');
     const b = bakkes();
     if (!b) return nein('BakkesMod was not found.');
-    const sek = Number(t), ab = Number.isFinite(sek) ? Math.min(7200, Math.max(0, Math.round((sek - VORHER) * 10) / 10)) : 0;
-    rcon.send(['rcon_refresh_allowed', `ultimatereplays_play "${datei.replace(/\\/g, '/')}" ${ab}`], { ...rcon.readConfig(path.join(b, 'cfg', 'config.cfg')), timeoutMs: 6000 })
-      .catch((e) => log(`Replays, watch in game: ${e.message}`));
+    const sek = Number(t), { ab, uhr } = start(sek, uhrVon(e, sek));
+    return oeffnen(state, ['rcon_refresh_allowed', `ultimatereplays_play "${datei.replace(/\\/g, '/')}" ${ab}${uhr != null ? ` ${uhr}` : ''}`], b);
+  }
+
+  // The game clock (seconds left) at a moment of a recording, from its goals and scenes. null if unknown, at the start or in overtime.
+  function uhrVon(e, t) {
+    const k = e && e.kurz;
+    if (!k || !Number.isFinite(t) || t <= 0) return null;
+    const ot = k.verlaengerung ? (k.tore || []).at(-1) : null, nah = (x) => Math.abs(x.t - t) < 0.3;
+    if (ot && nah(ot)) return null;
+    const x = [...(k.tore || []), ...(k.szenen || [])].find((y) => nah(y) && Number.isFinite(y.uhr));
+    return x ? x.uhr : null;
+  }
+  // Where the plugin opens the replay: VORHER seconds before the moment on the game clock if it is known. The replay time is at least
+  // the time played, so the plugin starts there and moves forward by the clock. Without a clock the recorded time has to do.
+  function start(t, uhr) {
+    if (uhr != null) { const ziel = Math.min(300, uhr + VORHER); return { ab: Math.max(0, 300 - ziel), uhr: ziel }; }
+    return { ab: Number.isFinite(t) ? Math.min(7200, Math.max(0, Math.round((t - VORHER) * 10) / 10)) : 0, uhr: null };
+  }
+
+  // Rocket League has to run with BakkesMod. If it does not, it is started the way the hub starts it for its menu, and the
+  // commands wait for BakkesMod to answer. startet tells the page which hint to show.
+  const START_PAUSE = 20000, START_FRIST = 150000, NOCHMAL = 3000;
+  function oeffnen(state, befehle, b) {
+    const r = eigene(state);
+    if (spiel && !spiel.laeuft()) {
+      const grund = spiel.starten();
+      if (grund) return nein(grund);
+      r.startet = true;
+      warte(() => senden(befehle, b, START_FRIST), START_PAUSE);
+      return { ok: true };
+    }
+    r.startet = false;
+    senden(befehle, b, 15000);
     return { ok: true };
+  }
+  // Again every few seconds while the game is not ready yet. A newer click replaces an older one that still waits.
+  let auftrag = 0;
+  function senden(befehle, b, frist) {
+    const nr = ++auftrag, bis = jetzt() + frist;
+    const versuch = () => rcon.send(befehle, { ...rcon.readConfig(path.join(b, 'cfg', 'config.cfg')), timeoutMs: 6000 }).catch((e) => {
+      if (nr === auftrag && /ECONNREFUSED|ECONNRESET|timed? ?out/i.test(String(e.message)) && jetzt() < bis) { warte(versuch, NOCHMAL); return; }
+      log(`Replays, watch in game: ${e.message}`);
+    });
+    versuch();
   }
 
   // Season highlights (W-0021): the ten best scenes of this season one after another in the game, played by the plugin from reel.json.
@@ -252,15 +296,15 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval,
       const datei = path.resolve(root, pfad), innen = path.relative(root, datei);
       if (!innen || innen.startsWith('..') || path.isAbsolute(innen) || /[;"\r\n]/.test(datei) || !fs.existsSync(datei)) continue;
       const club = ((state.teams || []).find((x) => x.id === s.fx.gegner) || {}).name || '';
-      liste.push({ datei: datei.replace(/\\/g, '/'), ab: Math.max(0, Math.round((s.t - VORHER) * 10) / 10), bis: Math.round((s.t + DANACH) * 10) / 10, text: `${SZENE[s.art === 'tor' && s.luft ? 'luft' : s.art] || 'Scene'} vs ${club}${s.kmh ? `  ${Math.round(s.kmh)} km/h` : ''}` });
+      const { ab, uhr } = start(s.t, uhrVon(e, s.t));
+      liste.push({ datei: datei.replace(/\\/g, '/'), ab, bis: Math.round((ab + VORHER + DANACH) * 10) / 10, ...(uhr != null && { uhr }), text: `${SZENE[s.art === 'tor' && s.luft ? 'luft' : s.art] || 'Scene'} vs ${club}${s.kmh ? `  ${Math.round(s.kmh)} km/h` : ''}` });
     }
     if (!liste.length) return nein('There is no replay of these scenes anymore.');
-    const reel = { v: 1, szenen: liste.map((x, i) => ({ datei: x.datei, ab: x.ab, bis: x.bis, zeile1: `HIGHLIGHTS SEASON ${state.season}  ${i + 1}/${liste.length}`, zeile2: ascii(x.text) })) };
+    const reel = { v: 1, szenen: liste.map((x, i) => ({ datei: x.datei, ab: x.ab, bis: x.bis, ...(x.uhr != null && { uhr: x.uhr }), zeile1: `HIGHLIGHTS SEASON ${state.season}  ${i + 1}/${liste.length}`, zeile2: ascii(x.text) })) };
     fs.mkdirSync(q, { recursive: true });
     fs.writeFileSync(path.join(q, 'reel.json'), JSON.stringify(reel));
-    rcon.send(['rcon_refresh_allowed', 'ultimatereplays_reel'], { ...rcon.readConfig(path.join(b, 'cfg', 'config.cfg')), timeoutMs: 6000 })
-      .catch((e) => log(`Replays, highlights: ${e.message}`));
-    return { ok: true, n: liste.length };
+    const a = oeffnen(state, ['rcon_refresh_allowed', 'ultimatereplays_reel'], b);
+    return a.ok ? { ok: true, n: liste.length } : a;
   }
 
   function stern(state, { fx }) {

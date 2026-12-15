@@ -41,7 +41,7 @@
 #pragma comment(lib, "pluginsdk.lib")
 
 namespace fs = std::filesystem;
-static constexpr const char* VERSION = "1.1.0";
+static constexpr const char* VERSION = "1.2.0";
 static constexpr float TAKT = 0.1f;           // one sample every 0.1 s
 static constexpr float REEL_TAKT = 0.25f;     // the reel looks at the replay every 0.25 s
 static constexpr double GUELTIG_MIN = 20.0;   // an arming that no match follows expires
@@ -139,7 +139,7 @@ struct Leser {
   template <class F> void liste(F f) { muss('['); if (falls(']')) return; do f(); while (falls(',')); muss(']'); }
 };
 
-struct Szene { std::string datei, zeile1, zeile2; double ab = -1, bis = -1; };
+struct Szene { std::string datei, zeile1, zeile2; double ab = -1, bis = -1, uhr = -1; }; // uhr: seconds left on the game clock, -1 if unknown
 
 class UltimateReplays : public BakkesMod::Plugin::BakkesModPlugin {
   fs::path ordner;
@@ -173,9 +173,20 @@ class UltimateReplays : public BakkesMod::Plugin::BakkesModPlugin {
     bool neu = false, bewegt = false;  // the replay of the scene is there; the replay time moved during the scene
     std::uintptr_t alt = 0;            // the replay before opening, to tell a newly loaded one
     double befohlen = 0, da = 0, beginn = 0, letzteWand = 0, letzteT = -1, gelaufen = 0; // wall clock, except letzteT and gelaufen
-    int matchTakte = 0;
+    int matchTakte = 0, korrekturen = 0;
+    double naechste = 0;               // wall clock of the next look at the game clock
   } reel;
   int reelLauf = 0;                  // goes up with every start and stop, so old timers stop
+
+  // One replay opened by ultimatereplays_play, then found on the game clock
+  struct Suche {
+    bool an = false, neu = false;
+    float ziel = -1;
+    int versuche = 0;
+    std::uintptr_t alt = 0;
+    double seit = 0, da = 0, naechste = 0, letzteWand = 0;
+  } suche;
+  int sucheLauf = 0;
 
   void protokoll(const std::string& text) {
     cvarManager->log("UltimateReplays: " + text);
@@ -392,6 +403,42 @@ class UltimateReplays : public BakkesMod::Plugin::BakkesModPlugin {
     return std::isfinite(t) && t >= 0 ? t : -1;
   }
 
+  // Moves the replay being watched towards a time on the game clock (seconds left). true when it is there or cannot get closer.
+  // A jump forward by the difference never goes too far: the pauses after goals run replay time, not the clock. Backwards it aims 10 s early.
+  bool uhrSuchen(float ziel) {
+    auto r = gameWrapper->GetGameEventAsReplay();
+    if (r.IsNull() || ziel < 0 || r.GetbOverTime()) return true;
+    const float c = static_cast<float>(r.GetSecondsRemaining()), t = r.GetReplayTimeElapsed();
+    if (!std::isfinite(t) || std::fabs(c - ziel) <= 1.f) return true;
+    const float neu = c > ziel ? t + (c - ziel) : std::max(0.f, t - (ziel - c) - 10.f);
+    protokoll("clock " + zahl(c) + " at " + zahl(t) + ", looking for " + zahl(ziel) + ", to " + zahl(neu));
+    r.SkipToTime(neu);
+    return false;
+  }
+
+  void sucheStart(float ziel) {
+    const double w = wand();
+    suche = Suche{}; suche.an = true; suche.ziel = ziel; suche.seit = suche.letzteWand = w; suche.alt = replayAdresse();
+    const int l = ++sucheLauf;
+    sucheTakt(l);
+  }
+  void sucheTakt(int l) {
+    gameWrapper->SetTimeout([this, l](GameWrapper*) { if (!suche.an || l != sucheLauf) return; sucheSchritt(); sucheTakt(l); }, REEL_TAKT);
+  }
+  void sucheSchritt() {
+    const double w = wand();
+    if (w - suche.seit > 60) { suche.an = false; protokoll("play: the replay did not open"); return; }
+    const std::uintptr_t a = replayAdresse();
+    // Loaded like in the reel: out of a replay for a moment, another replay, or the game stood still while loading.
+    suche.neu = suche.neu || a == 0 || a != suche.alt || w - suche.letzteWand > 1.0;
+    suche.letzteWand = w;
+    if (a == 0 || !(suche.neu || w - suche.seit > 20)) return;
+    if (suche.da == 0) suche.da = w;
+    if (w - suche.da < 1 || w < suche.naechste) return;
+    if (uhrSuchen(suche.ziel) || ++suche.versuche >= 8) { suche.an = false; protokoll("play: at the clock after " + std::to_string(suche.versuche) + " jumps"); return; }
+    suche.naechste = w + 0.75;
+  }
+
   std::vector<Szene> reelLesen() {
     std::ifstream datei(ordner / "reel.json", std::ios::binary);
     if (!datei) throw std::runtime_error("missing");
@@ -411,6 +458,7 @@ class UltimateReplays : public BakkesMod::Plugin::BakkesModPlugin {
           else if (c == '"' && feld == "zeile2") sz.zeile2 = l.text();
           else if (zahlKommt && feld == "ab") sz.ab = std::max(0.0, l.nummer());
           else if (zahlKommt && feld == "bis") sz.bis = l.nummer();
+          else if (zahlKommt && feld == "uhr") sz.uhr = l.nummer();
           else l.weg();
         });
         szenen.push_back(std::move(sz)); // broken ones too, so the protokoll can name them by number
@@ -451,7 +499,7 @@ class UltimateReplays : public BakkesMod::Plugin::BakkesModPlugin {
     reel.spielt = false;
     for (; n < reel.szenen.size(); ++n) {
       const Szene& s = reel.szenen[n];
-      reel.szene = n; reel.neu = false; reel.da = 0;
+      reel.szene = n; reel.neu = false; reel.da = 0; reel.korrekturen = 0; reel.naechste = 0;
       reel.befohlen = reel.letzteWand = wand(); reel.alt = replayAdresse();
       std::error_code e;
       if (!vorher.empty() && reel.alt != 0 && fs::equivalent(fs::path(breit(vorher)), fs::path(breit(s.datei)), e)) {
@@ -482,6 +530,13 @@ class UltimateReplays : public BakkesMod::Plugin::BakkesModPlugin {
       reel.letzteWand = w;
       if (a != 0 && (reel.neu || w - reel.befohlen > 20)) {
         if (reel.da == 0) reel.da = w;
+        // Found by the game clock when the scene knows it: the recorded time runs on during goal replays, the clock does not.
+        if (s.uhr >= 0) {
+          if (w - reel.da < 1 || w < reel.naechste) return;
+          if (reel.korrekturen < 8 && !uhrSuchen(static_cast<float>(s.uhr))) { ++reel.korrekturen; reel.naechste = w + 0.75; return; }
+          szeneBeginnt(w, replayJetzt());
+          return;
+        }
         // It plays once its time has reached the scene, or after 3 s when the time tells nothing.
         const double t = replayJetzt();
         if ((t >= s.ab - 2 && t < s.bis) || w - reel.da > 3) szeneBeginnt(w, t);
@@ -545,11 +600,13 @@ public:
       protokoll("armed " + token);
       beginnen();
     });
-    befehl("ultimatereplays_play", "Open a replay at a time: ultimatereplays_play \"<path>\" <seconds>", [this](std::vector<std::string> w) {
+    befehl("ultimatereplays_play", "Open a replay at a time: ultimatereplays_play \"<path>\" <seconds> [<seconds left on the game clock>]", [this](std::vector<std::string> w) {
       if (w.size() < 3) { protokoll("play needs a path and a time"); return; }
-      float zeit = 0;
-      try { zeit = std::stof(w[2]); } catch (...) { protokoll("play needs a time in seconds"); return; }
-      abspielen(w[1], zeit);
+      float zeit = 0, uhr = -1;
+      try { zeit = std::stof(w[2]); if (w.size() > 3) uhr = std::stof(w[3]); } catch (...) { protokoll("play needs times in seconds"); return; }
+      if (!std::isfinite(zeit) || !std::isfinite(uhr)) { protokoll("play needs times in seconds"); return; }
+      ++sucheLauf; suche.an = false;
+      if (abspielen(w[1], zeit) && uhr >= 0) sucheStart(uhr);
     });
     befehl("ultimatereplays_reel", "Play the highlights in reel.json (RL Hub Ultimate). - stops.", [this](std::vector<std::string> w) {
       if (w.size() < 2) reelStart();
@@ -567,7 +624,7 @@ public:
     protokoll(std::string("loaded ") + VERSION);
   }
 
-  void onUnload() override { reelStopp("reel stopped, plugin unloaded"); beenden(false); }
+  void onUnload() override { ++sucheLauf; suche.an = false; reelStopp("reel stopped, plugin unloaded"); beenden(false); }
 };
 
-BAKKESMOD_PLUGIN(UltimateReplays, "RL Hub Ultimate Replays", "1.1.0", PLUGINTYPE_FREEPLAY)
+BAKKESMOD_PLUGIN(UltimateReplays, "RL Hub Ultimate Replays", "1.2.0", PLUGINTYPE_FREEPLAY)

@@ -42,7 +42,9 @@
     neuZeichnen();
     return !!(a && a.ok);
   }
-  const ansehen = (fx, spiel, zeit) => tu({ art: 'replay', fx, spiel, t: zeit });
+  // Rocket League may have to start first (the hub closes it after a match): then the hint about its anticheat prompt.
+  const imSpiel = async (aktion) => { if (await tu(aktion)) window.showToast(r().startet ? t('Rocket League is starting without anticheat. Press NO at its prompt, the replay then opens by itself.') : t('The replay opens in Rocket League.')); };
+  const ansehen = (fx, spiel, zeit) => imSpiel({ art: 'replay', fx, spiel, t: zeit });
   const imMatch = () => C().pendingMatch != null;
 
   // ---- Small pictures ----
@@ -240,7 +242,7 @@
         h('div', null, h('small', null, t('Season {n}', { n: saison })), h('h2', null, t('Your year in scenes')),
           h('div.zahlen', null, [[zahl(w.games), t('Games')], [zahl(w.wins), t('Wins')], [zahl(w.goals), t('Goals')], [zahl(w.mvps), 'MVP'], [quote, t('Accuracy')], [zahl(w.saves), t('Saves')]].map(([a, c]) => h('span', null, h('b', null, a), c)))),
         titel.length > 0 && h('div.titel2', null, titel.map((x) => h('span', { dir: 'auto' }, x.text)))),
-      karte('top', t('Your best scenes'), h('span.hr', null, b.szenen.length > 0 && h('button.hl', { onclick: () => tu({ art: 'replay-highlights' }), disabled: imMatch() || !b.szenen.some((s) => replayDa(s.key)), title: imMatch() ? t('Possible after your match') : null }, icon('play'), t('Watch highlights in game')),
+      karte('top', t('Your best scenes'), h('span.hr', null, b.szenen.length > 0 && h('button.hl', { onclick: () => imSpiel({ art: 'replay-highlights' }), disabled: imMatch() || !b.szenen.some((s) => replayDa(s.key)), title: imMatch() ? t('Possible after your match') : null }, icon('play'), t('Watch highlights in game')),
         b.szenen.length > proSeite && h('span.blatt', null,
         h('button', { onclick: () => { z.blatt = Math.max(0, z.blatt - 1); neuZeichnen(); }, disabled: z.blatt === 0, 'aria-label': t('Back') }, '‹'),
         t('{a} to {b} of {n}', { a: zahl(z.blatt * proSeite + 1), b: zahl(Math.min(b.szenen.length, (z.blatt + 1) * proSeite)), n: zahl(b.szenen.length) }),
@@ -312,8 +314,12 @@
     };
     el.taste = (e) => { if (e.key === 'Escape' && z.pop) { z.pop = false; neuZeichnen(); e.preventDefault(); } };
     neuZeichnen();
+    holen();
     return el;
   }
+  // A game just played: the main process has its recording a second after the end, the page asks for it when it opens.
+  let geholt = 0;
+  const holen = () => { if (Date.now() - geholt < 5000 || imMatch()) return; geholt = Date.now(); Promise.resolve().then(() => tu({ art: 'replay-holen' })); };
 
   // ---- Goal of the month on the start page ----
   // For a week after the pick it takes the place of the news picture. The hub builds the start page as text, so this is text too.

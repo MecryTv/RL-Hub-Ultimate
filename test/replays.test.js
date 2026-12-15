@@ -87,7 +87,7 @@ test('a save on the line is found', () => {
   assert.ok(k.szenen.some((s) => s.art === 'rettung' && s.spieler === 0 && Math.abs(s.t - 20) < 0.2), JSON.stringify(k.szenen));
 });
 
-function umgebung(t, { replay = true, dateien = fs } = {}) {
+function umgebung(t, { replay = true, dateien = fs, spiel = null, warte = setTimeout, senden = null } = {}) {
   const wurzel = fs.mkdtempSync(path.join(os.tmpdir(), 'rlhu-replays-'));
   t.after(() => fs.rmSync(wurzel, { recursive: true, force: true }));
   const bakkes = path.join(wurzel, 'bakkes'), quelle = path.join(bakkes, 'data', 'ultimatereplays'), ziel = path.join(wurzel, 'ultimate'), root = path.join(wurzel, 'RL Career Replays');
@@ -98,8 +98,8 @@ function umgebung(t, { replay = true, dateien = fs } = {}) {
   if (replay) { fs.mkdirSync(path.join(root, 'Karriere'), { recursive: true }); fs.writeFileSync(path.join(root, 'Karriere', '2028-02-22 A vs B - Game 1.replay'), 'x'); }
   const s = { currentDate: '2028-02-22', fixtures: [fx, { id: 8, games: [] }], career: {}, rlhu: {} };
   const gesendet = [], logs = [], uhren = [];
-  const rcon = { readConfig: (datei) => ({ password: 'geheim', port: 9002, datei }), send: async (befehle, o) => { gesendet.push([befehle, o]); } };
-  const r = erstelle({ fs: dateien, path, bakkes: () => bakkes, ziel, root, rcon, zustand: () => s, log: (m) => logs.push(m), takt: (f, ms) => { uhren.push([f, ms]); return { unref() {} }; }, schluessel: () => 'k' });
+  const rcon = { readConfig: (datei) => ({ password: 'geheim', port: 9002, datei }), send: async (befehle, o) => { gesendet.push([befehle, o]); if (senden) await senden(gesendet.length); } };
+  const r = erstelle({ fs: dateien, path, spiel, warte, bakkes: () => bakkes, ziel, root, rcon, zustand: () => s, log: (m) => logs.push(m), takt: (f, ms) => { uhren.push([f, ms]); return { unref() {} }; }, schluessel: () => 'k' });
   return { r, s, fx, quelle, ziel, root, gesendet, logs, uhren, bakkes };
 }
 
@@ -329,3 +329,37 @@ test('highlights: the best scenes of the season go to the plugin as a list, with
   fs.rmSync(path.join(u.root, 'Karriere', '2028-02-22 A vs B - Game 1.replay'));
   assert.equal(u.r.highlights(u.s).error, 'There is no replay of these scenes anymore.');
 });
+
+test('watch in game by the game clock: five seconds before the goal on the clock, the replay time only as a start', (t) => {
+  const u = umgebung(t);
+  u.s.rlhu.replays = { schluessel: 'k', spiele: { '7-1': { kurz: { ich: 0, tore: [{ t: 43.2, uhr: 250 }, { t: 90, uhr: 0 }], szenen: [{ t: 60, uhr: 222 }], verlaengerung: false } } } };
+  const pfad = path.join(u.root, 'Karriere', '2028-02-22 A vs B - Game 1.replay').replace(/\\/g, '/');
+  const befehl = (zeit) => { u.gesendet.length = 0; u.r.abspielen(u.s, { fx: 7, spiel: 1, t: zeit }); return u.gesendet[0][0][1]; };
+  assert.equal(befehl(43.2), `ultimatereplays_play "${pfad}" 45 255`);
+  assert.equal(befehl(60), `ultimatereplays_play "${pfad}" 73 227`, 'a scene knows its clock too');
+  assert.equal(befehl(0), `ultimatereplays_play "${pfad}" 0`, 'from the start');
+  u.s.rlhu.replays.spiele['7-1'].kurz.verlaengerung = true;
+  assert.equal(befehl(90), `ultimatereplays_play "${pfad}" 85`, 'the goal in overtime: the clock counts up there, the recorded time has to do');
+});
+
+test('watch in game when the game is closed: it is started, the command waits for BakkesMod and tries again', async (t) => {
+  const spaeter = [], gestartet = [];
+  const u = umgebung(t, { spiel: { laeuft: () => false, starten: () => { gestartet.push(1); return null; } }, warte: (f, ms) => spaeter.push([f, ms]), senden: (n) => { if (n === 1) throw Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:9002'), { code: 'ECONNREFUSED' }); } });
+  u.s.rlhu.replays = { schluessel: 'k', spiele: {} };
+  assert.deepEqual(u.r.abspielen(u.s, { fx: 7, spiel: 1, t: 43.2 }), { ok: true });
+  assert.deepEqual([gestartet.length, u.s.rlhu.replays.startet, u.gesendet.length, spaeter.length, spaeter[0][1]], [1, true, 0, 1, 20000], 'first the game, then the command');
+  spaeter.shift()[0]();
+  await new Promise((fertig) => setImmediate(fertig));
+  assert.deepEqual([u.gesendet.length, spaeter.length, spaeter[0][1]], [1, 1, 3000], 'BakkesMod is not there yet: again in three seconds');
+  spaeter.shift()[0]();
+  await new Promise((fertig) => setImmediate(fertig));
+  assert.deepEqual([u.gesendet.length, spaeter.length, u.logs], [2, 0, []]);
+  const nein = umgebung(t, { spiel: { laeuft: () => false, starten: () => 'Start Steam first.' } });
+  nein.s.rlhu.replays = { schluessel: 'k', spiele: {} };
+  assert.deepEqual(nein.r.abspielen(nein.s, { fx: 7, spiel: 1, t: 43.2 }), { ok: false, error: 'Start Steam first.' });
+  const laeuft = umgebung(t, { spiel: { laeuft: () => true, starten: () => assert.fail('it runs') } });
+  laeuft.s.rlhu.replays = { schluessel: 'k', spiele: {} };
+  laeuft.r.abspielen(laeuft.s, { fx: 7, spiel: 1, t: 43.2 });
+  assert.deepEqual([laeuft.gesendet.length, laeuft.s.rlhu.replays.startet], [1, false]);
+});
+
