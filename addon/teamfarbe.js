@@ -33,7 +33,7 @@ function aktivieren({ engine, presets, scorebug, fs, matchDatei, anstossDatei, e
   const { specFor } = scorebug;
   scorebug.specFor = function (a, ...rest) {
     const spec = specFor.call(this, a, ...rest);
-    return a && istOrange(a.state, a.fx) ? seiten.tauschePunktezeile(spec) : spec;
+    return a && istOrange(a.state, a.fx) ? seiten.orangePunktezeile(spec, scorebug.STYLES) : spec;
   };
 
   const normal = (p) => path.resolve(String(p)).toLowerCase();

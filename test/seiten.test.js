@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { orange, tauscheAutos, tauscheAnstoss, tauschePunktezeile } = require('../addon/seiten.js');
+const { orange, tauscheAutos, tauscheAnstoss, orangePunktezeile } = require('../addon/seiten.js');
 
 const s = { startDate: '2026-10-01', userPlayerId: 19 };
 
@@ -51,7 +51,15 @@ test('kickoff styles move with the opponent', () => {
   assert.deepEqual(tauscheAnstoss({ seed: 1 }), { seed: 1 });
 });
 
-test('score bug', () => {
-  assert.deepEqual(tauschePunktezeile({ game: 1, left: 'MIB', right: 'M80' }), { game: 1, left: 'M80', right: 'MIB' });
-  assert.equal(tauschePunktezeile(null), null);
+// The hub's plugin draws my goals into the left box, whatever my color in the game (first test on orange: my hat-trick stood
+// next to the opponent's name). So my team stays on the left, and on orange the boxes swap their colors.
+test('score bug on orange: my team stays left, the boxes swap their colors', () => {
+  const STYLES = { regional: { blue: ['#23b1dc'], orange: ['#f85c00'], emblems: 'none' }, worlds: { blue: ['#1'], orange: ['#2'] } };
+  const spec = { game: 1, style: 'worlds', left: 'MIB', right: 'M80' };
+  assert.deepEqual(orangePunktezeile(spec, STYLES), { game: 1, style: 'worlds-orange', left: 'MIB', right: 'M80' });
+  assert.deepEqual(STYLES['worlds-orange'], { blue: ['#2'], orange: ['#1'] });
+  assert.equal(orangePunktezeile({ style: 'unbekannt', left: 'MIB' }, STYLES).style, 'regional-orange', 'like the hub: an unknown style is the regional one');
+  assert.deepEqual(STYLES['regional-orange'], { blue: ['#f85c00'], orange: ['#23b1dc'], emblems: 'none' });
+  assert.deepEqual(orangePunktezeile(spec, null), spec, 'without the hub\'s styles nothing changes');
+  assert.equal(orangePunktezeile(null, STYLES), null);
 });

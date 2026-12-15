@@ -25,6 +25,15 @@ function tauscheAnstoss(daten) {
   return { ...daten, teams };
 }
 
-const tauschePunktezeile = (spec) => spec && { ...spec, left: spec.right, right: spec.left };
+// The hub's plugin draws my goals into the left box whatever my color in the game, and the boxes take their colors from a style
+// of the hub (left blue, right orange). So my team stays on the left and gets a copy of the style with the colors swapped.
+function orangePunktezeile(spec, STYLES) {
+  if (!spec || !STYLES || typeof STYLES !== 'object') return spec;
+  const basis = STYLES[spec.style] ? spec.style : 'regional', stil = STYLES[basis];
+  if (!stil) return spec;
+  const name = `${basis}-orange`;
+  STYLES[name] ||= { ...stil, blue: stil.orange, orange: stil.blue };
+  return { ...spec, style: name };
+}
 
-module.exports = { orange, tauscheAutos, tauscheAnstoss, tauschePunktezeile };
+module.exports = { orange, tauscheAutos, tauscheAnstoss, orangePunktezeile };

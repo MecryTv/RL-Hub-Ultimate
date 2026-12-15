@@ -20,7 +20,7 @@ function aufbau(t, farbe, extra = {}) {
   const presetTeams = [];
   const engine = { userSideId: () => 34 };
   const presets = { dress: (_l, _p, team) => { presetTeams.push(team); return 'angezogen'; }, onAnotherBody: (_n, _c, team) => ({ team }) };
-  const scorebug = { specFor: ({ fx }) => ({ matchId: fx.id, left: 'MIB', right: 'M80' }) };
+  const scorebug = { STYLES: { regional: { blue: ['#b'], orange: ['#o'] } }, specFor: ({ fx }) => ({ matchId: fx.id, style: 'regional', left: 'MIB', right: 'M80' }) };
   const logs = [];
   const hub = { engine, presets, scorebug, fs: hubFs, matchDatei, anstossDatei, log: (m) => logs.push(m), ...extra };
   const fx = serie(farbe);
@@ -64,7 +64,8 @@ test('score bug, car change and kickoff follow along', (t) => {
   const a = aufbau(t, 'orange');
   aktivieren(a.hub);
   a.spiel();
-  assert.deepEqual(a.hub.scorebug.specFor({ state: a.st, fx: a.fx }), { matchId: a.fx.id, left: 'M80', right: 'MIB' });
+  assert.deepEqual(a.hub.scorebug.specFor({ state: a.st, fx: a.fx }), { matchId: a.fx.id, style: 'regional-orange', left: 'MIB', right: 'M80' });
+  assert.deepEqual(a.hub.scorebug.STYLES['regional-orange'], { blue: ['#o'], orange: ['#b'] });
   assert.deepEqual(a.hub.presets.onAnotherBody('Sad', 23, 0), { team: 1 });
   a.hubFs.writeFileSync(a.anstossDatei, JSON.stringify({ seed: 1, teams: { 1: { lean: 'x' } } }));
   assert.deepEqual(JSON.parse(fs.readFileSync(a.anstossDatei, 'utf8')).teams, { 0: { lean: 'x' } });
