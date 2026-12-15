@@ -71,6 +71,13 @@ test('foreign lines stay, an unload of ours is answered with a load after it', (
   assert.equal(o.lies('cfg', 'plugins.cfg'), '// mine\nplugin load ultimatereplays\nplugin unload ultimatereplays\nplugin load other\nplugin load ultimatereplays\n');
 });
 
+test('an unload after writeplugins is answered once, not at every check', (t) => {
+  const o = ordner(t), cfg = path.join(o.bakkes, 'cfg', 'plugins.cfg');
+  fs.writeFileSync(cfg, 'plugin load rlcareermode\nwriteplugins\nplugin unload ultimatereplays\n');
+  for (let i = 0; i < 3; i++) einrichten({ fs, path, bakkes: o.bakkes, dll: o.dll, log: o.log });
+  assert.equal(o.lies('cfg', 'plugins.cfg'), 'plugin load rlcareermode\nwriteplugins\nplugin unload ultimatereplays\nplugin load ultimatereplays\n');
+});
+
 test('without BakkesMod, or without the plugin in the addon, nothing breaks', (t) => {
   const o = ordner(t);
   assert.deepEqual(einrichten({ fs, path, bakkes: null, dll: o.dll, log: o.log }), { ok: false, grund: 'no BakkesMod' });

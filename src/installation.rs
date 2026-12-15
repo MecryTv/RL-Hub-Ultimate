@@ -319,7 +319,7 @@ fn dateien_loeschen(ordner: &Path, stand: &Installation) -> io::Result<()> {
 }
 
 /// Takes the replays plugin out of BakkesMod again: the DLL, the line that loads it, our commands and its data.
-/// The two commands the hub forgets stay, the hub needs them. A DLL the running game holds stays until the next time.
+/// The two commands the hub forgets stay, the hub needs them. A DLL the running game holds stays in the folder, but no longer loads.
 fn plugin_entfernen(ordner: &Path) {
     let Some(bakkes) = fs::read_to_string(ordner.join(BAKKESMOD))
         .ok()

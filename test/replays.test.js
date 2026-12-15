@@ -51,6 +51,24 @@ test('the evaluation has what the pages need, and stays small', () => {
   assert.ok(JSON.stringify(k).length < 4000, `${JSON.stringify(k).length} characters`);
 });
 
+test('a recording without me (a match I only watched) has no "me", no heat map, and the pressure of blue', () => {
+  const d = aufnahme();
+  d.spieler[0].ich = false;
+  const k = auswerten(d);
+  assert.equal(k.ich, null);
+  assert.equal(k.waerme, null);
+  assert.ok(k.spieler.every((s) => !s.ich));
+  assert.equal(k.druck[0], 100);
+});
+
+test('an empty recording gives zeros, not errors', () => {
+  const k = auswerten({ ...aufnahme(), t: [], s: [], uhr: [], ball: [], autos: [], beruehrungen: [], tore: [], demos: [] });
+  assert.equal(k.dauer, 0);
+  assert.deepEqual(k.druck, new Array(30).fill(0));
+  assert.ok(k.spieler.every((s) => s.kmh === 0 && s.boostMin === 0));
+  assert.equal(JSON.stringify(k).includes('null,'), false, 'no NaN turned into null');
+});
+
 test('orange sees the field from its own goal too', () => {
   const d = aufnahme();
   d.spieler[0].team = 1; d.spieler[2].team = 0;

@@ -6,15 +6,19 @@
 #include <windows.h>
 #include <algorithm>
 #include <array>
+#include <cctype>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <locale>
 #include <optional>
 #include <sstream>
 #include <string>
+#include <unordered_map>
 #include <vector>
 #pragma warning(push, 0)
 #include "bakkesmod/plugin/bakkesmodplugin.h"
@@ -53,12 +57,19 @@ static std::string json(const std::string& s) {
   }
   return r + "\"";
 }
-static std::string zahl(double d) { char b[32]; std::snprintf(b, sizeof b, "%.2f", d); return b; }
+// Independent of the locale the game may have set, which could turn the point into a comma.
+static std::string zahl(double d) { char b[64]; auto e = std::to_chars(b, b + sizeof b, d, std::chars_format::fixed, 2); return std::string(b, e.ptr); }
 static std::wstring breit(const std::string& s) {
   const int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), nullptr, 0);
   std::wstring w(static_cast<size_t>(n), L'\0');
   MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), w.data(), n);
   return w;
+}
+static std::string utf8(const std::wstring& w) {
+  const int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
+  std::string s(static_cast<size_t>(n), '\0');
+  WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()), s.data(), n, nullptr, nullptr);
+  return s;
 }
 static bool gutesToken(const std::string& t) {
   return !t.empty() && t.size() <= 64 && std::all_of(t.begin(), t.end(), [](unsigned char c) { return std::isalnum(c) || c == '-' || c == '_'; });
@@ -75,6 +86,7 @@ class UltimateReplays : public BakkesMod::Plugin::BakkesModPlugin {
   std::string name, karte, beginn;
   std::chrono::steady_clock::time_point startZeit;
   std::vector<Spieler> spieler;
+  std::unordered_map<std::uintptr_t, int> priNummer; // players by their PRI, bots can be renamed after the start
   std::vector<double> zeiten, sekunden;
   std::vector<int> uhren;
   std::vector<std::array<int, 3>> baelle;
@@ -84,7 +96,8 @@ class UltimateReplays : public BakkesMod::Plugin::BakkesModPlugin {
   std::vector<std::array<double, 3>> demos;
   std::array<int, 2> stand{ 0, 0 };
   bool verlaengerung = false;
-  double letztesT = 0; int letzteKmh = 0, letzteHoehe = 0;
+  double letztesT = 0, letztesTor = -1; int letzteKmh = 0, letzteHoehe = 0;
+  bool uhrGewaehlt = false, replayUhr = false; // one source of time per recording, so t never jumps
 
   void protokoll(const std::string& text) {
     cvarManager->log("UltimateReplays: " + text);
@@ -110,33 +123,45 @@ class UltimateReplays : public BakkesMod::Plugin::BakkesModPlugin {
     return gameWrapper->GetCurrentGameState();
   }
 
-  double replayZeit(ServerWrapper& s) {
+  double eigeneZeit() const { return std::chrono::duration<double>(std::chrono::steady_clock::now() - startZeit).count(); }
+
+  // The time of the replay the game records, so that ultimatereplays_play can jump to it. Chosen once, at the first kickoff.
+  double replayZeit(ServerWrapper& s, bool aktiv) {
+    double r = -1;
     auto rd = s.GetReplayDirector();
-    if (!rd.IsNull()) { auto r = rd.GetReplay(); if (!r.IsNull()) { const float t = r.GetReplayTimeSeconds(); if (t > 0) return t; } }
-    return std::chrono::duration<double>(std::chrono::steady_clock::now() - startZeit).count();
+    if (!rd.IsNull()) { auto rp = rd.GetReplay(); if (!rp.IsNull()) r = rp.GetReplayTimeSeconds(); }
+    if (!uhrGewaehlt && aktiv) { uhrGewaehlt = true; replayUhr = r > 0; protokoll(replayUhr ? "time from the replay" : "time from the clock, the replay gives none"); }
+    if (!replayUhr) return eigeneZeit();
+    return std::max(r, letztesT);
   }
 
   int spielerIndex(PriWrapper pri) {
     if (pri.IsNull()) return -1;
-    const std::string n = pri.GetPlayerName().ToString();
+    const std::string n = utf8(pri.GetPlayerName().ToWideString());
     const int team = pri.GetTeamNum();
-    for (size_t i = 0; i < spieler.size(); ++i) if (spieler[i].name == n && spieler[i].team == team) return static_cast<int>(i);
+    if (auto da = priNummer.find(pri.memory_address); da != priNummer.end()) { spieler[static_cast<size_t>(da->second)].name = n; return da->second; }
     Spieler neu{ n, team, pri.GetbBot() != 0, false };
     auto pc = gameWrapper->GetPlayerController();
     if (!pc.IsNull()) { auto meins = pc.GetPRI(); neu.ich = !meins.IsNull() && meins.memory_address == pri.memory_address; }
     spieler.push_back(neu);
+    priNummer[pri.memory_address] = static_cast<int>(spieler.size() - 1);
     return static_cast<int>(spieler.size() - 1);
   }
 
   void beginnen() {
     if (laeuft || token.empty()) return;
     if (std::chrono::steady_clock::now() - scharf > std::chrono::duration<double, std::ratio<60>>(GUELTIG_MIN)) { protokoll("arming of " + token + " expired"); token.clear(); return; }
+    // Not free play or training, and not the finished game before (the scoreboard of game 1 while game 2 is armed).
+    if (gameWrapper->IsInFreeplay() || gameWrapper->IsInCustomTraining()) return;
     auto s = spiel();
-    if (s.IsNull()) return;
+    if (s.IsNull() || s.GetbMatchEnded()) return;
     name = token; token.clear(); laeuft = true; ++lauf;
     karte = gameWrapper->GetCurrentMap(); beginn = jetztIso(); startZeit = std::chrono::steady_clock::now();
-    spieler.clear(); zeiten.clear(); sekunden.clear(); uhren.clear(); baelle.clear(); autos.clear(); beruehrungen.clear(); tore.clear(); demos.clear();
-    stand = { 0, 0 }; verlaengerung = false;
+    spieler.clear(); priNummer.clear(); zeiten.clear(); sekunden.clear(); uhren.clear(); baelle.clear(); autos.clear(); beruehrungen.clear(); tore.clear(); demos.clear();
+    // Armed in a running match: goals before it are not ours to count.
+    stand = { 0, 0 }; verlaengerung = false; letztesT = 0; letztesTor = -1; uhrGewaehlt = false;
+    auto teams = s.GetTeams();
+    for (int i = 0; i < teams.Count(); ++i) { auto team = teams.Get(i); if (!team.IsNull() && team.GetTeamNum() <= 1) stand[team.GetTeamNum()] = team.GetScore(); }
     protokoll("recording " + name + " on " + karte);
     takt(lauf);
   }
@@ -148,7 +173,8 @@ class UltimateReplays : public BakkesMod::Plugin::BakkesModPlugin {
   void probe() {
     auto s = spiel();
     if (s.IsNull()) return;
-    const double t = replayZeit(s);
+    const bool aktiv = s.GetbRoundActive() != 0;
+    const double t = replayZeit(s, aktiv);
     letztesT = t;
     verlaengerung = verlaengerung || s.GetbOverTime() != 0;
     // Goals: a score that has gone up. The ball values are those of the sample before.
@@ -160,14 +186,14 @@ class UltimateReplays : public BakkesMod::Plugin::BakkesModPlugin {
       if (nr < 0 || nr > 1) continue;
       while (stand[nr] < punkte) { ++stand[nr]; torGefallen(t, s.GetSecondsRemaining(), nr); }
     }
-    if (!s.GetbRoundActive()) return;
+    if (!aktiv) return;
     auto ball = s.GetBall();
     if (ball.IsNull()) return;
     const Vector b = ball.GetLocation();
     letzteKmh = static_cast<int>(std::lround(ball.GetVelocity().magnitude() * 0.036f));
     letzteHoehe = static_cast<int>(std::lround(b.Z));
     zeiten.push_back(t);
-    sekunden.push_back(std::chrono::duration<double>(std::chrono::steady_clock::now() - startZeit).count());
+    sekunden.push_back(eigeneZeit());
     uhren.push_back(s.GetSecondsRemaining());
     baelle.push_back({ static_cast<int>(std::lround(b.X)), static_cast<int>(std::lround(b.Y)), letzteHoehe });
     std::vector<Wagen> zeile(spieler.size());
@@ -187,19 +213,27 @@ class UltimateReplays : public BakkesMod::Plugin::BakkesModPlugin {
   }
 
   void torGefallen(double t, int uhr, int team) {
+    // Only touches since the last goal. Scorer: the last touch of the scoring team. Assist: the touch before the scorer's
+    // own ones, if it was a team mate within 5 s. Without a touch of the team (own goal) there is no scorer.
     Tor tor{ t, uhr, team, -1, -1, letzteKmh, letzteHoehe };
-    for (auto it = beruehrungen.rbegin(); it != beruehrungen.rend(); ++it) {
-      if (spieler[static_cast<size_t>(it->second)].team != team) continue;
-      if (tor.schuetze < 0) { tor.schuetze = it->second; continue; }
-      if (it->second != tor.schuetze && tor.t - it->first <= 5.0) tor.vorlage = it->second;
+    double schuss = 0;
+    for (auto it = beruehrungen.rbegin(); it != beruehrungen.rend() && it->first > letztesTor; ++it) {
+      const int j = it->second; const bool unser = spieler[static_cast<size_t>(j)].team == team;
+      if (tor.schuetze < 0) { if (unser) { tor.schuetze = j; schuss = it->first; } continue; }
+      if (j == tor.schuetze) continue;
+      if (unser && schuss - it->first <= 5.0) tor.vorlage = j;
       break;
     }
+    letztesTor = t;
     tore.push_back(tor);
     protokoll("goal for team " + std::to_string(team) + " at " + zahl(t));
   }
 
+  // Not during goal replays or kickoff countdowns, when the round is not running.
+  bool zaehlt() { if (!laeuft) return false; auto s = spiel(); return !s.IsNull() && s.GetbRoundActive(); }
+
   void beruehrt(CarWrapper car) {
-    if (!laeuft) return;
+    if (car.IsNull() || !zaehlt()) return;
     const int j = spielerIndex(car.GetPRI());
     if (j < 0) return;
     // Two hooks can report the same touch.
@@ -208,17 +242,19 @@ class UltimateReplays : public BakkesMod::Plugin::BakkesModPlugin {
   }
 
   void demoliert(CarWrapper car) {
-    if (!laeuft || car.IsNull()) return;
+    if (car.IsNull() || !zaehlt()) return;
     demos.push_back({ letztesT, static_cast<double>(spielerIndex(car.GetAttackerPRI())), static_cast<double>(spielerIndex(car.GetPRI())) });
   }
 
   void beenden(bool fertig) {
     if (!laeuft) return;
     laeuft = false; ++lauf;
+    if (zeiten.empty()) { protokoll("nothing recorded for " + name); return; }
     std::ostringstream o;
+    o.imbue(std::locale::classic());
     o << "{\"v\":1,\"token\":" << json(name) << ",\"plugin\":" << json(VERSION) << ",\"karte\":" << json(karte)
       << ",\"start\":" << json(beginn) << ",\"ende\":" << json(jetztIso()) << ",\"fertig\":" << (fertig ? "true" : "false")
-      << ",\"hz\":10,\"stand\":[" << stand[0] << "," << stand[1] << "],\"verlaengerung\":" << (verlaengerung ? "true" : "false") << ",\"spieler\":[";
+      << ",\"hz\":10,\"zeit\":" << json(replayUhr ? "replay" : "uhr") << ",\"stand\":[" << stand[0] << "," << stand[1] << "],\"verlaengerung\":" << (verlaengerung ? "true" : "false") << ",\"spieler\":[";
     for (size_t i = 0; i < spieler.size(); ++i) o << (i ? "," : "") << "{\"name\":" << json(spieler[i].name) << ",\"team\":" << spieler[i].team << ",\"bot\":" << (spieler[i].bot ? "true" : "false") << ",\"ich\":" << (spieler[i].ich ? "true" : "false") << "}";
     o << "],\"t\":[";
     for (size_t i = 0; i < zeiten.size(); ++i) o << (i ? "," : "") << zahl(zeiten[i]);
@@ -256,8 +292,8 @@ class UltimateReplays : public BakkesMod::Plugin::BakkesModPlugin {
     if (gameWrapper->IsInOnlineGame() || (gameWrapper->IsInGame() && !gameWrapper->IsInReplay())) { protokoll("not opening a replay during a match"); return; }
     const std::wstring w = breit(pfad);
     std::error_code e;
-    if (fs::path(w).extension() != L".replay" || !fs::is_regular_file(fs::path(w), e)) { protokoll("no replay at " + pfad); return; }
-    protokoll("opening " + fs::path(w).filename().string() + " at " + zahl(zeit));
+    if (_wcsicmp(fs::path(w).extension().c_str(), L".replay") != 0 || !fs::is_regular_file(fs::path(w), e)) { protokoll("no replay at " + pfad); return; }
+    protokoll("opening " + pfad + " at " + zahl(zeit));
     gameWrapper->PlayReplayFromTime(w, std::max(0.f, zeit));
   }
 
@@ -272,6 +308,7 @@ public:
     befehl("ultimatereplays_arm", "Record the next match under this name (RL Hub Ultimate). - disarms.", [this](std::vector<std::string> w) {
       if (w.size() < 2 || w[1] == "-") { token.clear(); protokoll("disarmed"); return; }
       if (!gutesToken(w[1])) { protokoll("refused a bad name"); return; }
+      if (laeuft && w[1] == name) return; // the same game armed again, keep recording
       if (laeuft) beenden(false);
       token = w[1]; scharf = std::chrono::steady_clock::now();
       protokoll("armed " + token);

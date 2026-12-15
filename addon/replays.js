@@ -35,7 +35,7 @@ function rettungen(d, richtung) {
 
 // Everything the pages need from one recorded game, small enough to live in the career.
 function auswerten(d) {
-  const ich = Math.max(0, d.spieler.findIndex((s) => s.ich)), meinTeam = (d.spieler[ich] || {}).team || 0;
+  const ich = d.spieler.findIndex((s) => s.ich), meinTeam = ich >= 0 ? d.spieler[ich].team || 0 : 0;
   const richtung = (team) => (team === 0 ? 1 : -1); // + points at the goal of the other team
   const n = d.t.length, dauer = n ? d.t[n - 1] - d.t[0] : 0, minuten = Math.max(dauer / 60, 1 / 60);
   const spieler = d.spieler.map((s, j) => {
@@ -83,14 +83,14 @@ function auswerten(d) {
     raster[ze][sp]++;
   }
   const hoechstes = Math.max(1, ...raster.flat());
-  const waerme = raster.map((z) => z.map((c) => Math.round((9 * c) / hoechstes)));
+  const waerme = ich >= 0 ? raster.map((z) => z.map((c) => Math.round((9 * c) / hoechstes))) : null;
   const tore = d.tore.map((g) => ({ t: g.t, uhr: g.uhr, team: g.team, schuetze: g.schuetze, vorlage: g.vorlage, kmh: g.kmh, luft: g.hoehe > LUFT }));
   const szenen = [
     ...tore.map((g) => ({ art: 'tor', t: g.t, spieler: g.schuetze, luft: g.luft, kmh: g.kmh, wert: 3 + (g.luft ? 1 : 0) + g.kmh / 200 })),
     ...rettungen(d, richtung),
     ...d.demos.filter(([, a]) => a >= 0).map(([t, a, o]) => ({ art: 'demo', t, spieler: a, opfer: o, wert: 1 })),
   ].sort((a, b) => b.wert - a.wert).slice(0, 8).sort((a, b) => a.t - b.t).map(({ wert, ...s }) => ({ ...s, t: Math.round(s.t * 10) / 10 }));
-  return { v: 1, ich, stand: d.stand, verlaengerung: !!d.verlaengerung, fertig: d.fertig !== false, dauer: Math.round(dauer), karte: d.karte, spieler, tore, druck, waerme, szenen };
+  return { v: 1, ich: ich >= 0 ? ich : null, stand: d.stand, verlaengerung: !!d.verlaengerung, fertig: d.fertig !== false, dauer: Math.round(dauer), karte: d.karte, spieler, tore, druck, waerme, szenen };
 }
 
 function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval, jetzt = Date.now, schluessel = () => crypto.randomBytes(4).toString('hex') }) {
@@ -165,7 +165,8 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval,
     const f = (state.fixtures || []).find((x) => x.id === fx), g = f && Number.isInteger(spiel) && (f.games || [])[spiel - 1];
     if (!g || typeof g.replay !== 'string' || !/\.replay$/i.test(g.replay)) return nein('There is no replay of this game.');
     const datei = path.resolve(root, g.replay), innen = path.relative(root, datei);
-    if (!innen || innen.startsWith('..') || path.isAbsolute(innen)) return nein('There is no replay of this game.');
+    // A semicolon would end the command in the BakkesMod console.
+    if (!innen || innen.startsWith('..') || path.isAbsolute(innen) || datei.includes(';') || datei.includes('"')) return nein('There is no replay of this game.');
     if (state.career && state.career.pendingMatch != null) return nein('Possible after your match');
     if (!fs.existsSync(datei)) return nein('The replay file is no longer there.');
     const b = bakkes();

@@ -32,9 +32,9 @@ function dllKopieren(fs, path, dll, ziel) {
 function ladeZeile(fs, path, bakkes) {
   const datei = path.join(bakkes, 'cfg', 'plugins.cfg'), liste = zeilen(fs, datei) || [];
   while (liste.length && !liste.at(-1)) liste.pop();
-  const letzte = liste.map((z) => LADEN.exec(z)).filter(Boolean).pop();
-  if (letzte && letzte[1].toLowerCase() === 'load') return false;
-  const ende = liste.findIndex((z) => z.trim().toLowerCase() === 'writeplugins');
+  const treffer = liste.map((z, i) => [LADEN.exec(z), i]).filter(([m]) => m), letzte = treffer.at(-1);
+  if (letzte && letzte[0][1].toLowerCase() === 'load') return false;
+  const ende = liste.findIndex((z, i) => z.trim().toLowerCase() === 'writeplugins' && (!letzte || i > letzte[1]));
   if (ende >= 0) liste.splice(ende, 0, `plugin load ${NAME}`); else liste.push(`plugin load ${NAME}`);
   schreiben(fs, path, datei, liste);
   return true;
