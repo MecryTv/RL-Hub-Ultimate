@@ -250,6 +250,8 @@
     ];
   }
   // The chosen partner as a card with the chemistry of the two of you, the others as a small link to switch.
+  // Goals set up for each other in recorded 2v2 games (W-0022).
+  const verbindung = (id, k) => !!k.vb && k.vb[0] + k.vb[1] > 0 && h('small.vb', { title: t('{a} set up by you, {b} by {name}', { a: zahl(k.vb[0]), b: zahl(k.vb[1]), name: (spieler(id) || {}).name }) }, t('Connection: {n} goals together', { n: zahl(k.vb[0] + k.vb[1]) }));
   function duoWahl(x) {
     const ids = (x.e ? [x.e.partner] : x.partner).filter((id) => id != null), jetzt = x.e ? x.e.partner : z.partner;
     if (!ids.length) return h('p.leer', null, t('No team mate is free on that day.'));
@@ -258,7 +260,7 @@
     return h('div.duo', null,
       h('div.duo-k', null, foto(jetzt, 'duo-fo'),
         h('span', null, h('b', null, (spieler(jetzt) || {}).name, chemie(duo) > 0 && jetzt === duo && h('i', null, t('Your duo')), k.spiele > 0 && h('em', { dir: 'ltr' }, `${k.s}:${k.n}`)),
-          balken(c), h('small', null, reihe(t('Chemistry {n} of 100', { n: zahl(c) }), R.duoStaerke(c) > 0 && t('+{n} strength', { n: zahl(R.duoStaerke(c)) }), R.duoZuschauer(c) > 0 && t('+{n} % viewers', { n: zahl(R.duoZuschauer(c)) }))))),
+          balken(c), h('small', null, reihe(t('Chemistry {n} of 100', { n: zahl(c) }), R.duoStaerke(c) > 0 && t('+{n} strength', { n: zahl(R.duoStaerke(c)) }), R.duoZuschauer(c) > 0 && t('+{n} % viewers', { n: zahl(R.duoZuschauer(c)) }))), verbindung(jetzt, k))),
       !x.e && ids.filter((id) => id !== jetzt).map((id) => h('button.duo-alt', { onclick: () => { z.partner = id; zeichne(); } }, t('Switch partner: {name}, chemistry {n}', { name: (spieler(id) || {}).name, n: zahl(chemie(id)) }), ' ›')));
   }
   // One of my partners can present it. null if there is nobody who could.

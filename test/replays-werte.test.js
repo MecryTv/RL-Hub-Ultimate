@@ -103,3 +103,58 @@ test('season review: best scenes of the season, the game with my best rating, an
   assert.deepEqual([b.bestes.key, b.bestes.buchstabe, b.bestes.tore], ['2-1', 'A+', 3]);
   assert.deepEqual(b.wertung, [78, 90]);
 });
+
+// ---- The five additions (W-0018 to W-0022) ----
+const mitMit = [{ id: 1, name: 'Ich', wir: true, goals: 1, assists: 1, saves: 2, shots: 4, points: 450 }, { id: 6, name: 'Mit', wir: true, goals: 1, assists: 1, saves: 0, shots: 2, points: 300 }];
+
+test('duo connection: who of us set up whom in a 2v2, nothing without the partner in the lines', () => {
+  const tore = [{ t: 10, team: 0, schuetze: 1, vorlage: 0 }, { t: 20, team: 0, schuetze: 0, vorlage: 1 }, { t: 30, team: 0, schuetze: 1, vorlage: 0 }, { t: 40, team: 1, schuetze: 2, vorlage: 3 }];
+  assert.deepEqual(W.verbindung(eintrag({ tore, zeilen: mitMit })[1]), { id: 6, ich: 2, er: 1 });
+  assert.equal(W.verbindung(eintrag({ tore })[1]), null, 'the partner has no line of the hub');
+  const drei = eintrag({ tore, zeilen: mitMit })[1];
+  drei.kurz.spieler.push({ ...drei.kurz.spieler[1], name: 'Dritter' });
+  assert.equal(W.verbindung(drei), null, 'a 3v3 is no duo');
+});
+
+test('homework: each drill has a goal that one recording can check', () => {
+  const gegen = (weg) => eintrag({ tore: [{ t: 10, team: 1, schuetze: 2, vorlage: -1, weg }] })[1];
+  assert.equal(W.erfuellt('saving', gegen([0])), false);
+  assert.equal(W.erfuellt('saving', gegen([1])), true);
+  const schuss = (goals, shots) => eintrag({ zeilen: [{ id: 1, name: 'Ich', wir: true, goals, assists: 0, saves: 0, shots, points: 300 }] })[1];
+  assert.deepEqual([W.erfuellt('shooting', schuss(1, 4)), W.erfuellt('shooting', schuss(1, 5)), W.erfuellt('shooting', schuss(0, 0))], [true, false, null]);
+  assert.equal(W.erfuellt('parkour', eintrag({ ich: { boostMin: 300 }, mit: { boostMin: 400 } })[1]), true);
+  assert.equal(W.erfuellt('dribbling', eintrag({ ich: { beruehrungen: 10 }, mit: { beruehrungen: 20 } })[1]), false);
+  assert.deepEqual([W.erfuellt('rings', eintrag({ ich: { luft: 8 } })[1]), W.erfuellt('rings', eintrag({ ich: { luft: 3 } })[1])], [true, false]);
+  const zugeschaut = eintrag()[1];
+  zugeschaut.kurz = { ...zugeschaut.kurz, ich: null };
+  assert.equal(W.erfuellt('rings', zugeschaut), null, 'only watched');
+  assert.deepEqual(Object.keys(W.AUFGABE).sort(), ['dribbling', 'parkour', 'rings', 'saving', 'shooting']);
+});
+
+test('records: the best of all my goals, kick-off and last second by the clock, titles from them', () => {
+  const r = rl(
+    eintrag({ id: 1, date: '2028-02-03', stage: 'final', tore: [{ t: 10, team: 0, schuetze: 0, vorlage: -1, kmh: 120, hoehe: 400, luft: true, uhr: 290 }, { t: 40, team: 0, schuetze: 0, kmh: 90, hoehe: 93, uhr: 260 }, { t: 70, team: 0, schuetze: 0, kmh: 100, hoehe: 93, uhr: 0 }] }),
+    eintrag({ id: 2, date: '2028-02-10', tore: [{ t: 5, team: 0, schuetze: 0, kmh: 150, hoehe: 1240, uhr: 296 }, { t: 9, team: 1, schuetze: 2, kmh: 99, hoehe: 93, uhr: 280 }] }),
+  );
+  const liste = W.rekorde(r, 87), von = (art) => liste.find((x) => x && x.art === art);
+  assert.deepEqual(liste.map((x) => x && x.art), W.REKORDE);
+  assert.deepEqual([von('tempo').wert, von('tempo').key, von('tempo').t], [150, '2-1', 5]);
+  assert.deepEqual([von('hoehe').wert, von('anstoss').wert, von('tore').wert, von('tore').key], [12.4, 4, 3, '1-1']);
+  assert.deepEqual([von('luftFinale').wert, von('letzte').t, von('paraden').wert, von('paraden').key], ['2028-02-03', 70, 2, '1-1']);
+  assert.deepEqual(von('hundert'), { art: 'hundert', wert: 87, erreicht: false });
+  assert.deepEqual(W.rekordTitel(liste), ['rakete', 'hattrick', 'finalflieger']);
+  assert.deepEqual(W.rekordTitel(W.rekorde(rl(), 100)), ['hundert']);
+  assert.equal(W.rekorde(rl(), 0).filter(Boolean).length, 1, 'without recordings only the career goals');
+});
+
+test('scouting: their best scorer against us, when they press, the last series and a drill, from two games on', () => {
+  const tore = [{ t: 10, team: 1, schuetze: 2, vorlage: 3 }, { t: 20, team: 1, schuetze: 2, vorlage: -1 }, { t: 30, team: 1, schuetze: 3, vorlage: 2 }];
+  const a = eintrag({ id: 1, date: '2028-01-05', tore }), b = eintrag({ id: 2, date: '2028-02-05', tore: tore.slice(0, 1) });
+  a[1].kurz.druck = [...new Array(15).fill(20), ...new Array(15).fill(-30)];
+  b[1].fx.siege = [1, 3];
+  assert.equal(W.scouting(rl(a), 20), null);
+  const s = W.scouting(rl(a, b), 20);
+  assert.deepEqual([s.spiele, s.schuetze, s.druck, s.ergebnisse], [2, { name: 'Vatira', tore: 3 }, 'spaet', [[1, 3], [3, 1]]]);
+  assert.ok(Object.keys(W.AUFGABE).includes(s.uebung));
+  assert.equal(W.scouting(rl(a, b), 99), null, 'another club');
+});

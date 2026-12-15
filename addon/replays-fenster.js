@@ -114,12 +114,24 @@
           h('td', null, w.buchstabe ? h('i.note', null, w.buchstabe) : s))))));
   }
 
+  // Homework of the week (W-0018), in the place of the second remark and the drill.
+  function hausaufgabe() {
+    const x = rl().hausaufgabe;
+    if (!x || x.bis < C().currentDate) return null;
+    const ok = Math.min(3, x.spiele.filter(Boolean).length), stand = t('{n} of 3', { n: zahl(ok) });
+    return h('div.hw', null,
+      h('span.hk', null, h('span', null, x.fertig ? t('Homework done') : t('Homework until {date}', { date: datum(x.bis, { weekday: 'long' }) })),
+        h('span.pk', { role: 'img', 'aria-label': stand }, [0, 1, 2].map((i) => h(`i${i < ok ? '.ok' : ''}`)), h('b', null, stand))),
+      h('b', null, t(W.AUFGABE[x.uebung])),
+      h('small', null, reihe(t('Drill: {name}', { name: t(UEBUNG[x.uebung]) }), t('Done: +{n} XP, trust of your coach +{m}', { n: zahl(150), m: zahl(3) }))));
+  }
   function trainerKarte(e) {
     const a = W.trainer(e);
     if (!a) return karte('tr', [icon('hut'), t('Your coach says')], null, h('p.hin', null, t('You only watched this game.')));
+    const hw = hausaufgabe(), punkte = hw ? a.punkte.slice(0, 1) : a.punkte;
     return karte('tr', [icon('hut'), t('Your coach says')], null,
-      a.punkte.length ? h('ul', null, a.punkte.map((p) => h(`li.${p.gut ? 'gut' : 'ab'}`, null, t(p.text, Object.fromEntries(Object.entries(p.w).map(([k, v]) => [k, zahl(v)])))))) : h('p.hin', null, t('Nothing that stands out in this game.')),
-      a.uebung && h('div.drill', null, icon('pfeil'), h('span', null, h('b', null, t('Drill: {name}', { name: t(UEBUNG[a.uebung]) })), h('small', null, t('Pick it in the training of the hub.')))));
+      punkte.length ? h('ul', null, punkte.map((p) => h(`li.${p.gut ? 'gut' : 'ab'}`, null, t(p.text, Object.fromEntries(Object.entries(p.w).map(([k, v]) => [k, zahl(v)])))))) : h('p.hin', null, t('Nothing that stands out in this game.')),
+      hw || a.uebung && h('div.drill', null, icon('pfeil'), h('span', null, h('b', null, t('Drill: {name}', { name: t(UEBUNG[a.uebung]) })), h('small', null, t('Pick it in the training of the hub.')))));
   }
 
   function spiele() {
@@ -228,10 +240,11 @@
         h('div', null, h('small', null, t('Season {n}', { n: saison })), h('h2', null, t('Your year in scenes')),
           h('div.zahlen', null, [[zahl(w.games), t('Games')], [zahl(w.wins), t('Wins')], [zahl(w.goals), t('Goals')], [zahl(w.mvps), 'MVP'], [quote, t('Accuracy')], [zahl(w.saves), t('Saves')]].map(([a, c]) => h('span', null, h('b', null, a), c)))),
         titel.length > 0 && h('div.titel2', null, titel.map((x) => h('span', { dir: 'auto' }, x.text)))),
-      karte('top', t('Your best scenes'), b.szenen.length > proSeite && h('span.blatt', null,
+      karte('top', t('Your best scenes'), h('span.hr', null, b.szenen.length > 0 && h('button.hl', { onclick: () => tu({ art: 'replay-highlights' }), disabled: imMatch() || !b.szenen.some((s) => replayDa(s.key)), title: imMatch() ? t('Possible after your match') : null }, icon('play'), t('Watch highlights in game')),
+        b.szenen.length > proSeite && h('span.blatt', null,
         h('button', { onclick: () => { z.blatt = Math.max(0, z.blatt - 1); neuZeichnen(); }, disabled: z.blatt === 0, 'aria-label': t('Back') }, '‹'),
         t('{a} to {b} of {n}', { a: zahl(z.blatt * proSeite + 1), b: zahl(Math.min(b.szenen.length, (z.blatt + 1) * proSeite)), n: zahl(b.szenen.length) }),
-        h('button', { onclick: () => { z.blatt = Math.min(seiten - 1, z.blatt + 1); neuZeichnen(); }, disabled: z.blatt >= seiten - 1, 'aria-label': t('Next') }, '›')),
+        h('button', { onclick: () => { z.blatt = Math.min(seiten - 1, z.blatt + 1); neuZeichnen(); }, disabled: z.blatt >= seiten - 1, 'aria-label': t('Next') }, '›'))),
       b.szenen.length ? h('div.zehn', null, zeigen.map((s, i) => h('div.platz', null, h('i', null, zahl(z.blatt * proSeite + i + 1)), szene(s)))) : h('p.hin', null, t('Your best scenes of the season appear here once you play with the plugin.'))),
       h('div.zwei4', null,
         karte('ein', t('Game of the season'), null, b.bestes ? [h('div.paar', null, logo(b.bestes.fx.wir), h('b.gross', { dir: 'ltr' }, (b.bestes.fx.siege || []).join(':')), logo(b.bestes.fx.gegner)),
@@ -260,7 +273,31 @@
   }
 
   // ---- The page ----
-  const UNTER = [['spiele', 'Games'], ['form', 'Form curve'], ['akte', 'Rival file'], ['rueckblick', 'Season review']];
+  // ---- Records (W-0020) ----
+  const REKORD = { tempo: 'Fastest goal', hoehe: 'Highest goal', anstoss: 'Fastest goal after a kickoff', tore: 'Most goals in a game', luftFinale: 'Goal from the air in a final', paraden: 'Most saves in a game', hundert: '100 career goals', letzte: 'Goal at 0:00' };
+  const OFFEN = { luftFinale: 'A goal from the air in a final.', letzte: 'A goal when the clock shows 0:00.', hundert: 'Goals in your whole career.' };
+  const TITEL_VON = { tempo: 'rakete', tore: 'hattrick', luftFinale: 'finalflieger', hundert: 'hundert' };
+  const REKORD_TITEL = { rakete: 'Rocket Shot', hattrick: 'Hat-trick', finalflieger: 'Final Flyer', hundert: '100 Career Goals' };
+  const replayDa = (key) => { const e = r().spiele[key]; return !!(e && !e.weg && e.spiel && e.spiel.replay); };
+  function rekorde(p) {
+    const tore = (p.ich && p.ich.statistik && p.ich.statistik.karriere && p.ich.statistik.karriere.goals) || 0, liste = W.rekorde(rl(), tore);
+    const titel = (r().titel || []).map((x) => x.k), heute = C().currentDate, eins = (n) => new Intl.NumberFormat(ort(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
+    const wert = (x) => ({ tempo: `${zahl(x.wert)} km/h`, hoehe: `${eins(x.wert)} m`, anstoss: uhr(x.wert), luftFinale: t('Done'), letzte: t('Done'), hundert: x.erreicht ? zahl(x.wert) : t('{a} of {b}', { a: zahl(x.wert), b: zahl(100) }) })[x.art] || zahl(x.wert);
+    return h('div.rek', null, W.REKORDE.map((art, i) => {
+      const x = liste[i], da = !!x && (art !== 'hundert' || x.erreicht), ti = TITEL_VON[art] && titel.includes(TITEL_VON[art]);
+      const neu = da && x.fx && Date.parse(heute) - Date.parse(x.fx.date) <= 7 * 864e5;
+      return h(`section.rk${da ? '' : '.zu'}`, null,
+        neu && h('span.neu', null, t('NEW')),
+        h('small', null, t(REKORD[art])),
+        h('b.w', null, x ? h('span', { dir: ['luftFinale', 'letzte'].includes(art) || (art === 'hundert' && !x.erreicht) ? null : 'ltr' }, wert(x)) : t('Not yet')),
+        h('p', null, x && x.fx ? reihe(t('against {name}', { name: club(x.fx.gegner).name }), titelVon(x.fx), datum(x.fx.date, { day: 'numeric', month: 'short', year: 'numeric' })) : t(OFFEN[art] || 'Comes with your recorded games.')),
+        ti && h('span.ti', null, t('Title: {name}', { name: REKORD_TITEL[TITEL_VON[art]] })),
+        art === 'hundert' && !da && h('span.bar', null, h('i', { style: { width: `${Math.min(100, x ? x.wert : 0)}%` } })),
+        da && x.key && h('button.pl', { onclick: () => ansehen(x.fx.id, x.n, x.t || 0), disabled: imMatch() || !replayDa(x.key), 'aria-label': `${t('Watch in game')}: ${t(REKORD[art])}` }, icon('play')));
+    }));
+  }
+
+  const UNTER = [['spiele', 'Games'], ['form', 'Form curve'], ['akte', 'Rival file'], ['rueckblick', 'Season review'], ['rekorde', 'Records']];
   function seite(p) {
     const el = h('div.seite', { tabindex: -1 }), leiste = h('div.leiste2');
     el.leiste = leiste;
@@ -270,7 +307,7 @@
       leiste.replaceChildren(
         h('div.unter', null, UNTER.map(([k, name]) => h('button', { ...dran(z.unter === k), onclick: () => { z.unter = k; neuZeichnen(); } }, t(name)))),
         h('button.auf', { onclick: () => { z.pop = !z.pop; z.sicher = false; neuZeichnen(); }, ...dran(z.pop) }, t('Clean up'), ' ', h('b', null, t('{mb} MB', { mb: new Intl.NumberFormat(ort(), { maximumFractionDigits: 0 }).format(platz.mb) }))));
-      const inhalt = { spiele, form: formkurve, akte, rueckblick: () => rueckblick(p) }[z.unter]();
+      const inhalt = { spiele, form: formkurve, akte, rueckblick: () => rueckblick(p), rekorde: () => rekorde(p) }[z.unter]();
       el.replaceChildren(inhalt, z.pop ? aufraeumen(el) : '');
     };
     el.taste = (e) => { if (e.key === 'Escape' && z.pop) { z.pop = false; neuZeichnen(); e.preventDefault(); } };

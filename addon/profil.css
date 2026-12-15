@@ -44,7 +44,10 @@
 .rlhu-profil .rlhu-tabs button { padding: 10px 26px; min-width: 150px; background: #c3ccd2; color: #3a4148; font-weight: 800; font-size: 14px; border-bottom: 3px solid transparent; }
 .rlhu-profil .rlhu-tabs button[aria-selected="true"] { background: #dfe9ee; color: #0e1114; border-bottom-color: #0aa6c6; }
 .rlhu-tz { display: flex; align-items: flex-end; flex: none; }
-.rlhu-extra { margin-inline-start: auto; padding-inline-end: 28px; display: flex; align-items: center; gap: 8px; align-self: center; padding-top: 12px; }
+.rlhu-extra { margin-inline-start: auto; padding-inline-end: 28px; display: flex; align-items: center; gap: 8px; align-self: center; padding-top: 12px; flex: none; }
+/* With a long bar of sub pages (Arabic, five pages of replays) the four tabs give way, not the bar. */
+.rlhu-tz .rlhu-tabs { flex: 0 1 auto; min-width: 0; }
+.rlhu-tz .rlhu-tabs button { flex: 0 1 auto; width: 150px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rlhu-inhalt { flex: 1; min-height: 0; }
 
 /* Tabs Me and Team */

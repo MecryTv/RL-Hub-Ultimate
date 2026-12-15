@@ -7,7 +7,7 @@
   const C = () => S.career, offen = () => { const rl = C() && C().rlhu; return rl && rl.presse && rl.presse.offen; };
   const spieler = (id) => ((C() && C().players) || []).find((p) => p.id === id) || { name: '?' };
   const MIC = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
-  const ANLASS = { sieg: 'after the win', niederlage: 'after the defeat', rivale_sieg: 'after the win against your rival', rivale_niederlage: 'after the defeat against your rival' };
+  const ANLASS = { sieg: 'after the win', niederlage: 'after the defeat', rivale_sieg: 'after the win against your rival', rivale_niederlage: 'after the defeat against your rival', duo: 'after the 2v2 win' };
   const ART = { bescheiden: 'Humble', selbst: 'Confident', frech: 'Cheeky' };
 
   let fenster = null, laeuft = false, gezeigt = null;
@@ -24,14 +24,15 @@
 
   function inhalt(o) {
     const i = o.antworten.length, [frage, antworten] = P.FRAGEN[o.anlass][i], k = o.kontext;
-    const werte = { event: k.event || '', club: k.club || '', rival: k.rivale != null ? spieler(k.rivale).name : '' };
+    const werte = { event: k.event || '', club: k.club || '', rival: k.rivale != null ? spieler(k.rivale).name : '', partner: k.partner != null ? spieler(k.partner).name : '', n: zahl(k.n || 0) };
     const zeichen = (n) => (n > 0 ? `+${zahl(n)}` : `−${zahl(-n)}`);
     const karten = P.ARTEN.map((art, j) => {
-      const f = P.folgen(C(), art, k.rivale != null);
+      const f = P.folgen(C(), art, k.rivale != null, k.partner != null);
       const chips = [
         [t('{n} followers', { n: `+${zahl(f.follower)}` }), 'gut'],
         f.rivalitaet && [t('Rivalry with {name} {n}', { name: werte.rival, n: zeichen(f.rivalitaet) }), f.rivalitaet > 0 ? 'heiss' : ''],
         f.vertrauen && [t('Trust of your coach {n}', { n: zeichen(f.vertrauen) }), f.vertrauen > 0 ? 'gut' : 'ab'],
+        f.chemie && [t('Chemistry with {name} {n}', { name: werte.partner, n: zeichen(f.chemie) }), 'gut'],
       ].filter(Boolean);
       return h('button.pk-a', { onclick: () => tu({ art: 'presse', wahl: art }) }, h('b', null, t(ART[art])), h('p', null, `„${t(antworten[j], werte)}“`), h('span', null, chips.map(([text, klasse]) => h(`i${klasse ? `.${klasse}` : ''}`, null, text))));
     });

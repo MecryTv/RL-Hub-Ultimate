@@ -6,7 +6,11 @@ Your career games now become replays you can look at in the hub. On top come pre
 - **Real scenes in your videos:** your editor cuts videos from your own goals, saves and demos, and those get more views
 - **Press conference:** after finals, games against your rival and long streaks the press asks three questions. You see beforehand what each answer does to your followers, the rivalry and the trust of your coach
 - **League results as messages:** after every league match of your club a message tells you the score, your place in the group or what comes next in the bracket
-- **Your 2v2 duo:** every 2v2 with the same team mate builds chemistry. A well-drilled duo plays a little stronger in showmatches and draws more viewers
+- **Your 2v2 duo:** every 2v2 with the same team mate builds chemistry. A well-drilled duo plays a little stronger in showmatches and draws more viewers. Goals you set up for each other add to it, and the press asks about a duo that works
+- **Homework from your coach:** your weakest point of a game becomes a goal for the week. Three recorded games that meet it bring XP and the trust of your coach
+- **Records:** fastest, highest and quickest goal, most goals and saves in a game, a goal from the air in a final, at 0:00, and 100 career goals. Some of them are titles
+- **Season highlights in Rocket League:** one click plays the ten best scenes of your season one after another in the game
+- **Scouting:** before a league match or a final, a message tells you who scores against you, when the other side presses and which drill helps
 
 Old replays are cleaned up at the start of a season. Favourites and finals stay, and in the tab you decide what else is kept.
 

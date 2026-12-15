@@ -9,6 +9,10 @@ const UEBERSCHALL = 79; // km/h, from 2200 units per second
 const LUFT = 300; // units above the ground, about 3 m
 const DRUCK_ABSCHNITTE = 30, WAERME = [16, 10];
 const VORHER = 5; // seconds before the moment the replay starts
+const DANACH = 3; // seconds a highlight goes on after its moment
+const SZENE = { tor: 'Goal', luft: 'Aerial goal', rettung: 'Save', demo: 'Demo' };
+// The plugin draws its text with the game's font: plain ASCII, so names lose their accents.
+const ascii = (s) => String(s || '').replace(/ø/g, 'o').replace(/Ø/g, 'O').replace(/ß/g, 'ss').replace(/æ/g, 'ae').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, '').trim();
 const SCHAUEN = 10 * 1000, WARTEN = 30 * 60 * 1000;
 
 const prozent = (teil, ganz) => (ganz ? Math.round((100 * teil) / ganz) : 0);
@@ -111,7 +115,8 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval,
   function eigene(state) {
     const rl = state && state.rlhu;
     if (!rl || typeof rl !== 'object') return null;
-    if (!rl.replays) rl.replays = { schluessel: schluessel(), spiele: {} };
+    // extras: recordings of this career go through homework, records and the duo (replays-ablauf.js) from the first one on.
+    if (!rl.replays) rl.replays = { schluessel: schluessel(), spiele: {}, extras: 1 };
     return rl.replays;
   }
 
@@ -233,6 +238,31 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval,
     return { ok: true };
   }
 
+  // Season highlights (W-0021): the ten best scenes of this season one after another in the game, played by the plugin from reel.json.
+  function highlights(state) {
+    const r = eigene(state);
+    if (!r) return nein('This is not possible anymore.');
+    if (state.career && state.career.pendingMatch != null) return nein('Possible after your match');
+    const b = bakkes(), q = quelle();
+    if (!b || !q) return nein('BakkesMod was not found.');
+    const liste = [];
+    for (const s of W.rueckblick(state.rlhu, state.season, null).szenen) {
+      const e = r.spiele[s.key], pfad = e && !e.weg && e.spiel && e.spiel.replay;
+      if (typeof pfad !== 'string' || !/\.replay$/i.test(pfad)) continue;
+      const datei = path.resolve(root, pfad), innen = path.relative(root, datei);
+      if (!innen || innen.startsWith('..') || path.isAbsolute(innen) || /[;"\r\n]/.test(datei) || !fs.existsSync(datei)) continue;
+      const club = ((state.teams || []).find((x) => x.id === s.fx.gegner) || {}).name || '';
+      liste.push({ datei: datei.replace(/\\/g, '/'), ab: Math.max(0, Math.round((s.t - VORHER) * 10) / 10), bis: Math.round((s.t + DANACH) * 10) / 10, text: `${SZENE[s.art === 'tor' && s.luft ? 'luft' : s.art] || 'Scene'} vs ${club}${s.kmh ? `  ${Math.round(s.kmh)} km/h` : ''}` });
+    }
+    if (!liste.length) return nein('There is no replay of these scenes anymore.');
+    const reel = { v: 1, szenen: liste.map((x, i) => ({ datei: x.datei, ab: x.ab, bis: x.bis, zeile1: `HIGHLIGHTS SEASON ${state.season}  ${i + 1}/${liste.length}`, zeile2: ascii(x.text) })) };
+    fs.mkdirSync(q, { recursive: true });
+    fs.writeFileSync(path.join(q, 'reel.json'), JSON.stringify(reel));
+    rcon.send(['rcon_refresh_allowed', 'ultimatereplays_reel'], { ...rcon.readConfig(path.join(b, 'cfg', 'config.cfg')), timeoutMs: 6000 })
+      .catch((e) => log(`Replays, highlights: ${e.message}`));
+    return { ok: true, n: liste.length };
+  }
+
   function stern(state, { fx }) {
     const r = eigene(state), alle = r ? Object.entries(r.spiele).filter(([key]) => key.startsWith(`${fx}-`)) : [];
     if (!alle.length) return nein('This is not possible anymore.');
@@ -302,7 +332,7 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, takt = setInterval,
     return neu;
   }
 
-  return { befehle, einsammeln, abspielen, beobachten, festhalten, stern, regeln, aufraeumen, saisonwechsel, monat, wegDamit: (state) => wegDamit(state, eigene(state)) };
+  return { befehle, einsammeln, abspielen, highlights, beobachten, festhalten, stern, regeln, aufraeumen, saisonwechsel, monat, wegDamit: (state) => wegDamit(state, eigene(state)) };
 }
 
 module.exports = { erstelle, auswerten };

@@ -28,21 +28,30 @@ module.exports = (R) => {
       ['{rival} beat you again. Is he simply better?', ['Today, yes. Credit to him.', 'Today. Ask me again next time.', 'Better? He got lucky and he knows it.']],
       ...RIVALE,
     ],
+    // After a 2v2 win with a partner I have set up or been set up by five times or more (W-0022).
+    duo: [
+      ['You and {partner} have set up {n} goals for each other. What makes you so strong as two?', ['We practise a lot together, nothing more to it.', 'We know where the other one is without looking.', 'Give us a third one and we win everything.']],
+      ['Is {partner} the best partner you ever had?', ['One of them. I learn something from {partner} every day.', 'Yes. Nobody reads my game like that.', 'Ask me again when {partner} scores as many as I do.']],
+      ['Will the two of you stay together?', ['As long as the team wants it.', 'Nobody splits this duo.', 'Only if someone pays a fortune for one of us.']],
+    ],
   };
   // What one answer does. Followers in parts of my followers, rivalry and trust in points of 100.
-  const FOLGEN = { bescheiden: { teil: 0.002, mind: 100, rivalitaet: -5, vertrauen: 2 }, selbst: { teil: 0.005, mind: 250, rivalitaet: 8, vertrauen: 0 }, frech: { teil: 0.009, mind: 400, rivalitaet: 15, vertrauen: -3 } };
-  function folgen(state, art, mitRivale) {
+  const FOLGEN = { bescheiden: { teil: 0.002, mind: 100, rivalitaet: -5, vertrauen: 2, chemie: 2 }, selbst: { teil: 0.005, mind: 250, rivalitaet: 8, vertrauen: 0, chemie: 4 }, frech: { teil: 0.009, mind: 400, rivalitaet: 15, vertrauen: -3, chemie: 4 } };
+  // Chemistry only in a press conference about the duo.
+  function folgen(state, art, mitRivale, mitDuo = false) {
     const f = FOLGEN[art], ich = R.spieler(state, state.userPlayerId) || {};
-    return { follower: Math.max(f.mind, Math.round(((ich.followers || 0) * f.teil) / 50) * 50), rivalitaet: mitRivale ? f.rivalitaet : 0, vertrauen: f.vertrauen };
+    return { follower: Math.max(f.mind, Math.round(((ich.followers || 0) * f.teil) / 50) * 50), rivalitaet: mitRivale ? f.rivalitaet : 0, vertrauen: f.vertrauen, chemie: mitDuo ? f.chemie : 0 };
   }
-  // A rival comes first, then a final or a streak of five.
-  function anlass({ finale, rivale, gewonnen, serie }) {
+  const DUO_AB = 5; // goals set up for each other
+  // A rival comes first, then a final or a streak of five, then a 2v2 win with a well-connected partner.
+  function anlass({ finale, rivale, gewonnen, serie, duo = false }) {
     if (rivale != null) return gewonnen ? 'rivale_sieg' : 'rivale_niederlage';
     if (finale || serie >= 5) return gewonnen ? 'sieg' : 'niederlage';
+    if (duo && gewonnen) return 'duo';
     return null;
   }
   const medium = (seed, i) => MEDIEN[Math.floor(R.zufall(`${seed}|presse|${i}`) * MEDIEN.length)];
   // What the rival answers on social media, if I was not humble. Stays in English like every post in the hub.
   const ANTWORT = { selbst: ['confident words from @{me}. we will see about that.', 'enjoy it while it lasts @{me}.'], frech: ['talk is cheap @{me}. see you next time.', 'someone tell @{me} the replay shows something else.'] };
-  return { ARTEN, MEDIEN, FRAGEN, FOLGEN, ANTWORT, folgen, anlass, medium };
+  return { ARTEN, MEDIEN, FRAGEN, FOLGEN, ANTWORT, DUO_AB, folgen, anlass, medium };
 };

@@ -152,6 +152,98 @@ function monatsTore(r, monat) {
 }
 const kandidat = (r, monat) => monatsTore(r, monat).reduce((a, b) => (!a || b.wert > a.wert ? b : a), null);
 
+// ---- Duo connection (W-0022) ----
+// In a 2v2 of mine, who set up whom: ich = goals of my partner after my pass, er = mine after his. null if it was no 2v2 or the partner is unknown.
+function verbindung(e) {
+  const k = e && e.kurz;
+  if (!k || k.ich == null) return null;
+  const team = meinTeam(k), wir = k.spieler.map((s, i) => (s.team === team ? i : -1)).filter((i) => i >= 0);
+  if (wir.length !== 2) return null;
+  const p = wir.find((i) => i !== k.ich), id = spielerWerte(e)[p].id;
+  if (id == null) return null;
+  const n = (schuetze, vorlage) => (k.tore || []).filter((g) => g.schuetze === schuetze && g.vorlage === vorlage).length;
+  return { id, ich: n(p, k.ich), er: n(k.ich, p) };
+}
+
+// ---- Homework of the coach (W-0018): the drill of the first weakness, as a goal the next recordings can check ----
+const AUFGABE = {
+  saving: 'Stand right: no goal against while you are in their half.',
+  shooting: 'Finish: at least one in four of your shots goes in.',
+  parkour: 'Save boost: no more per minute than your team mates.',
+  dribbling: 'Be on the ball: at least as many touches as your team mates.',
+  rings: 'Fly more: at least 6 % of the time in the air.',
+};
+// true or false, null when the game says nothing about it (no team mates to compare with, no shot).
+function erfuellt(uebung, e) {
+  const k = e && e.kurz;
+  if (!k || k.ich == null) return null;
+  const ich = k.spieler[k.ich], mit = k.spieler.filter((s, i) => i !== k.ich && s.team === ich.team), w = spielerWerte(e)[k.ich];
+  if (uebung === 'saving') return !(k.tore || []).some((g) => g.team !== ich.team && (g.weg || []).includes(k.ich));
+  if (uebung === 'shooting') return w.schuesse ? w.tore / w.schuesse >= 0.25 : null;
+  if (uebung === 'parkour') return mit.length ? ich.boostMin <= mittel(mit.map((s) => s.boostMin)) : null;
+  if (uebung === 'dribbling') return mit.length ? ich.beruehrungen >= mittel(mit.map((s) => s.beruehrungen)) : null;
+  if (uebung === 'rings') return ich.luft >= 6;
+  return null;
+}
+
+// ---- Personal records (W-0020), from my goals in all recordings. The first of equals stays. ----
+const REKORDE = ['tempo', 'hoehe', 'anstoss', 'tore', 'luftFinale', 'paraden', 'hundert', 'letzte'];
+function rekorde(rl, karriereTore = 0) {
+  const beste = {};
+  const nimm = (art, wert, x, besser = (a, b) => a > b) => { if (wert != null && wert !== '' && !Number.isNaN(wert) && (!beste[art] || besser(wert, beste[art].wert))) beste[art] = { art, wert, ...x }; };
+  const frueher = (a, b) => a < b;
+  for (const s of serien(rl).reverse()) for (const { e, key, n } of s.spiele) {
+    const k = e.kurz;
+    if (!k || k.ich == null || !k.spieler[k.ich]) continue;
+    const x = { key, n, fx: s.fx }, tore = [...(k.tore || [])].sort((a, b) => a.t - b.t), ot = k.verlaengerung ? tore.at(-1) : null, final = /final/i.test(s.fx.stage || '');
+    let vorher = 300;
+    for (const g of tore) {
+      const regulaer = g !== ot && Number.isFinite(g.uhr);
+      if (g.schuetze === k.ich) {
+        nimm('tempo', g.kmh || null, { ...x, t: g.t });
+        nimm('hoehe', g.hoehe ? Math.round(g.hoehe / 10) / 10 : null, { ...x, t: g.t });
+        if (regulaer && vorher - g.uhr >= 0) nimm('anstoss', vorher - g.uhr, { ...x, t: g.t }, frueher);
+        if (g.luft && final) nimm('luftFinale', String(s.fx.date), { ...x, t: g.t }, frueher);
+        if (regulaer && g.uhr === 0) nimm('letzte', String(s.fx.date), { ...x, t: g.t }, frueher);
+      }
+      if (regulaer) vorher = g.uhr;
+    }
+    nimm('tore', tore.filter((g) => g.schuetze === k.ich).length || null, x);
+    nimm('paraden', spielerWerte(e)[k.ich].paraden || null, x);
+  }
+  beste.hundert = { art: 'hundert', wert: karriereTore, erreicht: karriereTore >= 100 };
+  return REKORDE.map((art) => beste[art] || null);
+}
+// Titles that records bring, for the profile.
+function rekordTitel(liste) {
+  const von = (art) => liste.find((x) => x && x.art === art);
+  return [
+    (von('tempo') || {}).wert >= 140 && 'rakete',
+    (von('tore') || {}).wert >= 3 && 'hattrick',
+    von('luftFinale') && 'finalflieger',
+    (von('hundert') || {}).erreicht && 'hundert',
+  ].filter(Boolean);
+}
+
+// ---- Scouting (W-0019): what the recordings know about a club. null below two games against it. ----
+function scouting(rl, club) {
+  const reihen = serien(rl).filter((s) => s.fx.gegner === club);
+  const spiele = reihen.flatMap((s) => s.spiele).filter(({ e }) => e.kurz && e.kurz.ich != null);
+  if (spiele.length < 2) return null;
+  const tore = new Map(), schwach = new Map();
+  let frueh = 0, spaet = 0;
+  for (const { e } of spiele) {
+    const k = e.kurz, team = meinTeam(k), d = k.druck || [], mitte = d.length / 2;
+    for (const g of k.tore || []) if (g.team !== team && k.spieler[g.schuetze]) tore.set(k.spieler[g.schuetze].name, (tore.get(k.spieler[g.schuetze].name) || 0) + 1);
+    d.forEach((v, i) => { if (v < 0) { if (i < mitte) frueh -= v; else spaet -= v; } });
+    const a = trainer(e);
+    if (a && a.uebung) schwach.set(a.uebung, (schwach.get(a.uebung) || 0) + 1);
+  }
+  const oben = (m) => [...m.entries()].sort((a, b) => b[1] - a[1])[0];
+  const t = oben(tore), u = oben(schwach);
+  return { spiele: spiele.length, schuetze: t ? { name: t[0], tore: t[1] } : null, druck: frueh >= spaet ? 'frueh' : 'spaet', ergebnisse: reihen.slice(0, 3).map((s) => s.fx.siege || [0, 0]), uebung: u ? u[0] : 'saving' };
+}
+
 // Clean-up: entries older than the chosen number of seasons, and not protected by a rule.
 const REGELN = { nach: 2, fav: true, finale: true, rivale: true, tdm: true };
 const regelnVon = (r) => ({ ...REGELN, ...((r && r.regeln) || {}) });
@@ -166,4 +258,4 @@ function wegDamit(r, saison, rivalen = []) {
     && !(g.rivale && e.spiel && (e.spiel.zeilen || []).some((z) => !z.wir && rivalen.includes(z.id))));
 }
 
-module.exports = { REGELN, regelnVon, wegDamit, monatsTore, kandidat, note, buchstabe, ARTEN, artVon, serien, spielerWerte, trainer, form, veraenderung, rivale, rueckblick, schluessel };
+module.exports = { REGELN, regelnVon, wegDamit, monatsTore, kandidat, verbindung, AUFGABE, erfuellt, REKORDE, rekorde, rekordTitel, scouting, note, buchstabe, ARTEN, artVon, serien, spielerWerte, trainer, form, veraenderung, rivale, rueckblick, schluessel };

@@ -181,3 +181,24 @@
 .rlhu-r-tdm-kn button { white-space: nowrap; border: 0; padding: 11px 16px; border-radius: 4px; background: #414a5c; color: #fff; font: 800 14px "Bahnschrift", sans-serif; letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; }
 .rlhu-r-tdm-kn .rlhu-r-tdm-an { background: #ffd257; color: #2a1d00; }
 .rlhu-r-tdm-kn button:disabled { opacity: 0.5; cursor: not-allowed; }
+/* Homework of the week in the coach card (W-0018) */
+.rlhu-r-hw { flex: none; margin-top: 8px; background: #13323d; border-radius: 5px; padding: 8px 12px; display: grid; gap: 3px; }
+.rlhu-r-hw > b { font-size: 14.5px; color: var(--t1); } .rlhu-r-hw > small { color: var(--t2); font-size: 12.5px; }
+.rlhu-r-hk { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: #ffd257; font-weight: 800; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+.rlhu-r-pk { display: flex; gap: 6px; align-items: center; } .rlhu-r-pk i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid #3d5266; } .rlhu-r-pk i.rlhu-r-ok { background: #3ddc84; border-color: #3ddc84; }
+/* Records (W-0020) */
+.rlhu-r-rek { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; padding-top: 6px; }
+.rlhu-r-rk { position: relative; background: var(--r1); border-radius: 4px; padding: 16px 18px; display: grid; gap: 6px; align-content: start; min-height: 150px; min-width: 0; }
+.rlhu-r-rk > small { color: var(--t2); font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; padding-inline-end: 40px; }
+.rlhu-r-rk .rlhu-r-w { font: 800 34px/1 "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif; color: var(--t1); overflow-wrap: anywhere; }
+.rlhu-r-rk p { margin: 0; color: #c8d0de; font-size: 14px; }
+.rlhu-r-rk.rlhu-r-zu { opacity: 0.55; }
+.rlhu-r-rk .rlhu-r-ti { justify-self: start; background: rgba(255, 210, 87, 0.15); color: #ffd257; font-weight: 800; font-size: 12.5px; padding: 3px 8px; border-radius: 3px; }
+.rlhu-r-rk .rlhu-r-bar { height: 6px; background: var(--r4); border-radius: 3px; overflow: hidden; } .rlhu-r-rk .rlhu-r-bar i { display: block; height: 100%; background: var(--ak); }
+.rlhu-r-rk .rlhu-r-neu { position: absolute; top: -8px; inset-inline-start: 14px; background: #ffd257; color: #2a1d00; font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 3px; }
+.rlhu-r-seite .rlhu-r-rk .rlhu-r-pl { position: absolute; top: 14px; inset-inline-end: 14px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--ak); }
+.rlhu-r-seite .rlhu-r-rk .rlhu-r-pl svg.rlhu-r-ic { width: 15px; height: 15px; fill: #0b1a22; stroke: none; }
+/* Highlights of the season in the game (W-0021) */
+.rlhu-r-hr { display: inline-flex; align-items: center; gap: 14px; }
+.rlhu-r-seite .rlhu-r-hl { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 4px; background: var(--ak); color: var(--aki); font: 800 13px "Bahnschrift", sans-serif; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
+.rlhu-r-seite .rlhu-r-hl svg.rlhu-r-ic { width: 13px; height: 13px; fill: currentColor; stroke: none; }

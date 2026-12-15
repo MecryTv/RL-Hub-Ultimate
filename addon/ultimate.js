@@ -200,13 +200,14 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
   // ---- Press conference (W-0014) ----
   // After a series of mine: one at a time, at most one a week, open for three days.
   const presse = (rl) => (rl.presse ||= { offen: null, zuletzt: null, serie: 0, fx: [] });
-  function presseNach(state, rl, { fx, gewonnen, gegner, finale, event, club }) {
+  function presseNach(state, rl, { fx, gewonnen, gegner, finale, event, club, partner = null }) {
     const p = presse(rl), heute = state.currentDate;
     p.serie = gewonnen ? Math.max(0, p.serie) + 1 : Math.min(0, p.serie) - 1;
     if (p.offen || (p.zuletzt && R.plusTage(p.zuletzt, 7) > heute)) return;
     const rivale = gegner.find((id) => (rl.rivalenListe || []).includes(id)) ?? null;
-    const anlass = PK.anlass({ finale, rivale, gewonnen, serie: Math.abs(p.serie) });
-    if (anlass) p.offen = { anlass, seit: heute, bis: R.plusTage(heute, 3), kontext: { fx, event, club, rivale }, antworten: [] };
+    const vb = partner != null && ((rl.chemie || {})[partner] || {}).vb, zusammen = vb ? vb[0] + vb[1] : 0;
+    const anlass = PK.anlass({ finale, rivale, gewonnen, serie: Math.abs(p.serie), duo: zusammen >= PK.DUO_AB });
+    if (anlass) p.offen = { anlass, seit: heute, bis: R.plusTage(heute, 3), kontext: { fx, event, club, rivale, ...(anlass === 'duo' && { partner, n: zusammen }) }, antworten: [] };
   }
   function presseImHub(state, rl, tag) {
     const p = presse(rl);
@@ -218,13 +219,15 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       if (!seite) continue;
       p.fx = [...p.fx, f.id].slice(-40);
       const daheim = seite === 'homeLines', [wir, sie] = daheim ? [f.homeWins, f.awayWins] : [f.awayWins, f.homeWins], turnier = turniere.find((e) => e.id === (f.duelId ?? f.eventId));
-      presseNach(state, rl, { fx: f.id, gewonnen: wir > sie, gegner: (g[daheim ? 'awayLines' : 'homeLines'] || []).map((z) => z.id), finale: /final/i.test(f.stage || ''), event: turnier ? turnier.name : '', club: (R.club(state, daheim ? f.awayId : f.homeId) || {}).name || '?' });
+      const meine = g[seite] || [], partner = meine.length === 2 ? (meine.find((z) => z && z.id !== state.userPlayerId) || {}).id ?? null : null;
+      presseNach(state, rl, { fx: f.id, partner, gewonnen: wir > sie, gegner: (g[daheim ? 'awayLines' : 'homeLines'] || []).map((z) => z.id), finale: /final/i.test(f.stage || ''), event: turnier ? turnier.name : '', club: (R.club(state, daheim ? f.awayId : f.homeId) || {}).name || '?' });
     }
   }
   function presseAntwort(state, rl, art) {
     const p = presse(rl), o = p.offen;
     if (!o || !PK.ARTEN.includes(art) || o.antworten.length >= 3) return false;
-    const f = PK.folgen(state, art, o.kontext.rivale != null);
+    const f = PK.folgen(state, art, o.kontext.rivale != null, o.kontext.partner != null);
+    if (f.chemie) { const x = ((rl.chemie ||= {})[o.kontext.partner] ||= { c: 0, spiele: 0, s: 0, n: 0 }); x.c = Math.min(100, x.c + f.chemie); }
     ich(state).followers = (ich(state).followers || 0) + f.follower;
     if (f.rivalitaet) { rl.extra[o.kontext.rivale] = Math.max(0, (rl.extra[o.kontext.rivale] || 0) + f.rivalitaet / 4); rl.rivalenListe = R.rivalenListe(state, rl); }
     if (state.trust != null) state.trust = begrenzt(state.trust + f.vertrauen);
@@ -235,7 +238,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
   // The boldest answer makes the news. A rival who was not answered humbly answers on social media.
   function presseFertig(state, rl, o) {
     const p = presse(rl), frage = PK.FRAGEN[o.anlass], stufe = Math.max(...o.antworten.map((a) => PK.ARTEN.indexOf(a))), i = o.antworten.findIndex((a) => PK.ARTEN.indexOf(a) === stufe);
-    const werte = { event: o.kontext.event, club: o.kontext.club, rival: (R.spieler(state, o.kontext.rivale) || {}).name, me: ich(state).name };
+    const werte = { event: o.kontext.event, club: o.kontext.club, rival: (R.spieler(state, o.kontext.rivale) || {}).name, me: ich(state).name, partner: (R.spieler(state, o.kontext.partner) || {}).name, n: o.kontext.n };
     alt.pushNews(state, () => 0.5, { category: 'interview', playerId: state.userPlayerId, teamId: state.userTeamId, ...nachricht(state, { headline: [satz('{me} at the press conference', werte)], body: [satz(frage[i][1][stufe], werte)] }) });
     const er = o.kontext.rivale != null && R.spieler(state, o.kontext.rivale);
     if (er && stufe > 0) {
@@ -318,6 +321,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
   // ---- Mans and league ----
   const geldDazu = (state, n) => { if (state.wallet) state.wallet.balance += n; };
   const grantXp = (state, n) => alt.grantXp(state, n);
+  // Homework, records, duo connection and scouting from the recordings (W-0018 to W-0022).
+  const extras = require('./replays-ablauf.js').erstelle({ R, post, satz, grantXp });
   const mans = require('./mans-ablauf.js').erstelle({ R, M, post, satz, neuePartie, grantXp, geldDazu });
   const liga = require('./liga-ablauf.js').erstelle({ R, L, post, satz, neuePartie, grantXp, geldDazu, abstimmen: (rl, n) => { rl.abst = begrenzt(rl.abst + n); } });
 
@@ -397,6 +402,8 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       if (rl.mans) versuch(() => mans.tag(state, rl, rl.heute));
       versuch(() => kanal.tag(state, rl, rl.heute));
     }
+    versuch(() => extras.aufnahmen(state, rl));
+    versuch(() => extras.scouting(state, rl));
     versuch(() => posts(state, rl));
     versuch(() => pruefen(state, rl));
     return neu;
@@ -515,7 +522,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
     if (state.wallet) state.wallet.balance += x.geld;
     const modus = e.gegner.length;
     if (modus === 2 && e.partner != null) R.chemieNach(rl, e.partner, gewonnen, e.tag);
-    try { presseNach(state, rl, { fx: fx.id, gewonnen, gegner: e.gegner, finale: false, event: `${e.von || R.GASTGEBER} Showmatch`, club: name(state, e) }); } catch (fehler) { log(`Ultimate, press: ${fehler.stack}`); }
+    try { presseNach(state, rl, { fx: fx.id, gewonnen, gegner: e.gegner, partner: modus === 2 ? e.partner ?? null : null, finale: false, event: `${e.von || R.GASTGEBER} Showmatch`, club: name(state, e) }); } catch (fehler) { log(`Ultimate, press: ${fehler.stack}`); }
     rl.rang = { ...rl.rang, [modus]: R.rangNachShow(rl.rang[modus], modus === 1 ? e.gegner[0] : R.spieler(state, e.gegner[0]).teamId, gewonnen) };
     for (const id of e.gegner) rl.extra[id] = (rl.extra[id] || 0) + R.RIVALE_SHOW;
     const tore = (seite) => fx.games.flatMap((g) => g[seite] || []).reduce((n, l) => n + (l.goals || 0), 0);
@@ -699,6 +706,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       const a = replays ? replays.abspielen(state, { fx, spiel, t }) : { error: GEHT_NICHT };
       return a.ok ? a : nein(a.error);
     },
+    'replay-highlights'(state) { const a = replays ? replays.highlights(state) : { error: GEHT_NICHT }; return a.ok ? { ok: true } : nein(a.error); },
     'replay-stern'(state, rl, { fx }) { const a = replays ? replays.stern(state, { fx }) : { error: GEHT_NICHT }; return a.ok ? { ok: true } : nein(a.error); },
     'replay-regeln'(state, rl, { regeln }) { const a = replays && regeln && typeof regeln === 'object' ? replays.regeln(state, regeln) : { error: GEHT_NICHT }; return a.ok ? { ok: true } : nein(a.error); },
     'replay-aufraeumen'(state) { const a = replays ? replays.aufraeumen(state) : { error: GEHT_NICHT }; return a.ok ? { ok: true } : nein(a.error); },

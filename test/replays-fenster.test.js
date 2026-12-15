@@ -53,7 +53,7 @@ test('with recordings the profile has a fourth tab, and every sub page draws', a
   assert.match(p.text(), /Dein Trainer sagt/);
   assert.match(p.text(), /Aufräumen\s+3 MB/, 'the sub pages and the clean-up sit in the tab bar');
   const unter = p.fenster.alle().find((e) => e.className === 'rlhu-r-unter').children;
-  assert.deepEqual(unter.map((b) => b.textContent), ['Games', 'Formkurve', 'Rivalen-Akte', 'Saisonrückblick']);
+  assert.deepEqual(unter.map((b) => b.textContent), ['Games', 'Formkurve', 'Rivalen-Akte', 'Saisonrückblick', 'Rekorde']);
   for (const b of [...unter].reverse()) { b.klick(); await pause(); }
   assert.deepEqual(p.fehler, []);
 });

@@ -45,7 +45,7 @@ test('every text of the Ultimate tab is translated, by us or by the hub', () => 
   for (const text of fenster) assert.ok(worte[text] || vomHub.has(text), text);
   // Replays: drill names, stages and a few words come from the hub's dictionary.
   const hubReplays = new Set(['Aerial rings', 'Saving', 'Shooting', 'Dribbling', 'Parkour', 'Close', 'Games', 'Next', 'Back', 'Quarter-final', 'Semi-final', 'Rating', 'Rating {n}', 'Shots', 'Wins', 'Replays', 'Goals', 'Assists', 'Saves', 'Accuracy', 'Best of {n}', 'Game {n}', 'None yet', 'All', 'Final', 'Group stage', 'Upper bracket', 'Lower bracket', 'Season {n}']);
-  const replays = [...texte(lies('replays-fenster.js')), ...[...lies('replays-fenster.js').matchAll(/(?:ART|FILTER|STUFE|UEBUNG|UNTER|SZENE) = (\{.*?\}|\[.*?\]);/g)].flatMap((m) => [...m[1].matchAll(/'([A-Z][^']+)'/g)].map((x) => x[1])), ...[...lies('replays-werte.js').matchAll(/text: (?:[^?]+\? )?'([^']+)'(?: : '([^']+)')?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean)];
+  const replays = [...texte(lies('replays-fenster.js')), ...[...lies('replays-fenster.js').matchAll(/(?:ART|FILTER|STUFE|UEBUNG|UNTER|SZENE|REKORD|OFFEN) = (\{.*?\}|\[.*?\]);/g)].flatMap((m) => [...m[1].matchAll(/'([A-Z][^']+)'/g)].map((x) => x[1])), ...[...lies('replays-werte.js').matchAll(/text: (?:[^?]+\? )?'([^']+)'(?: : '([^']+)')?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean)];
   assert.ok(replays.length > 80, String(replays.length));
   for (const text of replays) assert.ok(worte[text] || hubReplays.has(text), `replays: ${text}`);
   // Press conference: every question and answer, and the texts of its window.
@@ -53,6 +53,10 @@ test('every text of the Ultimate tab is translated, by us or by the hub', () => 
   const presse = [...Object.values(PK.FRAGEN).flatMap((liste) => liste.flatMap(([frage, antworten]) => [frage, ...antworten])), ...texte(lies('presse-fenster.js')), ...[...lies('presse-fenster.js').matchAll(/(?:ANLASS|ART) = (\{.*?\});/g)].flatMap((m) => [...m[1].matchAll(/'([A-Za-z][^']+)'/g)].map((x) => x[1])).filter((x) => !['sieg', 'niederlage', 'rivale_sieg', 'rivale_niederlage', 'bescheiden', 'selbst', 'frech'].includes(x))];
   assert.ok(presse.length > 45, String(presse.length));
   for (const text of presse) assert.ok(worte[text] || vomHub.has(text), `presse: ${text}`);
+  // Homework, records, scouting and the duo from the recordings (W-0018 to W-0022): every sentence of the module, and the goals of the homework.
+  const ablauf = [...Object.values(require('../addon/replays-werte.js').AUFGABE), ...[...lies('replays-ablauf.js').matchAll(/'((?:[A-Z{])[^']* [^']*)'/g)].map((m) => m[1])];
+  assert.ok(ablauf.length > 35, String(ablauf.length));
+  for (const text of ablauf) assert.ok(worte[text], `replays-ablauf: ${text}`);
   // Mans and league: what stands in lists is translated where it is shown.
   for (const datei of ['mans-ablauf.js', 'mans-fenster.js', 'liga-ablauf.js', 'liga-fenster.js']) {
     const code = lies(datei), aus = [...texte(code), ...[...code.matchAll(/(?:MODUS|ANSICHT|TITEL) = (\{.*?\});/g)].flatMap((m) => [...m[1].matchAll(/'([A-Z][^']+)'/g)].map((x) => x[1]))];

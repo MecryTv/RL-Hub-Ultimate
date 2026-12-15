@@ -233,17 +233,24 @@ const tdmTitel = (state) => ((state.rlhu && state.rlhu.replays && state.rlhu.rep
   return { key: `rlhu:tdm:${x.monat}`, id: TITEL.regional_champion.id, text: `Goal of the Month ${MONATE[mon - 1]} ${jahr}`, modus: 'Replay', stufe: TITEL.regional_champion.stufe, jahr, saison: state.season, turnier: 'Goal of the Month', datum: x.datum };
 });
 
+// Titles from the records of the replays (W-0020), noted by replays-ablauf.js.
+const REKORD_TITEL = { rakete: 'Rocket Shot', hattrick: 'Hat-trick', finalflieger: 'Final Flyer', hundert: '100 Career Goals' };
+const rekordTitel = (state) => ((state.rlhu && state.rlhu.replays && state.rlhu.replays.titel) || []).filter((x) => REKORD_TITEL[x.k]).map((x) => ({
+  key: `rlhu:rek:${x.k}`, id: TITEL.regional_champion.id, text: REKORD_TITEL[x.k], modus: 'Replay', stufe: TITEL.regional_champion.stufe,
+  jahr: Number(String(x.datum).slice(0, 4)) || null, saison: x.saison ?? state.season, turnier: 'Records', datum: x.datum,
+}));
+
 function zusatzTitel(state, archiv) {
   const spieler = (state.players || []).find((p) => p.id === state.userPlayerId);
   if (!spieler) return [];
-  return [...clubTitel(spieler, gespielteTurniere(state, saisonsVon(state, archiv))).filter((t) => t.nachgetragen), ...duelTitel(state, archiv), ...ligaTitel(state), ...tdmTitel(state)];
+  return [...clubTitel(spieler, gespielteTurniere(state, saisonsVon(state, archiv))).filter((t) => t.nachgetragen), ...duelTitel(state, archiv), ...ligaTitel(state), ...tdmTitel(state), ...rekordTitel(state)];
 }
 
 function profil(state, archiv, { starter } = {}) {
   const saisons = saisonsVon(state, archiv);
   const gespielt = gespielteTurniere(state, saisons);
   const eigener = ichVon(state, saisons, gespielt);
-  const titel = eigener && [...clubTitel(eigener.spieler, gespielt), ...duelTitel(state, archiv), ...ligaTitel(state), ...tdmTitel(state)]
+  const titel = eigener && [...clubTitel(eigener.spieler, gespielt), ...duelTitel(state, archiv), ...ligaTitel(state), ...tdmTitel(state), ...rekordTitel(state)]
     .sort((a, b) => String(a.datum).localeCompare(String(b.datum)) || a.stufe - b.stufe);
   return { ich: eigener, team: teamVon(state, saisons, starter), titel, aktiv: titel && aktiverTitel(state, titel) };
 }

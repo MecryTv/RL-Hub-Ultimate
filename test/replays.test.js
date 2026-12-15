@@ -311,3 +311,21 @@ test('goal of the month: on the first day of a month the best goal of the month 
   u.s.currentDate = '2028-05-01';
   assert.equal(u.r.monat(u.s), null, 'no recorded goal in April');
 });
+
+test('highlights: the best scenes of the season go to the plugin as a list, with plain text and only replays that are there', (t) => {
+  const u = umgebung(t);
+  u.s.season = 2;
+  u.s.teams = [{ id: 2, name: 'Aztrø FC' }];
+  const e = (fx, zeit, replay) => ({ kurz: { v: 1, ich: 0, spieler: [{ name: 'Ich', team: 0, ich: true }], tore: [], szenen: [{ art: 'tor', t: zeit, spieler: 0, luft: true, kmh: 119, wert: 5 }] },
+    fx: { id: fx, date: '2028-02-22', stage: 'final', wir: 1, gegner: 2, siege: [3, 1] }, saison: 2, spiel: { tore: [1, 0], replay, zeilen: [] } });
+  u.s.rlhu.replays = { schluessel: 'k', spiele: { '7-1': e(7, 43.2, 'Karriere\\2028-02-22 A vs B - Game 1.replay'), '8-1': e(8, 10, 'Karriere\\weg.replay') } };
+  assert.deepEqual(u.r.highlights(u.s), { ok: true, n: 1 });
+  const reel = JSON.parse(fs.readFileSync(path.join(u.quelle, 'reel.json'), 'utf8'));
+  assert.deepEqual(reel, { v: 1, szenen: [{ datei: path.join(u.root, 'Karriere', '2028-02-22 A vs B - Game 1.replay').replace(/\\/g, '/'), ab: 38.2, bis: 46.2, zeile1: 'HIGHLIGHTS SEASON 2  1/1', zeile2: 'Aerial goal vs Aztro FC  119 km/h' }] });
+  assert.deepEqual(u.gesendet.at(-1)[0], ['rcon_refresh_allowed', 'ultimatereplays_reel']);
+  u.s.career.pendingMatch = 1;
+  assert.equal(u.r.highlights(u.s).ok, false, 'not during a match');
+  u.s.career.pendingMatch = null;
+  fs.rmSync(path.join(u.root, 'Karriere', '2028-02-22 A vs B - Game 1.replay'));
+  assert.equal(u.r.highlights(u.s).error, 'There is no replay of these scenes anymore.');
+});
