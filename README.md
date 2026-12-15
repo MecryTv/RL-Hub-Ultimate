@@ -54,11 +54,13 @@ If you already have RL Career Hub, you can choose:
 | Language | the one you pick in the setup, for the whole hub | the one set in the hub |
 | Saves | the same | the same |
 
-You can switch at any time by running the setup again. To remove RL Hub Ultimate, use "Apps" in the Windows settings. The hub, BakkesMod and your saves stay.
+You can switch at any time by running the setup again. To remove RL Hub Ultimate, use "Apps" in the Windows settings. It also takes its BakkesMod plugin out again. The hub, BakkesMod and your saves stay.
 
 ## How it works
 
 RL Hub Ultimate does not change any RL Career Hub files. It starts the hub, loads its features into it and exits, so no extra program keeps running. If a feature does not fit your hub version, only that feature turns itself off. `log.txt` in the installation folder lists what was loaded.
+
+For replays, RL Hub Ultimate brings its own small BakkesMod plugin, `ultimatereplays.dll`. It installs itself at every start of the hub, the same way the hub installs its own, and only records career games: where the cars and the ball are, boost, speed, touches and goals, ten times a second. Like the career itself it only runs with Easy Anti-Cheat switched off. It also fixes the hub's list of allowed BakkesMod commands, which in hub 0.2.0-beta.38 lacks the two it needs to keep replays. The source is in `plugin/`.
 
 The hub itself belongs to STA & Elekid. It is not included here, the setup downloads it from [Elekid123/RLCareerHub-releases](https://github.com/Elekid123/RLCareerHub-releases/releases).
 
@@ -71,12 +73,15 @@ Please open an [issue](https://github.com/MecryTv/RL-Hub-Ultimate/issues) and at
 You need [Rust](https://rustup.rs) with the Visual Studio C++ build tools, and [Node.js](https://nodejs.org) 22 or newer for the tests.
 
 ```powershell
+./plugin/bauen.ps1
 cargo build --release
 cargo test --features dev
 node --test "test/*.test.js"
 ```
 
 There is also a dev app that loads the addon straight from this folder and plays with its own copy of your careers. Build it with `cargo build --release --features dev --bin rl-hub-ultimate-dev` and put a `dev.json` next to it, see `src/dev.rs`.
+
+`plugin/bauen.ps1` builds the BakkesMod plugin into `addon/` with the SDK BakkesMod ships (or `-Sdk <folder>` with a checkout of [BakkesModSDK](https://github.com/bakkesmodorg/BakkesModSDK)). Without it the program works, just without replays.
 
 The program ends up in `target\release\rl-hub-ultimate.exe`. It is setup, launcher and updater in one, with the addon from `addon/` built in. Names in the code are German, comments and docs are English.
 

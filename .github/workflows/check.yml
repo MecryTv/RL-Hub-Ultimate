@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      - name: BakkesMod plugin
+        uses: ./.github/actions/plugin
       - name: Addon tests
         run: node --test "test/*.test.js"
       # Separate steps: in a shared one only the last command counts.
@@ -39,6 +41,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      - name: BakkesMod plugin
+        uses: ./.github/actions/plugin
       - name: Build
         run: cargo build --release --locked
       - name: Install on a clean Windows with RL Career Hub and BakkesMod, then remove it again

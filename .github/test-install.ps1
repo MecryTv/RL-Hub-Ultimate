@@ -22,6 +22,7 @@ $start = [Environment]::GetFolderPath('Programs')
 Aufruf '--silent', "`"$ziel`"", '--sprache', 'de'
 Soll (Test-Path "$ziel\RL Hub Ultimate.exe") 'RL Hub Ultimate is installed'
 Soll (Test-Path "$ziel\addon\main.js") 'the addon is unpacked'
+Soll (Test-Path "$ziel\addon\ultimatereplays.dll") 'the replays plugin comes along'
 Soll (Test-Path $hub) 'RL Career Hub was installed along with it'
 Soll (Test-Path "$((Get-ItemProperty 'HKCU:\Software\BakkesMod').InstallPath)\BakkesMod.exe") 'BakkesMod was installed along with it'
 Soll (Test-Path "$desktop\RL Hub Ultimate.lnk") 'the icon is on the desktop'

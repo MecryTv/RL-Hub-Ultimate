@@ -1051,3 +1051,24 @@ test('the score board gets its own picture, and without pictures the logos stay'
   assert.equal(x.scorebug.render({ spec: ohne }).right.logoPath, 'R');
   assert.equal(x.logs.length, 2);
 });
+
+test('replays: the plugin is armed in the same batch, the career is collected once, and watch in game goes to the replays part', () => {
+  const r = { gesammelt: [], befehle: (state, b) => [...b, `arm ${state.currentDate}`], einsammeln: (state) => r.gesammelt.push(state), abspielen: (state, d) => ({ ok: true, d }) };
+  const x = verabredet({}, (_s, u) => { u.replays = r; });
+  assert.equal(r.gesammelt.length, 1, 'once for this career');
+  x.weiter();
+  assert.equal(r.gesammelt.length, 1);
+  x.rcon.send([`rlcareer_arm ${x.fx().id}`], {});
+  assert.deepEqual(x.rcon.gesendet.at(-1)[0], [`rlcareer_arm ${x.fx().id}`, `arm ${x.s.currentDate}`]);
+  assert.deepEqual(x.tu({ art: 'replay', fx: 7, spiel: 1, t: 12, mehr: 1 }), { ok: true, d: { fx: 7, spiel: 1, t: 12 } });
+  r.befehle = () => { throw new Error('kaputt'); };
+  x.rcon.send(['rlcareer_locker'], {});
+  assert.deepEqual(x.rcon.gesendet.at(-1)[0], ['rlcareer_locker'], 'a broken part does not stop the game');
+  assert.match(x.logs.join(), /replays: kaputt/);
+});
+
+test('without the replays part watch in game says no', () => {
+  const x = start();
+  x.tu({ art: 'start' });
+  assert.equal(x.tu({ art: 'replay', fx: 1, spiel: 1, t: 0 }).ok, false);
+});

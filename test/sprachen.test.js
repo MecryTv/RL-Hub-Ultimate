@@ -39,7 +39,7 @@ test('every text of the Ultimate tab is translated, by us or by the hub', () => 
   const { TEXT } = require('../addon/regeln.js');
   const lies = (datei) => fs.readFileSync(path.join(addon, datei), 'utf8');
   const texte = (code) => [...code.matchAll(/(?<![\w.])(?:t|nein|satz)\((?:[^()]*?\? )?'((?:[^'\\]|\\.)+)'(?: : '((?:[^'\\]|\\.)+)')?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean);
-  const main = texte(lies('ultimate.js')), fenster = texte(lies('ultimate-fenster.js'));
+  const main = [...texte(lies('ultimate.js')), ...texte(lies('replays.js'))], fenster = texte(lies('ultimate-fenster.js'));
   assert.ok(main.length > 15 && fenster.length > 80, `${main.length} ${fenster.length}`);
   for (const text of [...main, ...Object.values(TEXT.grund), ...Object.values(TEXT.weg)]) assert.ok(worte[text], text);
   for (const text of fenster) assert.ok(worte[text] || vomHub.has(text), text);

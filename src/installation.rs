@@ -12,6 +12,10 @@ include!(concat!(env!("OUT_DIR"), "/addon.rs"));
 
 pub const EXE: &str = "RL Hub Ultimate.exe";
 const VERZEICHNIS: &str = "install.json";
+/// The addon notes here which BakkesMod folder it put the replays plugin into (addon/plugin.js).
+const BAKKESMOD: &str = "bakkesmod.json";
+const PLUGIN: &str = "ultimatereplays";
+const PLUGIN_BEFEHLE: [&str; 3] = ["ultimatereplays_arm", "ultimatereplays_play", "ultimatereplays_status"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -289,6 +293,7 @@ pub fn entfernen(u: &Umgebung, ordner: &Path) -> io::Result<()> {
     let stand = lesen(ordner).ok_or_else(|| Error::other("install.json is missing"))?;
     zuruckstellen(ordner, &stand);
     hub_erreichbar_halten(u, &stand.hub);
+    plugin_entfernen(ordner);
     dateien_loeschen(ordner, &stand)?;
     abmelden(u);
     Ok(())
@@ -296,7 +301,7 @@ pub fn entfernen(u: &Umgebung, ordner: &Path) -> io::Result<()> {
 
 fn dateien_loeschen(ordner: &Path, stand: &Installation) -> io::Result<()> {
     let mut fehler = None;
-    for datei in stand.dateien.iter().map(PathBuf::as_path).chain(["RL Hub Ultimate.alt", "log.txt"].map(Path::new)).map(|d| ordner.join(d)) {
+    for datei in stand.dateien.iter().map(PathBuf::as_path).chain(["RL Hub Ultimate.alt", "log.txt", BAKKESMOD].map(Path::new)).map(|d| ordner.join(d)) {
         if let Err(e) = fs::remove_file(&datei)
             && e.kind() != io::ErrorKind::NotFound
         {
@@ -311,6 +316,35 @@ fn dateien_loeschen(ordner: &Path, stand: &Installation) -> io::Result<()> {
     let _ = fs::remove_dir(ordner.join("addon"));
     let _ = fs::remove_dir(ordner);
     Ok(())
+}
+
+/// Takes the replays plugin out of BakkesMod again: the DLL, the line that loads it, our commands and its data.
+/// The two commands the hub forgets stay, the hub needs them. A DLL the running game holds stays until the next time.
+fn plugin_entfernen(ordner: &Path) {
+    let Some(bakkes) = fs::read_to_string(ordner.join(BAKKESMOD))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| v["ordner"].as_str().map(PathBuf::from))
+    else {
+        return;
+    };
+    let _ = fs::remove_file(bakkes.join("plugins").join(format!("{PLUGIN}.dll")));
+    zeilen_entfernen(&bakkes.join("cfg").join("plugins.cfg"), ladezeile);
+    zeilen_entfernen(&bakkes.join("data").join("rcon_commands.cfg"), |z| PLUGIN_BEFEHLE.contains(&z.trim()));
+    let _ = fs::remove_dir_all(bakkes.join("data").join(PLUGIN));
+}
+
+fn ladezeile(zeile: &str) -> bool {
+    let w: Vec<&str> = zeile.split("//").next().unwrap_or("").split_whitespace().collect();
+    w.len() == 3 && w[0].eq_ignore_ascii_case("plugin") && ["load", "unload"].iter().any(|b| w[1].eq_ignore_ascii_case(b)) && w[2].trim_matches('"').eq_ignore_ascii_case(PLUGIN)
+}
+
+fn zeilen_entfernen(datei: &Path, weg: impl Fn(&str) -> bool) {
+    let Ok(text) = fs::read_to_string(datei) else { return };
+    let bleibt: Vec<&str> = text.lines().filter(|z| !weg(z)).collect();
+    if bleibt.len() != text.lines().count() {
+        let _ = fs::write(datei, bleibt.join("\n") + "\n");
+    }
 }
 
 /// The hub may recreate its shortcuts during its own update. If so, point them back to us.
@@ -393,6 +427,33 @@ mod tests {
         assert!(!ziel.exists());
         assert!(!pc.u.desktop.join("RL Hub Ultimate.lnk").exists() && !pc.u.startmenue.join("RL Hub Ultimate.lnk").exists());
         assert!(vorhandene(&pc.u).is_none() && pc.hub.is_file());
+    }
+
+    #[test]
+    fn entfernen_nimmt_das_plugin_aus_bakkesmod() {
+        let pc = pc();
+        einrichten(&pc.u, &pc.auftrag(Art::Voll), &pc.exe).unwrap();
+        let ziel = pc.ziel();
+        let bakkes = pc.ordner.path().join("bakkesmod");
+        for (datei, inhalt) in [
+            ("plugins/ultimatereplays.dll", "dll"),
+            ("plugins/rlcareermode.dll", "hub"),
+            ("cfg/plugins.cfg", "plugin load rlcareermode\r\nplugin load ultimatereplays\r\nplugin load \"UltimateReplays\" // again\r\nwriteplugins\r\n"),
+            ("data/rcon_commands.cfg", "rlcareer_arm\nultimatereplays_arm\nultimatereplays_play\nultimatereplays_status\nrlcareer_save_replays\n"),
+            ("data/ultimatereplays/status.json", "{}"),
+        ] {
+            let p = bakkes.join(datei);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, inhalt).unwrap();
+        }
+        fs::write(ziel.join(BAKKESMOD), serde_json::json!({ "ordner": bakkes }).to_string()).unwrap();
+
+        entfernen(&pc.u, &ziel).unwrap();
+        assert!(!ziel.exists(), "bakkesmod.json does not keep the folder alive");
+        assert!(!bakkes.join("plugins/ultimatereplays.dll").exists() && !bakkes.join("data/ultimatereplays").exists());
+        assert!(bakkes.join("plugins/rlcareermode.dll").exists());
+        assert_eq!(fs::read_to_string(bakkes.join("cfg/plugins.cfg")).unwrap(), "plugin load rlcareermode\nwriteplugins\n");
+        assert_eq!(fs::read_to_string(bakkes.join("data/rcon_commands.cfg")).unwrap(), "rlcareer_arm\nrlcareer_save_replays\n", "the hub needs its own");
     }
 
     #[test]

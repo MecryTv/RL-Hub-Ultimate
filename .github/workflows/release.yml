@@ -29,6 +29,8 @@ jobs:
           $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
           if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME, Cargo.toml $version" }
 
+      - name: BakkesMod plugin
+        uses: ./.github/actions/plugin
       - name: Build
         run: cargo build --release --locked
 

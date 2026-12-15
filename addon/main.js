@@ -175,6 +175,8 @@ function start(ordner, log) {
   const dev = process.env.RLHU_DEV; // path of the dev EXE (src/dev.rs)
   log(`Hub ${version}, tested with ${stand.getestet}`);
   let ultimate = false;
+  const bakkes = () => { try { return hubModul('setup/discover.js').bakkesModDir() || null; } catch { return null; } };
+  const replays = require('./replays.js').erstelle({ fs, path, bakkes, ziel: path.join(app.getPath('userData'), 'rl-hub-ultimate', 'replays'), root: path.join(app.getPath('documents'), 'RL Career Replays'), rcon: hubModul('setup/rcon.js'), log });
   funktionen([
     ['Ultimate tab', () => {
       const hub = hubOrdner(), bilder = hub && require('./spielerbilder.js').erstelle({ fs, fotos: path.join(hub, 'renderer', 'players'), ziel: path.join(app.getPath('temp'), 'rl-hub-ultimate', 'cards'), engine: hubModul('engine/league.js') });
@@ -183,9 +185,11 @@ function start(ordner, log) {
         engine: hubModul('engine/league.js'), talk: hubModul('engine/team-talk.js'), kickoffCalls: hubModul('engine/kickoff-calls.js'), scorebug: hubModul('setup/scorebug.js'), rcon: hubModul('setup/rcon.js'), bilder, i18n: hubModul('renderer/i18n.js'),
         worte: jsonLesen(path.join(ordner, 'sprachen.json')) || {}, version, log,
         sichern: (state) => sicherung(path.join(dev ? path.dirname(dev) : wurzel, 'backups'), state),
+        replays,
       });
       ultimate = true;
     }],
+    ['Replays plugin', () => require('./plugin.js').aktivieren({ fs, path, bakkes, dll: path.join(ordner, 'ultimatereplays.dll'), hub: hubModul('setup/bakkes.js'), ziel: installation && path.join(wurzel, 'bakkesmod.json'), log })],
     ['Profile and label', () => fensterErweitern(ordner, { marke: marke(installation, dev) }, ultimate, eigenerName(ordner, installation, exe, dev), log)],
     // During development there is no installation and so nothing to update.
     ...(installation ? [['Updater', () => updaterStarten(installation.version, exe, log)]] : []),

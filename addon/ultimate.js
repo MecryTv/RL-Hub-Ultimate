@@ -23,7 +23,7 @@ const FELDER = ['intl', 'duels', 'season', 'form', 'formLossCarry', 'followers',
 const begrenzt = (n) => Math.max(0, Math.min(100, n));
 const OHNE_CAMP = () => ({ camp: null, campBonus: { rest: 0, events: [] }, campEnde: null, camps: 0 });
 
-function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, worte, version, sichern, log }) {
+function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, worte, version, sichern, replays, log }) {
   const noetig = [['engine', engine, ENGINE], ['talk', talk, ['boostFor']], ['kickoffCalls', kickoffCalls, ['learn', 'isLearned']], ['scorebug', scorebug, ['specFor']], ['i18n', i18n, ['getLanguage']]];
   for (const [teil, modul, namen] of noetig) for (const name of namen) if (!modul || typeof modul[name] !== 'function') throw new Error(`${teil}.${name} is missing in this hub version`);
   const alt = Object.fromEntries(ENGINE.map((name) => [name, engine[name]]));
@@ -66,7 +66,13 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
 
   // ---- The career the hub is working with right now ----
   let echt = null;
-  const merke = (state) => { if (state && state.players) echt = state; return state; };
+  // Each career once, as soon as the hub works with it: recordings of the plugin that are still waiting.
+  const gesammelt = new WeakSet();
+  const merke = (state) => {
+    if (state && state.players) echt = state;
+    if (replays && state && state.rlhu && !gesammelt.has(state)) { gesammelt.add(state); try { replays.einsammeln(state); } catch (e) { log(`Ultimate, replays: ${e.message}`); } }
+    return state;
+  };
   // There is a copy of the career from before our first write under each hub version, and before our data changes its form.
   // Without one we leave the career alone.
   const ohneKopie = new WeakSet();
@@ -505,6 +511,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
     rcon.send = function (befehle, ...rest) {
       let raus = befehle;
       try { raus = mitNamen(befehle); } catch (e) { log(`Ultimate, names: ${e.message}`); }
+      if (replays && echt) try { raus = replays.befehle(echt, raus); } catch (e) { log(`Ultimate, replays: ${e.message}`); }
       return send.call(this, raus, ...rest);
     };
   }
@@ -610,6 +617,10 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
       rl.camp = { montag, ort: wohin, preis };
       geldDazu(state, -preis);
       return { ok: true };
+    },
+    replay(state, rl, { fx, spiel, t }) {
+      const a = replays ? replays.abspielen(state, { fx, spiel, t }) : { error: GEHT_NICHT };
+      return a.ok ? a : nein(a.error);
     },
     'camp-weg'(state, rl) {
       if (!rl.camp || rl.camp.montag <= state.currentDate) return nein(GEHT_NICHT);
