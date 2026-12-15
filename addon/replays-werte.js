@@ -139,19 +139,6 @@ function rueckblick(rl, saison, wertungJetzt) {
   return { spiele: eintraege.length, szenen, bestes, wertung: frueh ? [frueh.wertung, wertungJetzt] : null };
 }
 
-// Goal of the month: every goal of a month in all recordings, mine and everyone else's.
-// Value: km/h / 10, +6 from the air, +4 in a final, +2 in a semi-final. The best one so far is the candidate, the first of equals wins.
-const BONUS = { final: 4, grand_final: 4, semi: 2 };
-function monatsTore(r, monat) {
-  const alle = [];
-  for (const [key, e] of Object.entries((r && r.spiele) || {})) {
-    if (!e.fx || !e.kurz || !String(e.fx.date).startsWith(monat)) continue;
-    for (const g of e.kurz.tore || []) if ((e.kurz.spieler || [])[g.schuetze]) alle.push({ wert: (g.kmh || 0) / 10 + (g.luft ? 6 : 0) + (BONUS[e.fx.stage] || 0), key, t: g.t, g, e });
-  }
-  return alle;
-}
-const kandidat = (r, monat) => monatsTore(r, monat).reduce((a, b) => (!a || b.wert > a.wert ? b : a), null);
-
 // ---- Duo connection (W-0022) ----
 // In a 2v2 of mine, who set up whom: ich = goals of my partner after my pass, er = mine after his. null if it was no 2v2 or the partner is unknown.
 function verbindung(e) {
@@ -245,7 +232,7 @@ function scouting(rl, club) {
 }
 
 // Clean-up: entries older than the chosen number of seasons, and not protected by a rule.
-const REGELN = { nach: 2, fav: true, finale: true, rivale: true, tdm: true };
+const REGELN = { nach: 2, fav: true, finale: true, rivale: true };
 const regelnVon = (r) => ({ ...REGELN, ...((r && r.regeln) || {}) });
 function wegDamit(r, saison, rivalen = []) {
   const g = regelnVon(r);
@@ -253,9 +240,9 @@ function wegDamit(r, saison, rivalen = []) {
   // A star marks the whole series, also games recorded after the click.
   const spiele = Object.entries(r.spiele || {}), serie = (key) => key.split('-')[0], sterne = new Set(spiele.filter(([, e]) => e.stern).map(([key]) => serie(key)));
   return spiele.filter(([key, e]) => !e.weg && e.saison != null && e.saison <= saison - g.nach
-    && !(g.fav && sterne.has(serie(key))) && !(g.tdm && e.tdm)
+    && !(g.fav && sterne.has(serie(key)))
     && !(g.finale && e.fx && /final/i.test(e.fx.stage || ''))
     && !(g.rivale && e.spiel && (e.spiel.zeilen || []).some((z) => !z.wir && rivalen.includes(z.id))));
 }
 
-module.exports = { REGELN, regelnVon, wegDamit, monatsTore, kandidat, verbindung, AUFGABE, erfuellt, REKORDE, rekorde, rekordTitel, scouting, note, buchstabe, ARTEN, artVon, serien, spielerWerte, trainer, form, veraenderung, rivale, rueckblick, schluessel };
+module.exports = { REGELN, regelnVon, wegDamit, verbindung, AUFGABE, erfuellt, REKORDE, rekorde, rekordTitel, scouting, note, buchstabe, ARTEN, artVon, serien, spielerWerte, trainer, form, veraenderung, rivale, rueckblick, schluessel };

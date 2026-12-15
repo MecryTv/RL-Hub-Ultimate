@@ -91,6 +91,8 @@ A fourth tab in the profile window, added through `window.__rlhuProfilReiter` in
 
 ## 5. Goal of the month and real scenes in the video channel (part 3)
 
+The goal of the month was built and removed again on 2026-12-15 at the user's wish. The video channel part stays.
+
 - **Goal of the month** (`replays.js monat`): on the first new day of a month, every goal of the month before in all recorded games competes, mine and everyone else's. Value: km/h / 10, +6 from the air (above 3 m), +4 in a final, +2 in a semi-final. The winner is kept in `rl.replays.tdm` (last 24) and its entry is protected from clean-up.
 - If it is mine: a message, and the title "Goal of the Month <Month Year>" to wear (`karriere.js tdmTitel`, regional champion style). Its text stays English like every title in the game.
 - For seven days the start page shows it in place of the news picture (`newsHeroHtml`): the field with the ball's path, speed, height, game time, "Watch in game", and "Wear as title" if it is mine. The hub builds the start page as text, so the card is escaped text too.

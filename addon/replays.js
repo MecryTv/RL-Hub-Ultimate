@@ -139,7 +139,7 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, spiel = null, takt 
     // Busy for a moment (a virus scan): the next round tries again, the other recordings go on.
     if (wegZiehen) try { verschieben(datei, eigen); } catch (e) { log(`Replays: ${spiel} could not be moved yet: ${e.message}`); return; }
     const ich = (state.players || []).find((p) => p.id === state.userPlayerId);
-    // Collected again: star, goal of the month and the noted series stay.
+    // Collected again: the star and the noted series stay.
     const alt = { ...r.spiele[spiel] };
     delete alt.weg;
     r.spiele[spiel] = { ...alt, kurz, am: state.currentDate, saison: state.season, wertung: ich ? ich.rating : null };
@@ -346,26 +346,6 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, spiel = null, takt 
     return { ok: true, n };
   }
 
-  // Goal of the month: on the first day of a new month, the best goal of the month before from all recorded games.
-  // Speed and a goal from the air count most, then finals and semi-finals. Returns the winner once, otherwise null.
-  function monat(state) {
-    const r = eigene(state);
-    if (!r) return null;
-    const jetzt = state.currentDate.slice(0, 7), vorher = r.monat;
-    if (vorher === jetzt) return null;
-    r.monat = jetzt;
-    if (!vorher) return null;
-    const best = W.kandidat(r, vorher);
-    if (!best) return null;
-    const { key, e, g } = best, k = e.kurz, s = k.spieler[g.schuetze], meins = s.team === (k.ich != null ? k.spieler[k.ich].team : 0);
-    const szene = (k.szenen || []).find((x) => x.art === 'tor' && Math.abs(x.t - g.t) < 0.2);
-    const sieger = { monat: vorher, key, t: g.t, name: s.name, ich: g.schuetze === k.ich, kmh: g.kmh || 0, hoehe: g.hoehe || 0, luft: !!g.luft, bahn: szene ? szene.bahn : [],
-      club: meins ? e.fx.wir : e.fx.gegner, gegen: meins ? e.fx.gegner : e.fx.wir, event: e.fx.event, stage: e.fx.stage, anzahl: W.monatsTore(r, vorher).length, datum: state.currentDate };
-    r.tdm = [...(r.tdm || []), sieger].slice(-24);
-    r.spiele[sieger.key].tdm = true;
-    return sieger;
-  }
-
   // Once at the start of every season.
   function saisonwechsel(state) {
     const r = eigene(state);
@@ -376,7 +356,7 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, spiel = null, takt 
     return neu;
   }
 
-  return { befehle, einsammeln, abspielen, highlights, beobachten, festhalten, stern, regeln, aufraeumen, saisonwechsel, monat, wegDamit: (state) => wegDamit(state, eigene(state)) };
+  return { befehle, einsammeln, abspielen, highlights, beobachten, festhalten, stern, regeln, aufraeumen, saisonwechsel, wegDamit: (state) => wegDamit(state, eigene(state)) };
 }
 
 module.exports = { erstelle, auswerten };

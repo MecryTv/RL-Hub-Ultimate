@@ -292,13 +292,7 @@ function aktivieren({ engine, talk, kickoffCalls, scorebug, rcon, bilder, i18n, 
     try { liga.vonSelbst(state, rl); } catch (e) { ligaFehler = state.currentDate; log(`Ultimate, league: ${e.stack}`); }
   }
   // Before anything else uses our data: a time without the add-on, an older version, a new club.
-  const ABGLEICH = [luecke, (state, rl) => { if (rl.team) kanal.luecke(state, rl); }, anpassen, clubWechsel, (state, rl) => sponsoren.angleichen(state, rl), ligaVonSelbst, (state) => { if (replays) replays.saisonwechsel(state); }, (state) => { if (replays) torDesMonats(state, replays.monat(state)); }];
-  function torDesMonats(state, x) {
-    if (!x || !x.ich) return;
-    // month: the hub's language picks the name of the month when the message is shown.
-    const werte = { month: x.monat, name: (R.club(state, x.gegen) || {}).name || '?', n: x.anzahl - 1 };
-    post(state, satz('Your goal is the goal of the month'), satz('{month}: your goal against {name} beat {n} other goals of the month. The title is yours, you can wear it from your profile.', werte));
-  }
+  const ABGLEICH = [luecke, (state, rl) => { if (rl.team) kanal.luecke(state, rl); }, anpassen, clubWechsel, (state, rl) => sponsoren.angleichen(state, rl), ligaVonSelbst, (state) => { if (replays) replays.saisonwechsel(state); }];
 
   // ---- Sponsors: partners, jobs, relationship ----
   const sponsoren = require('./sponsoren-ablauf.js').erstelle({ R, P, S: Sp, MARKEN, engine, post, satz, t, tweet: alt.postTweet, mansDa: (state) => !!M.region(state), log });

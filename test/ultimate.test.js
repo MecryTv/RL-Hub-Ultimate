@@ -1093,22 +1093,6 @@ test('replays: favourites, rules and clean-up go to the replays part, and record
   assert.ok(r.gerufen.includes('einsammeln'));
 });
 
-test('replays: my goal of the month comes as a message, someone else\'s does not', () => {
-  let sieger = null;
-  const r = { befehle: (st, b) => b, einsammeln() {}, saisonwechsel() {}, monat: () => { const x = sieger; sieger = null; return x; } };
-  const x = verabredet({}, (_s, u) => { u.replays = r; });
-  const vorher = x.s.inbox.length;
-  sieger = { ich: false, monat: '2028-02', gegen: 10, anzahl: 4 };
-  x.weiter();
-  assert.equal(x.s.inbox.length, vorher);
-  sieger = { ich: true, monat: '2028-02', gegen: 10, anzahl: 4 };
-  x.weiter();
-  const m = x.s.inbox.at(-1);
-  assert.match(m.title, /Tor des Monats|goal of the month/i);
-  assert.match(m.body, /Februar/);
-  assert.match(m.body, /3/);
-});
-
 test('dev app: a test match tomorrow, 1v1 best of 1 against a pro, that changes nothing in the career', () => {
   const ohne = start();
   ohne.tu({ art: 'start' });

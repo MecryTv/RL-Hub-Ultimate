@@ -79,10 +79,6 @@
   function zeitleiste(s, e) {
     const k = e.kurz, ich = k.ich != null ? k.spieler[k.ich].team : 0, dauer = Math.max(k.dauer || 0, 60), stand = [0, 0];
     let zuletzt = -1;
-    // The golden ring: the best goal of the running month so far, or the decided goal of the month.
-    const key = `${s.id}-${z.spiel}`, monat = String(s.fx.date || '').slice(0, 7), heute = (C() && C().currentDate) || '';
-    const sieger = (r().tdm || []).find((x) => x.key === key), best = !sieger && monat && heute.startsWith(monat) ? W.kandidat(r(), monat) : null;
-    const gold = sieger || (best && best.key === key ? best : null);
     const marken = k.tore.map((g) => {
       const wo = Math.min(100, Math.max(0, ((g.t - k.start) / dauer) * 100)), eng = wo - zuletzt < 11;
       zuletzt = eng ? zuletzt : wo;
@@ -91,7 +87,7 @@
       const wer = g.schuetze >= 0 && k.spieler[g.schuetze] ? k.spieler[g.schuetze].name : t('Own goal');
       // Goals close to the one before keep only their score, the name is in the tooltip.
       const text = `${wer} · ${uhr(g.t - k.start)}`;
-      return h(`div.tor.${wir ? 'wir' : 'sie'}${gold && Math.abs(g.t - gold.t) < 0.05 ? '.gold' : ''}`, { style: { 'inset-inline-start': `${wo}%` } },
+      return h(`div.tor.${wir ? 'wir' : 'sie'}`, { style: { 'inset-inline-start': `${wo}%` } },
         h('button.pl', { onclick: () => ansehen(s.id, z.spiel, g.t), disabled: !e.spiel || !e.spiel.replay || imMatch(), 'aria-label': `${t('Watch in game')}: ${text}`, title: text }, icon('play')),
         h('b', { dir: 'ltr' }, stand.join(':')), h('small', eng ? { 'aria-hidden': 'true', style: { visibility: 'hidden' } } : null, text));
     });
@@ -99,8 +95,7 @@
     return karte('zeit', null, null,
       h('div.zk', null,
         h('div.spiele', null, s.spiele.map((x) => h('button', { ...dran(x.n === z.spiel), onclick: () => { z.spiel = x.n; neuZeichnen(); } }, t('Game {n}', { n: x.n }), ' ', h('b', { dir: 'ltr' }, x.e.spiel ? x.e.spiel.tore.join(':') : `${x.e.kurz.stand[ich]}:${x.e.kurz.stand[1 - ich]}`)))),
-        h('span.leg', null, h('i.wir'), t('Pressure {name}', { name: club(s.fx.wir).name }), h('i.sie'), t('Pressure {name}', { name: club(s.fx.gegner).name }),
-          gold && h('span.tdm', null, icon('stern'), t(sieger ? 'Goal of the month' : 'Candidate for the goal of the month')))),
+        h('span.leg', null, h('i.wir'), t('Pressure {name}', { name: club(s.fx.wir).name }), h('i.sie'), t('Pressure {name}', { name: club(s.fx.gegner).name }))),
       h('div.leiste', null, marken, h('div.achse', null, minuten)),
       druckKurve(k.druck),
       !k.fertig && h('p.hin', null, t('This game was left before the end, the recording stops there.')));
@@ -269,7 +264,7 @@
       h('h3', null, icon('besen'), t('Clean up replays')),
       h('p', null, t('{mb} MB in {n} replays.', { mb: new Intl.NumberFormat(ort(), { maximumFractionDigits: 1 }).format(platz.mb), n: zahl(platz.anzahl) })),
       h('div.op', null, h('span', null, t('Delete old replays after')), h('div.seg', null, [[1, t('one season')], [2, t('two seasons')], [0, t('never')]].map(([n, text]) => h('button', { ...dran(regeln.nach === n), onclick: () => setze({ nach: n }) }, text)))),
-      h('div.op', null, h('span', null, t('Always keep')), h('div.ha', null, haken('fav', t('Favourites')), haken('finale', t('Finals')), haken('rivale', t('Games against rivals')), haken('tdm', t('Goals of the month')))),
+      h('div.op', null, h('span', null, t('Always keep')), h('div.ha', null, haken('fav', t('Favourites')), haken('finale', t('Finals')), haken('rivale', t('Games against rivals')))),
       h('p.hin', null, weg.length ? t('Cleaning up now removes {n} replays. It also happens by itself at the start of every season.', { n: zahl(weg.length) }) : t('Nothing to clean up right now. It also happens by itself at the start of every season.')),
       h('div.kn', null, h('button.bt', { onclick: () => { z.pop = false; z.sicher = false; neuZeichnen(); seite.focus(); } }, t('Close')), los));
   }
@@ -320,41 +315,6 @@
   // A game just played: the main process has its recording a second after the end, the page asks for it when it opens.
   let geholt = 0;
   const holen = () => { if (Date.now() - geholt < 5000 || imMatch()) return; geholt = Date.now(); Promise.resolve().then(() => tu({ art: 'replay-holen' })); };
-
-  // ---- Goal of the month on the start page ----
-  // For a week after the pick it takes the place of the news picture. The hub builds the start page as text, so this is text too.
-  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-  const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
-  const plusTage = (tag, n) => new Date(Date.parse(`${tag}T12:00Z`) + n * 864e5).toISOString().slice(0, 10);
-  function tdmJetzt() {
-    const x = (r().tdm || []).at(-1), heute = C() && C().currentDate;
-    return x && heute >= x.datum && heute < plusTage(x.datum, 7) ? x : null;
-  }
-  function tdmHtml(x) {
-    const monat = new Intl.DateTimeFormat(ort(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${x.monat}-15T12:00Z`));
-    const e = r().spiele[x.key], start = e && e.kurz ? e.kurz.start || 0 : 0, replay = e && e.spiel && e.spiel.replay && !imMatch();
-    const zahlen = [[zahl(x.kmh), 'km/h'], [`${new Intl.NumberFormat(ort(), { maximumFractionDigits: 1 }).format((x.hoehe || 0) / 100)} m`, t('Height')], [uhr(x.t - start), t('Game time')]];
-    const satz = `${t(x.luft ? 'From the air, with {n} km/h, at {event}.' : 'With {n} km/h, at {event}.', { n: zahl(x.kmh), event: x.event || t(ART[W.artVon(x.stage)]) })} ${t('Chosen from {n} goals of the month.', { n: zahl(x.anzahl) })}`;
-    return `<div class="hero ${VOR}tdm" dir="${window.I18N.dir()}"><div class="${VOR}tdm-bild">${feld(x.bahn).outerHTML}<div class="${VOR}tdm-werte">${zahlen.map(([a, b]) => `<span><b dir="ltr">${esc(a)}</b>${esc(b)}</span>`).join('')}</div></div>`
-      + `<div class="${VOR}tdm-text"><small>${esc(t('Goal of the month'))} · ${esc(monat)}</small><h2 dir="auto">${esc(t('{name} against {club}', { name: x.name, club: club(x.gegen).name }))}</h2><p>${esc(satz)}</p>`
-      + (x.ich ? `<div class="${VOR}tdm-titel">${esc(t('New title:'))} <b dir="ltr">Goal of the Month ${esc(new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${x.monat}-15T12:00Z`)))}</b></div>` : '')
-      + `<div class="${VOR}tdm-kn"><button type="button" class="${VOR}tdm-an" data-rlhu-tdm="play"${replay ? '' : ' disabled'}>${esc(t('Watch in game'))}</button>`
-      + (x.ich ? `<button type="button" class="${VOR}tdm-tr" data-rlhu-tdm="tragen">${esc(t('Wear as title'))}</button>` : '') + '</div></div></div>';
-  }
-  if (typeof window.newsHeroHtml === 'function') {
-    const alt = window.newsHeroHtml;
-    window.newsHeroHtml = function (...a) {
-      try { const x = rl() && tdmJetzt(); if (x) return tdmHtml(x); } catch (e) { console.error('[RL Hub Ultimate] Goal of the month', e); }
-      return alt.apply(this, a);
-    };
-    document.addEventListener('click', async (ev) => {
-      const b = ev.target && ev.target.closest && ev.target.closest('[data-rlhu-tdm]'), was = b && b.dataset && b.dataset.rlhuTdm, x = was && tdmJetzt();
-      if (!x) return;
-      if (was === 'play') { const [fx, n] = x.key.split('-').map(Number); await ansehen(fx, n, x.t); return; }
-      try { S = await window.hub.lockerSave({ ...(C().locker || {}), title: `rlhu:tdm:${x.monat}` }); window.showToast(t('You are wearing the title now.'), 'success'); } catch { window.showToast(t('The title could not be saved.'), 'error'); }
-      window.render();
-    });
-  }
 
   (window.__rlhuProfilReiter ||= []).push({ name: () => t('Replays'), wenn: (p) => !!p.ich && !!rl(), bau: seite });
 }

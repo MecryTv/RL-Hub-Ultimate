@@ -73,9 +73,6 @@
 .rlhu-r-tor::after { content: ""; width: 2px; height: 9px; background: currentColor; }
 .rlhu-r-tor.rlhu-r-wir { color: var(--ak); } .rlhu-r-tor.rlhu-r-sie { color: #ff8a3d; }
 .rlhu-r-tor b { color: var(--t1); font-size: 15px; } .rlhu-r-tor small { font-size: 12px; }
-.rlhu-r-seite .rlhu-r-tor.rlhu-r-gold .rlhu-r-pl { box-shadow: 0 0 0 3px #ffd257; }
-.rlhu-r-leg .rlhu-r-tdm { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 10px; color: #ffd257; font-weight: 700; }
-.rlhu-r-seite .rlhu-r-leg svg.rlhu-r-ic { width: 13px; height: 13px; fill: currentColor; }
 .rlhu-r-seite .rlhu-r-pl { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: currentColor; }
 .rlhu-r-seite .rlhu-r-pl svg.rlhu-r-ic { width: 14px; height: 14px; color: #0b1a22; }
 .rlhu-r-achse { position: absolute; inset-inline: 0; top: 100%; }
@@ -166,21 +163,6 @@
 .rlhu-r-seite .rlhu-r-bt { flex: 1; padding: 8px; border-radius: 4px; background: #414a5c; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; font-size: 13px; }
 .rlhu-r-seite .rlhu-r-bt.rlhu-r-haupt { background: var(--ak); color: var(--aki); }
 
-/* Goal of the month on the start page, in place of the news picture */
-.hero.rlhu-r-tdm { display: grid !important; grid-template-columns: 1.15fr 1fr; gap: 22px; align-items: center; padding: 20px 24px !important; background: radial-gradient(circle at 20% 30%, #3b2a6e, #1a1f2c 70%) !important; color: #fff; font-family: "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif; border-radius: 4px; overflow: hidden; }
-.rlhu-r-tdm-bild { min-width: 0; }
-.rlhu-r-tdm-werte { display: flex; gap: 20px; margin-top: 8px; font-size: 13px; color: #c8d0de; }
-.rlhu-r-tdm-werte b { display: block; font-size: 26px; color: #ffd257; }
-.rlhu-r-tdm-text { min-width: 0; }
-.rlhu-r-tdm-text small { color: #ffd257; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; font-size: 13px; }
-.rlhu-r-tdm-text h2 { font: 800 36px/1.05 "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif; margin: 6px 0; text-transform: uppercase; overflow-wrap: anywhere; }
-.rlhu-r-tdm-text p { color: #c8d0de; font-size: 16px; margin: 0; }
-.rlhu-r-tdm-titel { margin-top: 12px; background: rgba(255, 210, 87, 0.15); border-inline-start: 4px solid #ffd257; padding: 8px 12px; font-size: 15px; }
-.rlhu-r-tdm-titel b { color: #ffd257; }
-.rlhu-r-tdm-kn { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
-.rlhu-r-tdm-kn button { white-space: nowrap; border: 0; padding: 11px 16px; border-radius: 4px; background: #414a5c; color: #fff; font: 800 14px "Bahnschrift", sans-serif; letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; }
-.rlhu-r-tdm-kn .rlhu-r-tdm-an { background: #ffd257; color: #2a1d00; }
-.rlhu-r-tdm-kn button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* Homework of the week in the coach card (W-0018) */
 .rlhu-r-hw { flex: none; margin-top: 8px; background: #13323d; border-radius: 5px; padding: 8px 12px; display: grid; gap: 3px; }
 .rlhu-r-hw > b { font-size: 14.5px; color: var(--t1); } .rlhu-r-hw > small { color: var(--t2); font-size: 12.5px; }
