@@ -15,7 +15,7 @@ const VERZEICHNIS: &str = "install.json";
 /// The addon notes here which BakkesMod folder it put the replays plugin into (addon/plugin.js).
 const BAKKESMOD: &str = "bakkesmod.json";
 const PLUGIN: &str = "ultimatereplays";
-const PLUGIN_BEFEHLE: [&str; 3] = ["ultimatereplays_arm", "ultimatereplays_play", "ultimatereplays_status"];
+const PLUGIN_BEFEHLE: [&str; 4] = ["ultimatereplays_arm", "ultimatereplays_play", "ultimatereplays_status", "ultimatereplays_reel"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -439,7 +439,7 @@ mod tests {
             ("plugins/ultimatereplays.dll", "dll"),
             ("plugins/rlcareermode.dll", "hub"),
             ("cfg/plugins.cfg", "plugin load rlcareermode\r\nplugin load ultimatereplays\r\nplugin load \"UltimateReplays\" // again\r\nwriteplugins\r\n"),
-            ("data/rcon_commands.cfg", "rlcareer_arm\nultimatereplays_arm\nultimatereplays_play\nultimatereplays_status\nrlcareer_save_replays\n"),
+            ("data/rcon_commands.cfg", "rlcareer_arm\nultimatereplays_arm\nultimatereplays_play\nultimatereplays_status\nultimatereplays_reel\nrlcareer_save_replays\n"),
             ("data/ultimatereplays/status.json", "{}"),
         ] {
             let p = bakkes.join(datei);

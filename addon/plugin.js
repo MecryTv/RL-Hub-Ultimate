@@ -3,7 +3,7 @@
 // Runs at every start of the hub and every ten minutes, so it also catches a BakkesMod that came later or was reinstalled.
 
 const NAME = 'ultimatereplays';
-const BEFEHLE = ['ultimatereplays_arm', 'ultimatereplays_play', 'ultimatereplays_status'];
+const BEFEHLE = ['ultimatereplays_arm', 'ultimatereplays_play', 'ultimatereplays_status', 'ultimatereplays_reel'];
 // Hub 0.2.0-beta.38 sends these, but forgets them in its list, so BakkesMod refuses them and no replay is ever kept.
 const HUB_FEHLT = ['rlcareer_save_replays', 'rlcareer_replay_name'];
 const ALLE = [...BEFEHLE, ...HUB_FEHLT];

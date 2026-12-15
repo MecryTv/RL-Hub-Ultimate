@@ -1,6 +1,7 @@
-// RL Hub Ultimate: records career games for the page Replays and opens a replay at a moment.
+// RL Hub Ultimate: records career games for the page Replays, opens a replay at a moment and plays a highlights reel.
 // Ultimate arms it over RCON before every career game (ultimatereplays_arm <token>). Without that it records nothing.
 // Writes only into bakkesmod/data/ultimatereplays: status.json, protokoll.txt and one <token>.json per recorded match.
+// Reads reel.json from there, which the add-on writes before ultimatereplays_reel.
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -14,10 +15,13 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <locale>
 #include <optional>
 #include <sstream>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 #pragma warning(push, 0)
@@ -32,12 +36,14 @@
 #include "bakkesmod/wrappers/GameObject/TeamWrapper.h"
 #include "bakkesmod/wrappers/GameObject/CarComponent/BoostWrapper.h"
 #include "bakkesmod/wrappers/PlayerControllerWrapper.h"
+#include "bakkesmod/wrappers/ReplayServerWrapper.h"
 #pragma warning(pop)
 #pragma comment(lib, "pluginsdk.lib")
 
 namespace fs = std::filesystem;
-static constexpr const char* VERSION = "1.0.0";
+static constexpr const char* VERSION = "1.1.0";
 static constexpr float TAKT = 0.1f;           // one sample every 0.1 s
+static constexpr float REEL_TAKT = 0.25f;     // the reel looks at the replay every 0.25 s
 static constexpr double GUELTIG_MIN = 20.0;   // an arming that no match follows expires
 
 struct Spieler { std::string name; int team = 0; bool bot = false; bool ich = false; };
@@ -74,6 +80,66 @@ static std::string utf8(const std::wstring& w) {
 static bool gutesToken(const std::string& t) {
   return !t.empty() && t.size() <= 64 && std::all_of(t.begin(), t.end(), [](unsigned char c) { return std::isalnum(c) || c == '-' || c == '_'; });
 }
+static double wand() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
+// Reads the small JSON of reel.json. Throws on anything broken; the caller skips values of a wrong type with weg().
+struct Leser {
+  std::string_view s;
+  size_t i = 0;
+  char sieh() {
+    while (i < s.size() && std::isspace(static_cast<unsigned char>(s[i]))) ++i;
+    if (i >= s.size()) throw std::runtime_error("ends early");
+    return s[i];
+  }
+  bool falls(char c) { if (sieh() != c) return false; ++i; return true; }
+  void muss(char c) { if (!falls(c)) throw std::runtime_error(std::string("expected ") + c + " at " + std::to_string(i)); }
+  std::string text() {
+    muss('"');
+    std::string r;
+    std::wstring u; // \u escapes gather as UTF-16, so a pair of them becomes one character
+    for (;;) {
+      if (i >= s.size()) throw std::runtime_error("open string");
+      const char c = s[i++];
+      if (c == '\\' && i < s.size() && s[i] == 'u') {
+        unsigned v = 0;
+        const auto x = std::from_chars(s.data() + i + 1, s.data() + std::min(s.size(), i + 5), v, 16);
+        if (x.ec != std::errc() || x.ptr != s.data() + i + 5) throw std::runtime_error("bad \\u");
+        u += static_cast<wchar_t>(v); i += 5; continue;
+      }
+      if (!u.empty()) { r += utf8(u); u.clear(); }
+      if (c == '"') return r;
+      if (c != '\\') { r += c; continue; }
+      if (i >= s.size()) throw std::runtime_error("open string");
+      const char e = s[i++];
+      r += e == 'n' ? '\n' : e == 't' ? '\t' : e == 'r' ? '\r' : e == 'b' ? '\b' : e == 'f' ? '\f' : e;
+    }
+  }
+  double nummer() {
+    sieh();
+    const size_t a = i;
+    while (i < s.size() && std::string_view("+-.0123456789eE").find(s[i]) != std::string_view::npos) ++i;
+    double d = 0;
+    const auto x = std::from_chars(s.data() + a, s.data() + i, d);
+    if (x.ec != std::errc() || x.ptr != s.data() + i) throw std::runtime_error("bad number");
+    return d;
+  }
+  void weg(int tiefe = 0) {
+    if (tiefe > 32) throw std::runtime_error("too deep");
+    const char c = sieh();
+    if (c == '{') objekt([&](const std::string&) { weg(tiefe + 1); });
+    else if (c == '[') liste([&] { weg(tiefe + 1); });
+    else if (c == '"') text();
+    else {
+      const size_t a = i;
+      while (i < s.size() && std::string_view(",]} \t\r\n").find(s[i]) == std::string_view::npos) ++i;
+      if (i == a) throw std::runtime_error(std::string("unexpected ") + c);
+    }
+  }
+  template <class F> void objekt(F f) { muss('{'); if (falls('}')) return; do { const std::string k = text(); muss(':'); f(k); } while (falls(',')); muss('}'); }
+  template <class F> void liste(F f) { muss('['); if (falls(']')) return; do f(); while (falls(',')); muss(']'); }
+};
+
+struct Szene { std::string datei, zeile1, zeile2; double ab = -1, bis = -1; };
 
 class UltimateReplays : public BakkesMod::Plugin::BakkesModPlugin {
   fs::path ordner;
@@ -98,6 +164,18 @@ class UltimateReplays : public BakkesMod::Plugin::BakkesModPlugin {
   bool verlaengerung = false;
   double letztesT = 0, letztesTor = -1; int letzteKmh = 0, letzteHoehe = 0;
   bool uhrGewaehlt = false, replayUhr = false; // one source of time per recording, so t never jumps
+
+  // The highlights reel: the scenes of reel.json, one after another
+  struct Reel {
+    std::vector<Szene> szenen;
+    size_t szene = 0;
+    bool an = false, spielt = false;   // running; the current scene is playing (else its replay is still opening)
+    bool neu = false, bewegt = false;  // the replay of the scene is there; the replay time moved during the scene
+    std::uintptr_t alt = 0;            // the replay before opening, to tell a newly loaded one
+    double befohlen = 0, da = 0, beginn = 0, letzteWand = 0, letzteT = -1, gelaufen = 0; // wall clock, except letzteT and gelaufen
+    int matchTakte = 0;
+  } reel;
+  int reelLauf = 0;                  // goes up with every start and stop, so old timers stop
 
   void protokoll(const std::string& text) {
     cvarManager->log("UltimateReplays: " + text);
@@ -288,13 +366,166 @@ class UltimateReplays : public BakkesMod::Plugin::BakkesModPlugin {
     protokoll(std::string(fertig ? "saved " : "saved unfinished ") + name + ", " + std::to_string(zeiten.size()) + " samples");
   }
 
-  void abspielen(const std::string& pfad, float zeit) {
-    if (gameWrapper->IsInOnlineGame() || (gameWrapper->IsInGame() && !gameWrapper->IsInReplay())) { protokoll("not opening a replay during a match"); return; }
+  bool imMatch() { return gameWrapper->IsInOnlineGame() || (gameWrapper->IsInGame() && !gameWrapper->IsInReplay()); }
+
+  bool abspielen(const std::string& pfad, float zeit) {
+    if (imMatch()) { protokoll("not opening a replay during a match"); return false; }
     const std::wstring w = breit(pfad);
     std::error_code e;
-    if (_wcsicmp(fs::path(w).extension().c_str(), L".replay") != 0 || !fs::is_regular_file(fs::path(w), e)) { protokoll("no replay at " + pfad); return; }
+    if (_wcsicmp(fs::path(w).extension().c_str(), L".replay") != 0 || !fs::is_regular_file(fs::path(w), e)) { protokoll("no replay at " + pfad); return false; }
     protokoll("opening " + pfad + " at " + zahl(zeit));
     gameWrapper->PlayReplayFromTime(w, std::max(0.f, zeit));
+    return true;
+  }
+
+  // The replay being watched: its address tells a newly loaded one from the one before, its time how far it has played.
+  std::uintptr_t replayAdresse() {
+    if (!gameWrapper->IsInReplay()) return 0;
+    auto r = gameWrapper->GetGameEventAsReplay();
+    return r.IsNull() ? 0 : r.memory_address;
+  }
+  double replayJetzt() {
+    if (!gameWrapper->IsInReplay()) return -1;
+    auto r = gameWrapper->GetGameEventAsReplay();
+    if (r.IsNull()) return -1;
+    const double t = r.GetReplayTimeElapsed();
+    return std::isfinite(t) && t >= 0 ? t : -1;
+  }
+
+  std::vector<Szene> reelLesen() {
+    std::ifstream datei(ordner / "reel.json", std::ios::binary);
+    if (!datei) throw std::runtime_error("missing");
+    const std::string inhalt((std::istreambuf_iterator<char>(datei)), std::istreambuf_iterator<char>());
+    Leser l{ inhalt };
+    std::vector<Szene> szenen;
+    l.objekt([&](const std::string& schluessel) {
+      if (schluessel != "szenen" || l.sieh() != '[') { l.weg(); return; }
+      l.liste([&] {
+        Szene sz;
+        if (l.sieh() != '{') l.weg();
+        else l.objekt([&](const std::string& feld) {
+          const char c = l.sieh();
+          const bool zahlKommt = c == '-' || std::isdigit(static_cast<unsigned char>(c));
+          if (c == '"' && feld == "datei") sz.datei = l.text();
+          else if (c == '"' && feld == "zeile1") sz.zeile1 = l.text();
+          else if (c == '"' && feld == "zeile2") sz.zeile2 = l.text();
+          else if (zahlKommt && feld == "ab") sz.ab = std::max(0.0, l.nummer());
+          else if (zahlKommt && feld == "bis") sz.bis = l.nummer();
+          else l.weg();
+        });
+        szenen.push_back(std::move(sz)); // broken ones too, so the protokoll can name them by number
+      });
+    });
+    return szenen;
+  }
+
+  void reelStart() {
+    if (imMatch()) { protokoll("not playing the reel during a match"); return; }
+    std::vector<Szene> szenen, gute;
+    try { szenen = reelLesen(); }
+    catch (const std::exception& e) { protokoll(std::string("reel.json not usable: ") + e.what()); return; }
+    catch (...) { protokoll("reel.json not usable"); return; }
+    for (size_t n = 0; n < szenen.size(); ++n) {
+      if (!szenen[n].datei.empty() && szenen[n].ab >= 0 && szenen[n].bis > szenen[n].ab) gute.push_back(std::move(szenen[n]));
+      else protokoll("reel: scene " + std::to_string(n + 1) + " is broken, skipped");
+    }
+    if (gute.empty()) { protokoll("reel: no scenes"); return; }
+    reelStopp("reel stopped for a new one");
+    reel = Reel{}; reel.szenen = std::move(gute); reel.an = true; ++reelLauf;
+    gameWrapper->RegisterDrawable([this](CanvasWrapper c) { reelZeichnen(c); });
+    protokoll("reel of " + std::to_string(reel.szenen.size()) + " scenes");
+    reelOeffnen(0);
+    if (reel.an) reelTakt(reelLauf);
+  }
+
+  void reelStopp(const std::string& grund) {
+    if (!reel.an) return;
+    reel.an = reel.spielt = false; ++reelLauf;
+    gameWrapper->UnregisterDrawables();
+    protokoll(grund);
+  }
+
+  // Opens scene n, or the next one whose replay exists: a jump in time within the replay being watched, else the file is loaded.
+  void reelOeffnen(size_t n) {
+    const std::string vorher = reel.spielt ? reel.szenen[reel.szene].datei : std::string();
+    reel.spielt = false;
+    for (; n < reel.szenen.size(); ++n) {
+      const Szene& s = reel.szenen[n];
+      reel.szene = n; reel.neu = false; reel.da = 0;
+      reel.befohlen = reel.letzteWand = wand(); reel.alt = replayAdresse();
+      std::error_code e;
+      if (!vorher.empty() && reel.alt != 0 && fs::equivalent(fs::path(breit(vorher)), fs::path(breit(s.datei)), e)) {
+        protokoll("reel: jumping to " + zahl(s.ab));
+        gameWrapper->GetGameEventAsReplay().SkipToTime(static_cast<float>(s.ab));
+        reel.neu = true; // nothing to load
+        return;
+      }
+      if (abspielen(s.datei, static_cast<float>(s.ab))) return;
+    }
+    reelStopp("reel finished");
+  }
+
+  void reelTakt(int l) {
+    gameWrapper->SetTimeout([this, l](GameWrapper*) { if (!reel.an || l != reelLauf) return; reelSchritt(); reelTakt(l); }, REEL_TAKT);
+  }
+
+  void reelSchritt() {
+    // Four looks in a row, so that a moment while a replay loads cannot pass for a match.
+    reel.matchTakte = imMatch() ? reel.matchTakte + 1 : 0;
+    if (reel.matchTakte >= 4) { reelStopp("reel stopped, a match started"); return; }
+    const double w = wand();
+    const Szene& s = reel.szenen[reel.szene];
+    if (!reel.spielt) {
+      // The replay of the scene is there when the game was out of a replay, has another one, or stood still while loading.
+      const std::uintptr_t a = replayAdresse();
+      reel.neu = reel.neu || a == 0 || a != reel.alt || w - reel.letzteWand > 1.0;
+      reel.letzteWand = w;
+      if (a != 0 && (reel.neu || w - reel.befohlen > 20)) {
+        if (reel.da == 0) reel.da = w;
+        // It plays once its time has reached the scene, or after 3 s when the time tells nothing.
+        const double t = replayJetzt();
+        if ((t >= s.ab - 2 && t < s.bis) || w - reel.da > 3) szeneBeginnt(w, t);
+      } else if (w - reel.befohlen > 60) reelStopp("reel stopped, the replay did not open");
+      return;
+    }
+    if (!gameWrapper->IsInReplay()) { reelStopp("reel stopped, the replay was left"); return; }
+    // Played time from the replay time, so pauses and slow motion count right. Without a replay time the clock counts.
+    const double t = replayJetzt(), dw = std::min(w - reel.letzteWand, 1.0);
+    double dt = dw;
+    if (t >= 0 && reel.letzteT >= 0) {
+      dt = t - reel.letzteT;
+      reel.bewegt = reel.bewegt || dt != 0;
+      if (dt > 2 * dw + 0.1) dt = dw; // faster than double speed is a jump, not playing
+    }
+    reel.gelaufen += std::max(dt, 0.0);
+    reel.letzteT = t; reel.letzteWand = w;
+    // A replay time that never moves tells nothing either.
+    const double gelaufen = !reel.bewegt && w - reel.beginn > 2 ? w - reel.beginn : reel.gelaufen;
+    if (gelaufen < s.bis - s.ab) return;
+    protokoll("reel: scene " + std::to_string(reel.szene + 1) + " done by the " + (reel.bewegt ? "replay time" : "clock"));
+    reelOeffnen(reel.szene + 1);
+  }
+
+  void szeneBeginnt(double w, double t) {
+    reel.spielt = true; reel.beginn = reel.letzteWand = w; reel.letzteT = t; reel.gelaufen = 0; reel.bewegt = false;
+    protokoll("reel: scene " + std::to_string(reel.szene + 1) + " plays" + (t >= 0 ? " from " + zahl(t) : ", replay time unknown"));
+  }
+
+  // Bottom left over the game: a dark box with the small line in the accent colour and the big white one.
+  void reelZeichnen(CanvasWrapper c) {
+    if (!reel.an || !reel.spielt) return;
+    const Szene& s = reel.szenen[reel.szene];
+    if (s.zeile1.empty() && s.zeile2.empty()) return;
+    const auto farbe = [&c](int r, int g, int b, int a) { c.SetColor(static_cast<char>(r), static_cast<char>(g), static_cast<char>(b), static_cast<char>(a)); };
+    const float hoch = static_cast<float>(c.GetSize().Y), k = hoch / 1080.f, k1 = 1.6f * k, k2 = 2.6f * k, innen = 16 * k, luft = 6 * k;
+    const Vector2F m1 = c.GetStringSize(s.zeile1, k1, k1), m2 = c.GetStringSize(s.zeile2, k2, k2);
+    const float x = 40 * k, breite = std::max(m1.X, m2.X) + 2 * innen, h = m1.Y + luft + m2.Y + 2 * innen, y = hoch - 170 * k - h;
+    farbe(8, 12, 18, 190);
+    c.SetPosition(Vector2F{ x, y }); c.FillBox(Vector2F{ breite, h });
+    farbe(0x24, 0xc6, 0xdc, 255);
+    c.SetPosition(Vector2F{ x + innen, y + innen }); c.DrawString(s.zeile1, k1, k1);
+    farbe(255, 255, 255, 255);
+    c.SetPosition(Vector2F{ x + innen, y + innen + m1.Y + luft }); c.DrawString(s.zeile2, k2, k2);
   }
 
 public:
@@ -320,6 +551,11 @@ public:
       try { zeit = std::stof(w[2]); } catch (...) { protokoll("play needs a time in seconds"); return; }
       abspielen(w[1], zeit);
     });
+    befehl("ultimatereplays_reel", "Play the highlights in reel.json (RL Hub Ultimate). - stops.", [this](std::vector<std::string> w) {
+      if (w.size() < 2) reelStart();
+      else if (w[1] == "-") reelStopp("reel stopped");
+      else protokoll("reel takes no argument, or - to stop");
+    });
     befehl("ultimatereplays_status", "Writes status.json again.", [this](std::vector<std::string>) { status(); });
     gameWrapper->HookEventPost("Function GameEvent_Soccar_TA.Countdown.BeginState", [this](std::string) { beginnen(); });
     gameWrapper->HookEventPost("Function GameEvent_Soccar_TA.Active.StartRound", [this](std::string) { beginnen(); });
@@ -331,7 +567,7 @@ public:
     protokoll(std::string("loaded ") + VERSION);
   }
 
-  void onUnload() override { beenden(false); }
+  void onUnload() override { reelStopp("reel stopped, plugin unloaded"); beenden(false); }
 };
 
-BAKKESMOD_PLUGIN(UltimateReplays, "RL Hub Ultimate Replays", "1.0.0", PLUGINTYPE_FREEPLAY)
+BAKKESMOD_PLUGIN(UltimateReplays, "RL Hub Ultimate Replays", "1.1.0", PLUGINTYPE_FREEPLAY)
