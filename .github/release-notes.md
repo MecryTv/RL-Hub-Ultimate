@@ -1,18 +1,8 @@
-Your career games now become replays you can look at in the hub. On top come press conferences, a fixed 2v2 partner and games on orange. Everything from [0.5.2](https://github.com/MecryTv/RL-Hub-Ultimate/releases/tag/v0.5.2) stays as it is.
+A small fix for [0.6.0](https://github.com/MecryTv/RL-Hub-Ultimate/releases/tag/v0.6.0), which brought replays, press conferences, the 2v2 duo and games on orange.
 
-- **Replays in your profile:** a new tab shows every career game you played yourself, with the goals on a timeline, the pressure of both teams, a grade for every player and what your coach says, plus your form curve, a file on each rival and a review of your season
-- **Straight to the moment:** a click on a goal opens the replay in Rocket League a few seconds before it
-- **Real scenes in your videos:** your editor cuts videos from your own goals, saves and demos, and those get more views
-- **Press conference:** after finals, games against your rival and long streaks the press asks three questions. You see beforehand what each answer does to your followers, the rivalry and the trust of your coach
-- **League results as messages:** after every league match of your club a message tells you the score, your place in the group or what comes next in the bracket
-- **Your 2v2 duo:** every 2v2 with the same team mate builds chemistry. A well-drilled duo plays a little stronger in showmatches and draws more viewers. Goals you set up for each other add to it, and the press asks about a duo that works
-- **Homework from your coach:** your weakest point of a game becomes a goal for the week. Three recorded games that meet it bring XP and the trust of your coach
-- **Records:** fastest, highest and quickest goal, most goals and saves in a game, a goal from the air in a final, at 0:00, and 100 career goals. Some of them are titles
-- **Season highlights in Rocket League:** one click plays the ten best scenes of your season one after another in the game
-- **Blue or orange:** the team color is on. Before every series it draws your side, so about every second series you play on orange. Your team stays on the left of the score bug, then in an orange box
-- **Scouting:** before a league match or a final, a message tells you who scores against you, when the other side presses and which drill helps
+- **League messages show the right place:** after a matchday of the Ultimate League, the message took your place in the group before the other matches of that day were counted, so it could say place 1 while the table showed place 4. Now it counts the whole matchday
 
-Old replays are cleaned up at the start of a season. Favourites and finals stay, and in the tab you decide what else is kept.
+The table on the league page was always right, only the message was off. Nothing in your save changes.
 
 ## Install
 
