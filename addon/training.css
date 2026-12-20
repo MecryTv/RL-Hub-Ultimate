@@ -1,0 +1,45 @@
+/* The training mode (W-0023), part 1: the fourth tile on the hub's start screen and the first page. */
+/* Four tiles across, as in the approved mockup. */
+.pm-wrap.pm-three.rlhu-t-vier { width: min(94vw, calc(300vh + 18px)); }
+.pm-tiles.three.rlhu-t-vier { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pm-tiles.three.rlhu-t-vier .pm-title { font-size: 8.2cqw; }
+.pm-tiles.three.rlhu-t-vier .pm-desc { font-size: 3.1cqw; }
+/* The add-on's own picture: stopwatch, ball and cones. */
+.pm-door-training .pm-art { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MDAgNjAwIj4KICA8ZGVmcz4KICAgIDxwYXR0ZXJuIGlkPSJkb3RzIiB3aWR0aD0iOSIgaGVpZ2h0PSI5IiBwYXR0ZXJuVW5pdHM9InVzZXJTcGFjZU9uVXNlIj48Y2lyY2xlIGN4PSIyLjUiIGN5PSIyLjUiIHI9IjEuNiIgZmlsbD0iI0U4MzQzRiIvPjwvcGF0dGVybj4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmFsbCIgY3g9IjM4JSIgY3k9IjMyJSIgcj0iNzAlIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjY2ZkM2Q4Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNmM3MzdjIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJrZWdlbCIgeDE9IjAiIHgyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjYzIyYTMzIi8+PHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjZmY1YTYyIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjYTUxZjI4Ii8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJ1aHIiIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjM2E0MDQ4Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMGYxMjE1Ii8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJnbGFzIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2UzZTZlYSIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPCEtLSBzd29vc2hlcyBsaWtlIHRoZSBodWIncyBhcnQgLS0+CiAgPGcgb3BhY2l0eT0iMC45NSI+CiAgICA8cGF0aCBkPSJNNjAgNTYwIEwzODAgNDAgTDQwMCA3MCBMMTEwIDU5MCBaIiBmaWxsPSIjRTgzNDNGIi8+CiAgICA8cGF0aCBkPSJNMjAgNDcwIEwzMzAgNjAgTDM0NSA5MCBMNjAgNTIwIFoiIGZpbGw9IiM5YWExYTkiLz4KICAgIDxwYXRoIGQ9Ik0xMjAgNjAwIEw0MDAgMTcwIEw0MDAgMjMwIEwxNzAgNjAwIFoiIGZpbGw9IiNFODM0M0YiIG9wYWNpdHk9IjAuODUiLz4KICAgIDxwYXRoIGQ9Ik0xMCAzODAgTDI1MCA3MCBMMjYyIDkyIEw0MCA0MjAgWiIgZmlsbD0iI2NmZDNkOCIvPgogICAgPHJlY3QgeD0iNDAiIHk9IjMwMCIgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiIGZpbGw9InVybCgjZG90cykiIHRyYW5zZm9ybT0icm90YXRlKC0zNSAxNDAgNDAwKSIgb3BhY2l0eT0iMC41NSIvPgogIDwvZz4KICA8cGF0aCBkPSJNMzAgNTIwIEMgMTYwIDQ0MCwgMjYwIDMwMCwgMzkwIDEyMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTExMzE2IiBzdHJva2Utd2lkdGg9IjIuMiIvPgogIDxwYXRoIGQ9Ik03MCA1OTAgQyAyMzAgNDcwLCAzMDAgMzMwLCAzOTUgMjYwIiBmaWxsPSJub25lIiBzdHJva2U9IiMxMTEzMTYiIHN0cm9rZS13aWR0aD0iMS40Ii8+CiAgPCEtLSB0aGUgYmFsbCAtLT4KICA8Y2lyY2xlIGN4PSIyNTAiIGN5PSIxODUiIHI9Ijg4IiBmaWxsPSJ1cmwoI2JhbGwpIi8+CiAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNWM2MzZiIiBzdHJva2Utd2lkdGg9IjMiIG9wYWNpdHk9IjAuOCI+CiAgICA8cGF0aCBkPSJNMjUwIDk3IEwyNTAgMjczIi8+PHBhdGggZD0iTTE2MiAxODUgTDMzOCAxODUiLz4KICAgIDxwYXRoIGQ9Ik0xODggMTIyIEMgMjI1IDE2MCwgMjI1IDIxMCwgMTg4IDI0OCIvPjxwYXRoIGQ9Ik0zMTIgMTIyIEMgMjc1IDE2MCwgMjc1IDIxMCwgMzEyIDI0OCIvPgogIDwvZz4KICA8Y2lyY2xlIGN4PSIyMjIiIGN5PSIxNTAiIHI9IjIyIiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIwLjU1Ii8+CiAgPCEtLSBzdG9wd2F0Y2ggLS0+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTUwIDM2MCkiPgogICAgPHJlY3QgeD0iLTE0IiB5PSItOTIiIHdpZHRoPSIyOCIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiMxMTEzMTYiLz4KICAgIDxyZWN0IHg9IjQ0IiB5PSItNzAiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiMxMTEzMTYiIHRyYW5zZm9ybT0icm90YXRlKDQwIDUyIC01OSkiLz4KICAgIDxjaXJjbGUgcj0iNzgiIGZpbGw9InVybCgjdWhyKSIvPgogICAgPGNpcmNsZSByPSI2MiIgZmlsbD0idXJsKCNnbGFzKSIvPgogICAgPGcgc3Ryb2tlPSIjMTExMzE2IiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+CiAgICAgIDxwYXRoIGQ9Ik0wIC01NiBMMCAtNDYiLz48cGF0aCBkPSJNNTYgMCBMNDYgMCIvPjxwYXRoIGQ9Ik0wIDU2IEwwIDQ2Ii8+PHBhdGggZD0iTS01NiAwIEwtNDYgMCIvPgogICAgPC9nPgogICAgPHBhdGggZD0iTTAgMCBMMCAtNDAgQTQwIDQwIDAgMCAxIDM0LjYgMjAgWiIgZmlsbD0iI0U4MzQzRiIgb3BhY2l0eT0iMC45Ii8+CiAgICA8cGF0aCBkPSJNMCAwIEwzMCAtMjYiIHN0cm9rZT0iIzExMTMxNiIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICAgIDxjaXJjbGUgcj0iNyIgZmlsbD0iIzExMTMxNiIvPgogIDwvZz4KICA8IS0tIGNvbmVzIC0tPgogIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDMwMCA0NzApIj4KICAgIDxlbGxpcHNlIGN4PSIwIiBjeT0iNjIiIHJ4PSI1OCIgcnk9IjEyIiBmaWxsPSIjMTExMzE2IiBvcGFjaXR5PSIwLjI1Ii8+CiAgICA8cGF0aCBkPSJNLTEyIC01MCBMMTIgLTUwIEw0NiA1OCBMLTQ2IDU4IFoiIGZpbGw9InVybCgja2VnZWwpIi8+CiAgICA8cGF0aCBkPSJNLTIwIC0yMiBMMjAgLTIyIEwyNyAwIEwtMjcgMCBaIiBmaWxsPSIjZmZmIi8+CiAgICA8cmVjdCB4PSItNTYiIHk9IjU0IiB3aWR0aD0iMTEyIiBoZWlnaHQ9IjEyIiByeD0iMyIgZmlsbD0iI2E1MWYyOCIvPgogIDwvZz4KICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzNzUgNTIwKSBzY2FsZSgwLjYyKSI+CiAgICA8cGF0aCBkPSJNLTEyIC01MCBMMTIgLTUwIEw0NiA1OCBMLTQ2IDU4IFoiIGZpbGw9InVybCgja2VnZWwpIi8+CiAgICA8cGF0aCBkPSJNLTIwIC0yMiBMMjAgLTIyIEwyNyAwIEwtMjcgMCBaIiBmaWxsPSIjZmZmIi8+CiAgICA8cmVjdCB4PSItNTYiIHk9IjU0IiB3aWR0aD0iMTEyIiBoZWlnaHQ9IjEyIiByeD0iMyIgZmlsbD0iI2E1MWYyOCIvPgogIDwvZz4KPC9zdmc+Cg=="); }
+
+/* The page, in the start screen's light look. */
+.rlhu-t-breit { width: min(92vw, calc(225vh + 12px)); display: flex; flex-direction: column; gap: 8px; }
+.rlhu-t-breit .pm-crumb { margin-bottom: 2px; }
+.rlhu-t-feld { background: var(--pm-white); padding: 22px 28px; }
+.rlhu-t-feld h1 { font-weight: 800; text-transform: uppercase; color: var(--pm-red); font-size: 34px; line-height: 1.05; margin: 0 0 8px; }
+.rlhu-t-feld p { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 600; color: #2a2e33; font-size: 16px; line-height: 1.45; margin: 0; max-width: 1100px; }
+.rlhu-t-zeile { display: grid; grid-template-columns: 110px minmax(0, 1fr) 300px; gap: 24px; align-items: center; margin-top: 18px; }
+.rlhu-t-art b { font-weight: 800; font-size: 34px; text-transform: uppercase; }
+.rlhu-t-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rlhu-t-chips button, .rlhu-t-seg button { font: inherit; border: 0; cursor: pointer; padding: 9px 14px; background: #fff; box-shadow: inset 0 0 0 2px #d6d9dc;
+  font-weight: 800; text-transform: uppercase; font-size: 15px; letter-spacing: .03em; color: var(--pm-ink); }
+.rlhu-t-seg { display: flex; gap: 4px; }
+.rlhu-t-seg button { min-width: 52px; background: #e6e8e9; box-shadow: none; }
+.rlhu-t-chips button.rlhu-t-an, .rlhu-t-seg button.rlhu-t-an { background: var(--pm-ink); color: #fff; box-shadow: none; }
+.rlhu-t-unten { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-top: 10px; }
+.rlhu-t-weiss { font: inherit; border: 0; background: none; cursor: pointer; display: flex; gap: 8px; align-items: center;
+  font-family: "Segoe UI", system-ui, sans-serif; font-weight: 600; font-size: 14px; color: #4a5057; text-align: start; }
+.rlhu-t-weiss i { flex: none; width: 16px; height: 16px; border: 2px solid #8a9199; }
+.rlhu-t-weiss.rlhu-t-an i { background: var(--pm-red); border-color: var(--pm-red); }
+.rlhu-t-ziel { display: flex; gap: 14px; align-items: center; background: #fff; padding: 10px 16px; min-height: 104px; }
+.rlhu-t-ziel svg { flex: none; overflow: visible; }
+.rlhu-t-ziel small { display: block; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; font-size: 12px; color: #6b737c; }
+.rlhu-t-ziel b { display: block; font-weight: 800; text-transform: uppercase; font-size: 26px; color: var(--pm-red); line-height: 1.05; }
+.rlhu-t-frage { flex: none; width: 70px; height: 80px; display: grid; place-items: center; background: #e6e8e9; font-weight: 800; font-size: 40px; color: #9aa1a9;
+  clip-path: polygon(50% 0, 100% 22%, 100% 76%, 50% 100%, 0 76%, 0 22%); }
+.rlhu-t-stand { display: flex; gap: 24px; align-items: center; }
+.rlhu-t-stand .rlhu-t-ziel { min-width: 300px; }
+.rlhu-t-fuss { display: flex; gap: 10px; align-items: center; }
+.rlhu-t-luft { flex: 1; }
+.rlhu-t-fuss button { font: inherit; border: 0; cursor: pointer; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+.rlhu-t-zurueck { background: #5d6670; color: #fff; font-size: 14px; padding: 10px 16px; }
+.rlhu-t-hell { background: #fff; color: var(--pm-ink); box-shadow: inset 0 0 0 2px #c9cdd1; font-size: 15px; padding: 11px 18px; }
+.rlhu-t-spielen { background: var(--pm-red); color: #fff; font-size: 22px; padding: 16px 34px; }
+.rlhu-t-spielen:hover, .rlhu-t-hell:hover { filter: brightness(1.08); }
+/* Arabic: the hub keeps its left-to-right layout, the texts themselves run right to left. */
+.rlhu-t-seite[lang="ar"] :is(h1, p, small, b, span, button) { unicode-bidi: plaintext; }

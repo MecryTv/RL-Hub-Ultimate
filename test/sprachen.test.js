@@ -57,6 +57,10 @@ test('every text of the Ultimate tab is translated, by us or by the hub', () => 
   const ablauf = [...Object.values(require('../addon/replays-werte.js').AUFGABE), ...[...lies('replays-ablauf.js').matchAll(/'((?:[A-Z{])[^']* [^']*)'/g)].map((m) => m[1])];
   assert.ok(ablauf.length > 35, String(ablauf.length));
   for (const text of ablauf) assert.ok(worte[text], `replays-ablauf: ${text}`);
+  // Training (W-0023): the window's texts and the names of the training ranks.
+  const training = [...texte(lies('training-fenster.js')), ...require('../addon/training-werte.js').RAENGE.map((r) => r.name)];
+  assert.ok(training.length > 15, String(training.length));
+  for (const text of training) assert.ok(worte[text] || vomHub.has(text), `training: ${text}`);
   // Mans and league: what stands in lists is translated where it is shown.
   for (const datei of ['mans-ablauf.js', 'mans-fenster.js', 'liga-ablauf.js', 'liga-fenster.js']) {
     const code = lies(datei), aus = [...texte(code), ...[...code.matchAll(/(?:MODUS|ANSICHT|TITEL) = (\{.*?\});/g)].flatMap((m) => [...m[1].matchAll(/'([A-Z][^']+)'/g)].map((x) => x[1]))];

@@ -52,7 +52,7 @@ test('a click on the tile shows the page with the 1v1 rank and the training rank
   const text = x.app.textContent;
   assert.match(text, /Dein Rang in Rocket League/);
   assert.match(text, /Orbit I/);
-  assert.match(text, /64 Punkte/);
+  assert.match(text, /Punkte: 64/, "the dictionary already has {n} points as \"Punkte: {n}\"");
   assert.match(text, /Noch 2 Testmatches/);
   assert.ok(x.knopf('Silber'), 'the real ranks in the player\'s language');
 });

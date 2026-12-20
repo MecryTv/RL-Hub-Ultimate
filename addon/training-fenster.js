@@ -48,7 +48,8 @@
     const chip = (name, i) => h(`button.chip${!weiss && wahl.rl === i ? '.an' : ''}`, { 'data-rl': i, onclick: neu({ rl: i }) }, name);
     const stufe = (s, i) => h(`button.stufe${!weiss && wahl.stufe === i ? '.an' : ''}`, { 'data-stufe': i, onclick: neu({ stufe: i }) }, s);
     const kasten = (s, oben, unten) => h('div.ziel', null, s == null ? h('div.frage', null, '?') : bild(s, 70), h('div', null, h('small', null, oben), h('b', null, unten)));
-    app.replaceChildren(wie(h('div.seite', null,
+    // The language on the page itself, so Arabic texts can run right to left inside the hub's left-to-right layout.
+    app.replaceChildren(wie(h('div.seite', { lang: sprache() },
       h('div.breit', null,
         wie(h('div', null, wie(h('span', null, 'RL Career Hub'), 'pm-crumb-b'), wie(h('span', null, '›'), 'pm-crumb-sep'), wie(h('span', null, t('Training')), 'pm-crumb-a')), 'pm-crumb'),
         h('div.feld', null,
@@ -57,7 +58,7 @@
           h('div.zeile', null,
             h('div.art', null, h('b', null, '1v1')),
             h('div.wahl', null, h('div.chips', null, namen.map(chip)), h('div.unten', null, h('div.seg', null, STUFE.map(stufe)),
-              h(`button.weiss${weiss ? '.an' : ''}`, { onclick: () => { weiss = !weiss; seite(); } }, h('i'), t("I don't know: test matches decide")))),
+              h(`button.weiss${weiss ? '.an' : ''}`, { onclick: () => { weiss = !weiss; seite(); } }, h('i'), t('Not sure: the test matches decide')))),
             kasten(start && start.s, t('You start as'), start ? rang(start.s) : t('After the test matches')))),
         f && h('div.feld.stand', null,
           kasten(f.s, t('Your 1v1 training rank'), rang(f.s)),
