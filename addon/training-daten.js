@@ -1,0 +1,61 @@
+'use strict';
+// The training's own store (W-0023): <userData>/rl-hub-ultimate/training.json. The career save is never touched.
+const W = require('./training-werte.js');
+
+const LEER = () => ({ v: 1, rl: {}, formate: {}, spiele: [] });
+const MAX_SPIELE = 100, MAX_AUFNAHMEN = 20;
+
+function erstelle({ fs, path, datei, jetzt = () => new Date() }) {
+  function laden() {
+    let text;
+    try { text = fs.readFileSync(datei, 'utf8'); } catch { return LEER(); }
+    try {
+      const d = JSON.parse(text);
+      if (d && d.v === 1 && d.formate && Array.isArray(d.spiele)) return d;
+    } catch { /* broken, kept below */ }
+    // Broken or empty: keep it beside, so nothing is lost, and start fresh.
+    try { fs.renameSync(datei, `${datei}.kaputt`); } catch { /* nothing to keep */ }
+    return LEER();
+  }
+
+  function speichern(d) {
+    fs.mkdirSync(path.dirname(datei), { recursive: true });
+    fs.writeFileSync(`${datei}.neu`, JSON.stringify(d));
+    fs.renameSync(`${datei}.neu`, datei);
+  }
+
+  const neu = (start) => ({ ...start, spiele: 0, siege: 0, letzte: [], best: start.s, startS: start.s, aufstiege: 0 });
+
+  // The real RL ranks for 1v1, 2v2 and 3v3; null means "I don't know". Formats already played keep their estimate.
+  function einrichten(d, rl) {
+    d.rl = { ...d.rl, ...rl };
+    for (const [k, wert] of Object.entries(rl)) if (!(d.formate[k] && d.formate[k].spiele)) d.formate[k] = neu(W.start(k, wert || {}));
+  }
+
+  function format(d, k) {
+    if (d.formate[k]) return d.formate[k];
+    const f = W.formatVon(k);
+    d.formate[k] = neu(f.wir === f.sie ? W.start(k, d.rl[k] || {}) : W.start(k, { basis: format(d, f.basis) }));
+    return d.formate[k];
+  }
+
+  const eintragen = (d, eintrag) => { d.spiele = [eintrag, ...d.spiele].slice(0, MAX_SPIELE); };
+
+  function buchen(d, { format: k, b, tore, spieler, key }) {
+    const f = format(d, k), sieg = tore[0] > tore[1];
+    const { auf, ab, ...n } = W.lernen(f, { b, sieg, tordiff: tore[0] - tore[1] });
+    d.formate[k] = { ...n, spiele: f.spiele + 1, siege: f.siege + (sieg ? 1 : 0), letzte: [sieg, ...f.letzte].slice(0, 5), best: Math.max(f.best, n.s), aufstiege: f.aufstiege + (auf ? 1 : 0) };
+    eintragen(d, { zeit: jetzt().toISOString(), format: k, tore, b, vorher: f.s, nachher: n.s, test: f.tests > 0, spieler, key });
+    return { vorher: f.s, nachher: n.s, auf, ab };
+  }
+
+  // No result arrived (quit, crash): listed, but the estimate stays.
+  const abgebrochen = (d, { format: k, key }) => eintragen(d, { zeit: jetzt().toISOString(), format: k, abgebrochen: true, key });
+
+  // Recordings of matches older than the last 20 are deleted; their evaluation stays in the list.
+  const alteAufnahmen = (d) => d.spiele.slice(MAX_AUFNAHMEN).map((e) => e.key).filter(Boolean);
+
+  return { laden, speichern, einrichten, format, buchen, abgebrochen, alteAufnahmen };
+}
+
+module.exports = { erstelle };
