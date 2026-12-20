@@ -1,6 +1,7 @@
 'use strict';
 // The training's own store (W-0023): <userData>/rl-hub-ultimate/training.json. The career save is never touched.
 const W = require('./training-werte.js');
+const A = require('./training-auswertung.js');
 
 const LEER = () => ({ v: 1, rl: {}, formate: {}, spiele: [] });
 const MAX_SPIELE = 100, MAX_AUFNAHMEN = 20;
@@ -43,12 +44,24 @@ function erstelle({ fs, path, datei, jetzt = () => new Date() }) {
 
   const eintragen = (d, eintrag) => { d.spiele = [eintrag, ...d.spiele].slice(0, MAX_SPIELE); };
 
-  function buchen(d, { format: k, b, tore, spieler, key }) {
-    const f = format(d, k), sieg = tore[0] > tore[1];
+  // sieg: whether the player won the series (by games); without it, the goals of a single game decide.
+  function buchen(d, { format: k, b, tore, sieg = tore[0] > tore[1], bestOf = 1, spieler, key }) {
+    const f = format(d, k);
     const { auf, ab, ...n } = W.lernen(f, { b, sieg, tordiff: tore[0] - tore[1] });
+    const einstufung = f.tests > 0 && n.tests === 0, zeit = jetzt().toISOString();
     d.formate[k] = { ...n, spiele: f.spiele + 1, siege: f.siege + (sieg ? 1 : 0), letzte: [sieg, ...f.letzte].slice(0, 5), best: Math.max(f.best, n.s), aufstiege: f.aufstiege + (auf ? 1 : 0) };
-    eintragen(d, { zeit: jetzt().toISOString(), format: k, tore, b, vorher: f.s, nachher: n.s, test: f.tests > 0, spieler, key });
-    return { vorher: f.s, nachher: n.s, auf, ab };
+    eintragen(d, { zeit, format: k, tore, sieg, bestOf, b, vorher: f.s, nachher: n.s, test: f.tests > 0, einstufung, spieler, key });
+    const neu = A.abzeichenNeu(d);
+    if (neu.length) d.abzeichen = { ...d.abzeichen, ...Object.fromEntries(neu.map((a) => [a, zeit])) };
+    return { vorher: f.s, nachher: n.s, auf, ab, einstufung, neu };
+  }
+
+  // Starts an even format again from its real rank, with test matches; its matches stay in the list.
+  function zuruecksetzen(d, k) {
+    const f = W.formatVon(k);
+    if (!f || f.wir !== f.sie) return false;
+    d.formate[k] = neu(W.start(k, d.rl[k] || {}));
+    return true;
   }
 
   // No result arrived (quit, crash): listed, but the estimate stays.
@@ -57,7 +70,7 @@ function erstelle({ fs, path, datei, jetzt = () => new Date() }) {
   // Recordings of matches older than the last 20 are deleted; their evaluation stays in the list.
   const alteAufnahmen = (d) => d.spiele.slice(MAX_AUFNAHMEN).map((e) => e.key).filter(Boolean);
 
-  return { laden, speichern, einrichten, format, buchen, abgebrochen, alteAufnahmen };
+  return { laden, speichern, einrichten, format, buchen, zuruecksetzen, abgebrochen, alteAufnahmen };
 }
 
 module.exports = { erstelle };

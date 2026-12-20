@@ -45,6 +45,7 @@ function engineStandIn() {
       .map((p) => (p.id === st.userPlayerId ? '@you\tID_YOU\tYOU' : `${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '')}\tRLCS_2026_World_Champion\tRLCS 2026 World Champion`)),
     applyUserResult(st, fx, res) {
       fx.games.push([res.teamGoals, res.oppGoals]);
+      fx.homeWins = fx.games.filter(([x, y]) => x > y).length; fx.awayWins = fx.games.length - fx.homeWins;
       const sieg = fx.games.filter(([a, b]) => a > b).length, n = Math.ceil(fx.bestOf / 2);
       if (sieg >= n || fx.games.length - sieg >= n) fx.played = true;
       return { ok: true, games: fx.games.length };
@@ -254,4 +255,12 @@ test('own bot titles in the game instead of RLCS titles: by the tier each bot pl
   assert.ok(TITEL[3].includes(a.engine.matchTitleLines(st, ids).find((z) => z.startsWith(`${key(gegner[0])}\t`)).split('\t')[2]));
   const ko = a.kickoff.createMatch(welt(), kickoffOpts, 7);
   assert.deepEqual(a.engine.matchTitleLines(ko.state, [21, 31]), a.orig.matchTitleLines(ko.state, [21, 31]), 'a Kick Off match keeps the hub titles');
+});
+
+test('a Bo3 won by games counts as a win even with fewer goals, and its length is booked', (t) => {
+  const a = aufbau(t, { rl: { '1v1': { rl: 3, stufe: 0 } } });
+  const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 3 }, 40), fx = r.state.fixtures[0];
+  for (const [x, y] of [[0, 5], [1, 0], [2, 1]]) a.engine.applyUserResult(r.state, fx, { teamGoals: x, oppGoals: y, players: [] });
+  const e = a.stand().spiele[0];
+  assert.deepEqual([e.tore, e.sieg, e.bestOf], [[3, 6], true, 3]);
 });

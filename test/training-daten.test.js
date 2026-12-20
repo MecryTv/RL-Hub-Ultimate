@@ -51,7 +51,7 @@ test('a match moves the estimate and goes on the list, at most 100 of them', (t)
   assert.equal(r.vorher, 9); assert.ok(r.nachher > 9);
   assert.equal(x.formate['1v1'].s, r.nachher);
   assert.equal(x.formate['1v1'].spiele, 1); assert.equal(x.formate['1v1'].siege, 1);
-  assert.deepEqual(x.spiele[0], { zeit: '2026-12-21T18:00:00.000Z', format: '1v1', tore: [2, 1], b: 9.3, vorher: 9, nachher: r.nachher, test: true, spieler: [{ name: 'Ich', goals: 2 }], key: 'k1' });
+  assert.deepEqual(x.spiele[0], { zeit: '2026-12-21T18:00:00.000Z', format: '1v1', tore: [2, 1], sieg: true, bestOf: 1, b: 9.3, vorher: 9, nachher: r.nachher, test: true, einstufung: false, spieler: [{ name: 'Ich', goals: 2 }], key: 'k1' });
   for (let i = 0; i < 104; i++) d.buchen(x, { format: '1v1', b: 9, tore: [1, 2], spieler: [], key: `k${i + 2}` });
   assert.equal(x.spiele.length, 100);
   assert.equal(x.formate['1v1'].spiele, 105);
@@ -78,4 +78,40 @@ test('review M1: a file that cannot be read right now is not taken for a missing
   const besetzt = { ...fs, readFileSync: () => { throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); } };
   const d = erstelle({ fs: besetzt, path, datei });
   assert.throws(() => d.laden(), /EBUSY/);
+});
+
+test('the booking that ends the test matches marks the placement, badges are stamped once', (t) => {
+  const { d } = aufbau(t);
+  const x = d.laden();
+  d.einrichten(x, { '1v1': { rl: 4, stufe: 0 } });
+  const buch = (tore) => d.buchen(x, { format: '1v1', b: 12, tore, bestOf: 1, spieler: [{ me: true, goals: tore[0], shots: 5 }], key: null });
+  assert.equal(buch([9, 8]).einstufung, false);
+  buch([5, 7]);
+  const r = buch([5, 9]);
+  assert.equal(r.einstufung, true);
+  assert.deepEqual(r.neu, ['eingestuft']);
+  assert.equal(x.spiele[0].einstufung, true);
+  assert.equal(x.spiele[0].bestOf, 1);
+  assert.equal(x.abzeichen.eingestuft, '2026-12-21T18:00:00.000Z');
+  assert.deepEqual(buch([1, 2]).neu, []);
+});
+
+test('a series counts by the games won, not by the goals', (t) => {
+  const { d } = aufbau(t);
+  const x = d.laden();
+  d.einrichten(x, { '2v2': { rl: 4, stufe: 0 } });
+  d.buchen(x, { format: '2v2', b: 12, tore: [4, 6], sieg: true, bestOf: 3, spieler: [], key: null });
+  assert.equal(x.spiele[0].sieg, true);
+  assert.equal(x.formate['2v2'].siege, 1);
+  assert.deepEqual(x.formate['2v2'].testErg, [true]);
+});
+
+test('resetting a format starts it again from its real rank, the match list stays', (t) => {
+  const { d } = aufbau(t);
+  const x = d.laden();
+  d.einrichten(x, { '2v2': { rl: 5, stufe: 2 } });
+  d.buchen(x, { format: '2v2', b: 17, tore: [3, 1], spieler: [], key: null });
+  d.zuruecksetzen(x, '2v2');
+  assert.equal(x.formate['2v2'].s, 17); assert.equal(x.formate['2v2'].tests, 3); assert.equal(x.formate['2v2'].spiele, 0);
+  assert.equal(x.spiele.length, 1);
 });
