@@ -31,7 +31,7 @@ The career decides opponents by story, not by skill. The user wants to practise 
 
 - The hub already has **Kick Off**: a free match without a save. `window.hub.kickoffStart(opts)` builds a throwaway state through `engine/kickoff.js createMatch` and calls the hub's normal `playMatch`. Its options cover home/away clubs or `'custom'`, lineups with `'me'`, `me {name, rating, nation}`, `teamSize` 1 to 3, `bestOf`, `matchLength`, `boost`, `arena` and `difficulty`. It refuses while a career is open, so training does too.
 - `createMatch` cuts both lineups to one `teamSize`. Uneven teams need the add-on to enlarge one lineup after `createMatch`. The hub's BakkesMod plugin is armed with one `size=N`; whether it counts a 1v3 right is unknown until tested in game.
-- Bot strength in the hub is a rating. Player ratings run from 40 to 99, `engine.botRating` halves the distance to 67 and never goes below 40, and stock bots reach about 118 (Galactus). Below 40 the hub has nothing; `resources/rlbot/start_match.py` also accepts Psyonix bots (`type: "psyonix"`, `skill`), which the hub does not use itself.
+- Bot strength in the hub is a rating. Player ratings run from 40 to 99, `engine.botRating` halves the distance to 67 and never goes below 40, and stock bots reach about 118 (Galactus). Its bot ladders (`data/bot-ladders.json`) have rungs far below 40, but `engine.botRating` and the ladder's `floor` cut there. The user wants the hub's own bots and difficulty used, not Psyonix bots.
 - The result of a match arrives as `<bakkesmod>/data/rlcareermode/last_result.json` (team and opponent goals and per player goals, assists, saves, shots, demos, score) and goes through `engine.applyUserResult`.
 - The start screen is built by the global `preDoorHtml()` in the hub's renderer, in a `.pm-tiles.three` grid. The add-on's window scripts run in that renderer.
 - The hub keeps a left-to-right layout in Arabic. Text blocks may run right to left inside it.
@@ -51,27 +51,25 @@ Eight tiers, each with stages I to III, the last one single: Spark, Flame, Rocke
 
 Emblems are SVG drawn by the add-on: a cut hexagon in the tier colour round a dark disc with the tier's symbol (spark, flame, rocket, planet with ring, comet, burst, pulsar, spiral galaxy). Comet and up get a second rim, Nova and up wings, Quasar a crown of rays. Stages show as three diamonds below. The approved drawing is in the mockups (`raenge.mjs` in the session scratchpad); the builder ports it into an add-on module.
 
-Every format has its own rank and points. The player's real RL ranks for 1v1, 2v2 and 3v3 (Bronze to SSL, stage I to III) set the start: the same tier and stage (Bronze II starts at Spark II). "I don't know" means three placement games at Rocket I, each win +3 steps, each loss −3 steps.
+Every format has its own rank. The rank is not earned by fixed points: it shows the assessor's estimate of the player's level in that format (see below), like a rank follows the MMR in Rocket League. The step is the whole part of the estimate, the points are its fraction times 100 (an estimate of 9.64 is Orbit I with 64 points).
 
-Outnumbered and outnumbering formats start, when first played, at the *current* step of the even format with the same number of own players (1v2 and 1v3 from 1v1, 2v3 and 2v1 from 2v2, 3v1 and 3v2 from 3v3). If that even format is still in placement, the uneven one runs its own three placement games. (My call.)
+### The assessor and the bots
 
-### Bot strength
+Added on 2026-12-20 at the user's request: the training uses the hub's own bots and difficulty, finds a fitting strength in three to five test matches, and keeps learning after every match, so that it is never easy but the player wins often enough to get better.
 
-The bots play at a target step:
-- Opponents at the player's step; in outnumbered formats two steps lower per extra opponent; in outnumbering formats two steps higher per extra team mate.
-- Team mates at the player's step.
+Per format the assessor keeps a skill estimate `s` in steps (continuous, 0 to 21.99) and an uncertainty `u` in steps.
 
-Steps map to bots like this (a first calibration, adjusted after play tests):
-- Spark I to III: Psyonix Rookie; Flame I and II: Psyonix Pro; Flame III: Psyonix All-Star.
-- Rocket I to Quasar: hub bots at a target rating from 40 (Rocket I) rising evenly to 118 (Quasar), set directly instead of through `engine.botRating`.
+- **Start.** The real RL rank gives the start of 1v1, 2v2 and 3v3: the same tier and stage (Bronze II starts at Spark II, SSL at Quasar), `u` = 3. "I don't know" starts at Rocket I with `u` = 4. An uneven format starts, when first played, at the current estimate of the even format with the same number of own players (1v2 and 1v3 from 1v1, 2v3 and 2v1 from 2v2, 3v1 and 3v2 from 3v3), two steps lower per extra opponent and two steps higher per extra team mate, with `u` = 2. (My call.)
+- **Test matches.** The first three matches of 1v1, 2v2 and 3v3 are test matches, shown as such. If all three were won, or all three lost, up to two more follow while the result stays the same, so three to five in all. During test matches the bots play exactly at `s`. Uneven formats have no labelled test matches; their higher start `u` lets them settle in their first games. (My call.)
+- **Expected result.** Against bots at strength `b`, the chance to win is `p = 1 / (1 + e^((b − s) / 1.5))`.
+- **Result.** A win counts `r = 0.75 + 0.25 × min(1, goal difference / 3)`, a loss `r = 0.25 − 0.25 × min(1, |goal difference| / 3)`, so a narrow win counts less than a clear one. A series counts its games' goals together.
+- **Learning.** After every match `s ← s + u × (r − p)`, clamped to 0 to 21.99, then `u ← max(0.5, u × 0.7)`.
+- **Strength of the next match.** Opponents at `b = s + 0.3` (about 45 % chance to win: hard, not hopeless), team mates at `s`. During test matches `b = s`.
+- **Stake.** The overview shows what a win and a loss would change: `u × (0.83 − p)` and `u × (0.17 − p)` times 100, rounded (a one-goal win and a one-goal loss).
 
-### Points
+Steps map to the hub's own bots through the hub's bot rating, rising evenly from 30 (Spark I) to 118 (Quasar): `rating = 30 + step × 88 / 21`. The hub then picks its bots and their handicaps (delay, hesitation, Nexto's and Ripple's strength) the way its difficulties do. The hub cuts bot ratings at 40, so below Flame II all training bots would play alike; its bot ladders have rungs far below 40, and the spike finds out whether the add-on can lower that cut for training matches. If not, the lowest steps share rating 40 and the assessor still finds the player's level above it. The mapping is a first calibration, tuned after play tests.
 
-- A win gives 20 points, a loss costs 20.
-- The format's own offset (two steps per extra player) does not count: it is the handicap, not a harder match. Only a real difference counts, which happens when the target step is clamped at Spark I or Quasar. Each such step shifts the result by 4, limited to 8 to 40. (My call, after the review found that counting the offset would let 3v1 farm points.)
-- Wins in outnumbered formats count double, applied after the limit, so up to 80. Losses there count normally.
-- A series (Bo3, Bo5) counts as one result.
-- A match without a result counts as nothing: the player quit, the game crashed or no `last_result.json` arrived. It shows as "abandoned" in the last matches and books no points, so a crash never costs a stage. Quitting while behind is possible, but it only cheats the player's own training. (My call.)
+A match without a result counts as nothing: the player quit, the game crashed or no `last_result.json` arrived. It shows as "abandoned" in the last matches and changes no estimate, so a crash never costs a stage. Quitting while behind is possible, but it only cheats the player's own training. (My call.)
 
 ### Match flow
 
@@ -79,8 +77,7 @@ Steps map to bots like this (a first calibration, adjusted after play tests):
 2. The add-on calls `kickoffStart` with a custom match: the player as `'me'`, own bot players for team mates and opponents, `teamSize` = the smaller side, the chosen `bestOf`, match length, arena and boost.
 3. Hooks:
    - after `createMatch`, enlarge the bigger side's lineup;
-   - give each bot its target rating;
-   - replace cars with Psyonix bots in `rlbot_match.json` where the step asks for them;
+   - give the opponents and the team mates their target rating (above);
    - arm the add-on's replay plugin for training matches under an own key.
 4. After the match, the add-on reads the result (`last_result.json` or by wrapping `applyUserResult`) and books points, stats, goals and badges into its own file.
 5. The after-match page replaces Kick Off's.
@@ -90,8 +87,8 @@ Steps map to bots like this (a first calibration, adjusted after play tests):
 
 `<userData>/rl-hub-ultimate/training.json`:
 - player name;
-- per format: step, points, games, wins, last results, best step, start step, promotions;
-- a list of the last 100 matches (format, score, opponent step, points, player stats, replay key);
+- per format: the assessor's estimate `s` and uncertainty `u`, test matches left, games, wins, last results, best step, start step, promotions;
+- a list of the last 100 matches (format, score, bot strength, estimate before and after, player stats, replay key);
 - weekly goals with progress;
 - badges with date.
 
@@ -103,13 +100,13 @@ Recordings of training matches live in `<userData>/rl-hub-ultimate/replays/train
 
 - **Start tile** with the add-on's own art (stopwatch, ball, cones), four tiles across.
 - **Rank setup:**
-  - real RL rank as text chips per 1v1, 2v2 and 3v3, stage I to III, "I don't know";
+  - real RL rank as text chips per 1v1, 2v2 and 3v3, stage I to III, "I don't know" (then the test matches decide);
   - next to each, the training rank it starts at;
   - also reachable through "Change rank" later, which only moves the start of formats with no games yet, or resets a format after a confirm.
 - **Rank ladder:** all eight emblems, their stages, the matching RL rank, and how points work.
 - **Overview:**
   - a dark band with the week, the win streak and the weekly goals;
-  - the nine formats as rows (emblem, rank, bar, points to the next stage, last five results, x2 for outnumbered);
+  - the nine formats as rows (emblem, rank, bar, points to the next stage, last five results, a mark while the test matches run);
   - the chosen format on the right: big emblem, best rank, teams with bot steps, series, match length, arena and boost, Play, the stake (points for a win and a loss) and a tip from the play profile.
 - **Performance:**
   - tabs All, 1v1, 2v2, 3v3, outnumbered, outnumbering;
@@ -134,9 +131,10 @@ Recordings of training matches live in `<userData>/rl-hub-ultimate/replays/train
 
 ## Order of work
 
-The first piece is a spike: a single 1v2 training match started from the tile, with Psyonix and hub bots, played by the user in game. It answers the two unknowns:
+The first piece is a spike: a single 1v2 training match started from the tile with the hub's bots, played by the user in game. It answers the three unknowns:
 - does the hub's plugin count uneven teams;
-- does a step-to-bot mapping feel right.
+- can training matches go below the hub's bot rating of 40;
+- does the step-to-bot mapping feel roughly right.
 
 Only then the full screens.
 
