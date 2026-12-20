@@ -3,17 +3,17 @@
 // The assessor keeps per format an estimate s in steps (0 to 21.99) and an uncertainty u, and learns after every match.
 
 const RAENGE = [
-  { k: 'spark', name: 'Spark', farbe: ['#f0a46a', '#8a4a1e'] },
-  { k: 'flame', name: 'Flame', farbe: ['#ff7a4a', '#a82a16'] },
-  { k: 'rocket', name: 'Rocket', farbe: ['#e3e8ee', '#5f6b78'] },
-  { k: 'orbit', name: 'Orbit', farbe: ['#5fe0d2', '#167a72'] },
-  { k: 'comet', name: 'Comet', farbe: ['#6fb0ff', '#1c47a8'] },
-  { k: 'nova', name: 'Nova', farbe: ['#c690ff', '#5420a8'] },
-  { k: 'pulsar', name: 'Pulsar', farbe: ['#ff6fb2', '#9c1258'] },
-  { k: 'quasar', name: 'Quasar', farbe: ['#ffe28a', '#b07a08'] },
+  { k: 'rookie', name: 'Rookie', farbe: ['#d9dee4', '#7b8591'] },
+  { k: 'trainee', name: 'Trainee', farbe: ['#ffa35c', '#b3521a'] },
+  { k: 'talent', name: 'Talent', farbe: ['#7be08a', '#1f8a3c'] },
+  { k: 'starter', name: 'Starter', farbe: ['#5fe0d2', '#167a72'] },
+  { k: 'playmaker', name: 'Playmaker', farbe: ['#6fb0ff', '#1c47a8'] },
+  { k: 'captain', name: 'Captain', farbe: ['#c690ff', '#5420a8'] },
+  { k: 'pro', name: 'Professional', farbe: ['#ff6fb2', '#9c1258'] },
+  { k: 'icon', name: 'Icon', farbe: ['#ffe28a', '#b07a08'] },
 ];
-const OBEN = 21.99; // Quasar is a single step, the estimate never passes it
-const ROCKET_I = 6; // the start when the player does not know his rank
+const OBEN = 21.99; // Icon is a single step, the estimate never passes it
+const TALENT_I = 6; // the start when the player does not know his rank
 
 const FORMATE = [['1v1', 1, 1, '1v1'], ['2v2', 2, 2, '2v2'], ['3v3', 3, 3, '3v3'], ['1v2', 1, 2, '1v1'], ['1v3', 1, 3, '1v1'],
   ['2v3', 2, 3, '2v2'], ['2v1', 2, 1, '2v2'], ['3v1', 3, 1, '3v3'], ['3v2', 3, 2, '3v3']].map(([k, wir, sie, basis]) => ({ k, wir, sie, basis }));
@@ -27,12 +27,12 @@ function rangVon(s) {
   return { t, s: t === 7 ? 0 : Math.floor(s) % 3 };
 }
 
-// Even formats start at the real RL rank (or Rocket I with three test matches), uneven ones from their even basis:
+// Even formats start at the real RL rank (or Talent I with three test matches), uneven ones from their even basis:
 // two steps lower per extra opponent, two higher per extra team mate.
 function start(k, { rl, stufe, basis } = {}) {
   const f = formatVon(k);
   if (f.wir !== f.sie) return { s: klemmen(basis.s + 2 * (f.wir - f.sie)), u: 2, tests: 0, testErg: [] };
-  return rl == null ? { s: ROCKET_I, u: 4, tests: 3, testErg: [] } : { s: vonRL(rl, stufe), u: 3, tests: 3, testErg: [] };
+  return rl == null ? { s: TALENT_I, u: 4, tests: 3, testErg: [] } : { s: vonRL(rl, stufe), u: 3, tests: 3, testErg: [] };
 }
 
 const chance = (s, b) => 1 / (1 + Math.exp((b - s) / 1.5));
@@ -53,7 +53,7 @@ function lernen(f, { b, sieg, tordiff }) {
 
 // Opponents a little above the estimate (about 45 % wins), exactly at it during test matches. Team mates play at s.
 const gegner = (f) => (f.tests > 0 ? f.s : klemmen(f.s + 0.3));
-// The hub's bot rating for a step, evenly from 30 (Spark I) to 118 (Quasar). A first calibration.
+// The hub's bot rating for a step, evenly from 30 (Rookie I) to 118 (Icon). A first calibration.
 const rating = (step) => Math.round((30 + step * 88 / 21) * 10) / 10;
 // What a one-goal win and a one-goal loss would change, in points.
 function einsatz(f) {

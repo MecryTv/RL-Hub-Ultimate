@@ -1,34 +1,42 @@
 'use strict';
-// The emblems of the eight training ranks (W-0023): own drawings as SVG text.
+// The emblems of the eight training ranks (W-0023): club crests of the squad path, own drawings as SVG text.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { emblem } = require('../addon/training-embleme.js');
+const { emblem, offen } = require('../addon/training-embleme.js');
 const { RAENGE } = require('../addon/training-werte.js');
 const teile = (svg, teil) => [...svg.matchAll(new RegExp(`<[^>]*data-teil="${teil}"[^>]*>`, 'g'))].map((m) => m[0]);
+const alle = (s = 0) => RAENGE.map((r, t) => emblem(t, s, r.farbe));
 
 test('an emblem is an SVG in the colour of its rank', () => {
   const svg = emblem(3, 0, RAENGE[3].farbe);
   assert.match(svg, /^<svg class="emb"[^>]*aria-hidden="true"/);
   assert.ok(svg.includes(RAENGE[3].farbe[0]));
-  assert.match(svg, /width="64"/);
+  assert.match(svg, /width="64" height="72"/);
   assert.match(emblem(3, 0, RAENGE[3].farbe, 120), /width="120"/);
 });
 
-test('three stage diamonds, as many filled as the stage', () => {
+test('three stage chevrons, as many filled as the stage, none on Icon', () => {
   for (const s of [0, 1, 2]) {
     const stufen = teile(emblem(1, s, RAENGE[1].farbe), 'stufe');
     assert.equal(stufen.length, 3);
     assert.equal(stufen.filter((x) => /fill="url\(#/.test(x)).length, s + 1);
   }
+  assert.equal(teile(emblem(7, 0, RAENGE[7].farbe), 'stufe').length, 0);
 });
 
-test('Quasar has no stages but a crown, Nova and up have wings', () => {
-  const q = emblem(7, 0, RAENGE[7].farbe);
-  assert.equal(teile(q, 'stufe').length, 0);
-  assert.equal(teile(q, 'krone').length, 1);
-  assert.equal(teile(emblem(5, 0, RAENGE[5].farbe), 'fluegel').length, 1);
-  assert.equal(teile(emblem(4, 0, RAENGE[4].farbe), 'fluegel').length, 0);
-  assert.equal(teile(emblem(4, 0, RAENGE[4].farbe), 'krone').length, 0);
+test('a rim from Playmaker, wings from Captain, a star on Pro, rays on Icon', () => {
+  const zahl = (teil) => alle().map((svg) => teile(svg, teil).length > 0);
+  assert.deepEqual(zahl('rand'), [false, false, false, false, true, true, true, true]);
+  assert.deepEqual(zahl('fluegel'), [false, false, false, false, false, true, true, true]);
+  assert.deepEqual(zahl('stern'), [false, false, false, false, false, false, true, false]);
+  assert.deepEqual(zahl('strahlen'), [false, false, false, false, false, false, false, true]);
+});
+
+test('not placed yet: the shield as a dashed outline with a question mark', () => {
+  const svg = offen(50);
+  assert.match(svg, /^<svg class="emb rlhu-offen"[^>]*width="50"/);
+  assert.match(svg, /stroke-dasharray/);
+  assert.equal(teile(svg, 'frage').length, 1);
 });
 
 test('two emblems on one page never share a gradient', () => {

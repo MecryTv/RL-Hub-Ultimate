@@ -7,7 +7,7 @@ const { vonRL, rangVon, start, chance, wertung, lernen, gegner, rating, einsatz,
 const nah = (a, b, eps = 1e-4) => assert.ok(Math.abs(a - b) < eps, `${a} is not ${b}`);
 
 test('eight ranks and nine formats', () => {
-  assert.deepEqual(RAENGE.map((r) => r.name), ['Spark', 'Flame', 'Rocket', 'Orbit', 'Comet', 'Nova', 'Pulsar', 'Quasar']);
+  assert.deepEqual(RAENGE.map((r) => r.name), ['Rookie', 'Trainee', 'Talent', 'Starter', 'Playmaker', 'Captain', 'Professional', 'Icon']);
   assert.deepEqual(RAENGE[3].farbe, ['#5fe0d2', '#167a72']);
   assert.deepEqual(FORMATE.map((f) => f.k), ['1v1', '2v2', '3v3', '1v2', '1v3', '2v3', '2v1', '3v1', '3v2']);
   assert.deepEqual(FORMATE.find((f) => f.k === '2v1'), { k: '2v1', wir: 2, sie: 1, basis: '2v2' });
