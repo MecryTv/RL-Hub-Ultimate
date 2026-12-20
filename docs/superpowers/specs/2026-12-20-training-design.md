@@ -146,3 +146,28 @@ Changed by the user on 2026-12-21, after seeing the first page: the spike offers
 - The four remaining badge names and the goal pool.
 - How the play profile's six axes are computed from the replay values.
 - The exact wording in five languages.
+
+## Spike findings (play test, 2026-12-20)
+
+The user played the three 1v1 test matches from the training page in the dev app (log and `training.json`):
+- All three were booked: 9:8 won, 5:7 and 5:9 lost. The estimate went 12 → 13 → 12.13 → 11.39, `u` from 3 to 1.03. Opponents were at hub rating 80 to 85, all three games were close, so the step-to-rating mapping fits at this level. Ratings below 40 were not reached and stay untested.
+- Invented bot names reached the game and the result file. Uneven formats were not played (they come later).
+- The hub closes Rocket League after every series. The user wants that nowhere, which became its own task (W-0024, the add-on keeps the game and the bot server open).
+- The hub's score line showed the bots' tactic ("Attacking"); training matches show none now.
+
+## Round 3 (approved by the user on 2026-12-20)
+
+Mockups: `.superpowers/brainstorm/59183-1797792248/content/` (local only, they contain hub art). Asked for: an own menu with everything in it, test matches before normal matches, rank names and emblems that feel like training, own bot titles instead of RLCS titles.
+
+- **Ranks: theme A "Squad path"** (chosen from three themes). Rookie, Trainee, Talent, Starter, Playmaker, Captain, Pro, Icon (German Neuling, Anwärter, Talent, Stammspieler, Spielmacher, Kapitän, Profi, Ikone; es/pt/fr/ar in `sprachen.json`). Emblem: a club-crest shield in the tier colour round a dark field with the tier's symbol (cone, whistle, rising star, jersey, tactics board, captain's armband, medal, crown), stage marks as sleeve chevrons, a white rim from Playmaker, wings from Captain, a star on Pro, rays on Icon. "Not placed yet" is the same shield as a dashed outline with a question mark. Same 22 steps as before; only names and drawings change, the data stays.
+- **Opponent teams** per tier: Rookie Rollers, Trainee Racers, Talent Factory, Starter Squad, Playmaker Lab, Captains Club, Pro Circuit, Icon Society (ROK, TRN, TAL, STR, PLM, CPT, PRO, ICN), crests from the new emblems. The home side stays "Ultimate Training".
+- **Bot titles** in game: three per tier, chosen per bot from the tier of the strength it plays at (e.g. "Sparring Partner", "Drill Sergeant", "Final Exam"), in the hub's language; Arabic shows the English title, because the game draws titles in its own font. (My call.)
+- **The menu.** The tile opens the training's own menu: breadcrumb, a dark week band (name, games and wins this week, win streak, three weekly goals), a rail on the left (Play, Performance, Ranks, Start rank, and below them the placement state of 1v1, 2v2 and 3v3), Esc goes back.
+  - **Play:** the even formats as rows; a selected format's detail panel on the right with teams (bot title before the bot name), series Bo1/Bo3/Bo5, match length 5/10 min, arena (random or one from the hub's Kick Off list), boost normal/unlimited, Play, the stake and a line on what comes next; the last matches below the rows.
+  - **Test-match gate:** until 1v1, 2v2 or 3v3 is placed, its row shows the dashed crest, "Placement", "Test match n/3", result slots and where the bots start; the button says "Play test match" and there is no stake. Normal matches in that format only exist after its test matches. Uneven formats show as two locked boxes ("come later").
+  - **Fresh start:** with no rank set yet, each even format shows the RL rank chips (and "Not sure") inline; **Start rank** shows them for all three formats, changes the start of formats without games and resets a format after a confirm.
+  - **After the match** the training's own screen replaces Kick Off's result: score, then either the placement reveal (the three test results, the new crest, the rank and what is unlocked) or the rank change, the player's stats against his average in that format, weekly goals, and Again, the next open placement, Back to training.
+  - **Performance:** tabs All, 1v1, 2v2, 3v3 (uneven locked), the rank box with best rank, placement and promotions, six figures with their trend against the games before, the points curve with promotions marked, the last matches and twelve badges. The play profile from recordings comes later with the recordings themselves. (My call: training matches are not recorded yet.)
+  - **Ranks:** the ladder with all eight crests, stages, the rough RL rank and the player's place.
+- **Weekly goals** come from a pool, three per calendar week (Monday to Sunday), chosen by the week and only from what can be played: finish a placement, win games in a format, keep a clean sheet, score three goals in a game, win a Bo3 or Bo5, play matches. Progress is counted from the match list.
+- **Badges (12):** Placed, Climber, Clean sheet, Hat-trick, Streak (five wins in a row), Captain (a format at Captain), All-rounder (1v1, 2v2 and 3v3 placed), Goal fest (ten goals in a game), Narrow win (three wins by one goal), Hundred (100 games), Outnumbered (1v2 won) and Against all (1v3 won); the last two wait for the uneven formats. Each keeps the date it was earned.
