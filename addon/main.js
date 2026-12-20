@@ -65,7 +65,7 @@ function fensterTeile(ordner, daten, ultimate = true) {
       `(${lies('ui.js')})(${JSON.stringify(daten)})`,
       `(${lies('profil.js')})({ karriere: ${modul('karriere.js')}, bausteine: ${bausteine('rlhu-')} })`,
       // The training tile on the start screen (W-0023); it only shows once the main process sends the training's data.
-      `(${lies('training-fenster.js')})({ werte: ${modul('training-werte.js')}, embleme: ${modul('training-embleme.js')}, auswertung: ${modul('training-auswertung.js')}, bausteine: ${bausteine('rlhu-t-')} })`,
+      `(${lies('training-fenster.js')})({ werte: ${modul('training-werte.js')}, embleme: ${modul('training-embleme.js')}, auswertung: ${modul('training-auswertung.js')}, seiten: ${lies('training-seiten.js')}, bausteine: ${bausteine('rlhu-t-')} })`,
       // Only together with their part in the main process.
       ...(ultimate ? [
         partie(false),

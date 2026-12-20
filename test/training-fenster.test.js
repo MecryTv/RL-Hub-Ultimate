@@ -255,3 +255,32 @@ test('after the match: Again starts the same format once, Back to training leave
   assert.ok(y.aufrufe.some(([a]) => a === 'closeCareer'));
   assert.equal(y.klasse('rail').length, 1);
 });
+
+// Performance and ranks.
+const MIT_ABZ = { ...STAND, abzeichen: { eingestuft: '2026-12-20T18:21:33.309Z', hattrick: '2026-12-20T18:03:52.608Z' } };
+
+test('performance: tabs per format with the uneven ones locked, six figures, the badges', () => {
+  const x = imMenue(MIT_ABZ);
+  x.knopf('Leistung').klick();
+  for (const tab of ['Alle', '1v1', '2v2', '3v3']) assert.ok(x.knopf(tab, 'tab'), tab);
+  assert.ok(!x.knopf('Unterzahl', 'tab') && /Unterzahl/.test(x.klasse('tabs')[0].textContent), 'outnumbered shows, locked');
+  assert.equal(x.klasse('kpi').length, 6);
+  assert.match(x.klasse('kpis')[0].textContent, /33 %/);
+  assert.equal(x.klasse('ab').length, 12);
+  assert.equal(x.klasse('ab').filter((e) => !e.className.includes('rlhu-t-aus')).length, 2);
+  assert.match(x.klasse('kurve')[0].textContent, /Format/, 'all formats: a hint instead of a curve');
+  x.knopf('1v1', 'tab').klick();
+  assert.equal(x.klasse('kurve')[0].alle().filter((e) => e.tag === 'svg').length >= 1, true);
+  assert.match(x.klasse('rangbox')[0].textContent, /Stammspieler III/);
+  assert.match(x.klasse('spiele')[0].textContent, /5 : 9/);
+});
+
+test('ranks: the eight crests of the squad path and where the player stands', () => {
+  const x = imMenue();
+  x.knopf('Ränge').klick();
+  const stufen = x.klasse('st');
+  assert.equal(stufen.length, 8);
+  assert.deepEqual(stufen.map((e) => e.kinder.find((k) => k.tag === 'b').textContent), ['Neuling', 'Anwärter', 'Talent', 'Stammspieler', 'Spielmacher', 'Kapitän', 'Profi', 'Ikone']);
+  assert.match(stufen[3].textContent, /Du · 1v1/);
+  assert.match(stufen[3].textContent, /Platin/);
+});

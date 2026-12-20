@@ -263,3 +263,13 @@
 .rlhu-t-ergebnis .rlhu-t-stand small { text-transform: uppercase; }
 .rlhu-t-mleiter + .rlhu-t-h2, .rlhu-t-wechsel ~ .rlhu-t-h2 { margin-top: 16px; }
 .rlhu-t-weiter + .rlhu-t-h2, .rlhu-t-ziele + .rlhu-t-h2 { margin-top: 18px; }
+/* Performance without the play profile (it comes with the recordings): the curve takes the whole row. */
+.rlhu-t-leist-g { grid-template-columns: 1fr 1fr 1.05fr; grid-template-areas: "rang kpi kpi" "kurve kurve kurve" "spiele spiele abz"; }
+.rlhu-t-tabs .rlhu-t-tab { background: var(--t-fl); padding: 9px 20px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; font-size: 15px; display: inline-flex; gap: 8px; align-items: center; color: var(--t-ink); }
+.rlhu-t-tabs button.rlhu-t-tab.rlhu-t-an { background: var(--t-rot); color: #fff; }
+.rlhu-t-tabs .rlhu-t-tab.rlhu-t-zu { color: var(--t-leise); opacity: .7; } .rlhu-t-tabs .rlhu-t-tab svg { width: 14px; height: 14px; fill: currentColor; }
+.rlhu-t-kurve > .rlhu-t-t { margin-top: 8px; }
+.rlhu-t-spiele, .rlhu-t-abz { overflow: auto; }
+.rlhu-t-lfuss { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+.rlhu-t-tabs > .rlhu-t-tab { line-height: 1.2; min-height: 38px; }
+.rlhu-t-kurve svg { max-height: 100%; }

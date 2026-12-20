@@ -1,4 +1,4 @@
-({ werte: W, embleme: { emblem, offen }, auswertung: A, bausteine: B }) => {
+({ werte: W, embleme: { emblem, offen }, auswertung: A, seiten: seitenBauen, bausteine: B }) => {
   // The training mode in the hub window (W-0023): a fourth tile on the start screen and the training's own menu with a rail
   // (Play, Performance, Ranks, Start rank), the week band and a test-match gate per even format. The tile only shows once the
   // main process has sent the training's data, so never outside the dev app until the play test.
@@ -22,6 +22,8 @@
   let daten = null, offenIst = false, teil = 'spielen', gewaehlt = '1v1', arenen = null, startet = false, frage = null;
   // After a match: the training fixture the window started, and the one the hub's result screen showed in this render.
   let trainingFx = null, nachFx = null;
+  // The Performance page's tab, and its pages once built.
+  let reiter = 'alle', seitenObj = null;
   const opt = { bestOf: 1, matchLength: 'FiveMinutes', boost: 'NormalBoost', arena: null };
   const wahl = Object.fromEntries(GLEICH.map((k) => [k, { rl: 2, stufe: 0 }])), weiss = Object.fromEntries(GLEICH.map((k) => [k, false]));
   const rlVon = (k) => (weiss[k] ? null : { ...wahl[k] });
@@ -221,11 +223,15 @@
       Promise.resolve(window.hub.kickoffSetup()).then((r) => { arenen = (r && r.arenas) || []; if (offenIst) seite(); }).catch(() => {});
     }
     try {
-      const inhalt = teil === 'start' ? startSeite() : teil === 'spielen' ? spielenSeite() : h('div.tm-i', null, h('div.p', null));
+      const inhalt = teil === 'start' ? startSeite() : teil === 'leistung' ? seitenVon().leistung(daten, reiter, (k) => { reiter = k; seite(); })
+        : teil === 'raenge' ? seitenVon().raenge(daten) : spielenSeite();
       // The language on the page itself, so Arabic texts can run right to left inside the hub's left-to-right layout.
       app.replaceChildren(wie(h('div.seite', { lang: sprache() }, h('div.tm', null, krume(), band(), h('div.tm-k', null, rail(), inhalt))), 'pm'));
     } catch (e) { console.error('[RL Hub Ultimate] Training', e); }
   }
+
+  const seitenVon = () => seitenObj || (seitenObj = seitenBauen({ h, t, zahl, svg, W, A, emblem,
+    hilfe: { wappen, grafik, fragezeichen, rangName, bis, balken, ikon, iso, ABZ, testmatch, platziert, ART, rlNamen: () => RL[sprache()] || RL.en } }));
 
   function zurueck() {
     offenIst = false;
