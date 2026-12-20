@@ -113,7 +113,7 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten
         aktuell = null;
         // The player is always the home side; the series is won by games, the goals only when the hub keeps no wins.
         const sieg = Number.isFinite(fx.homeWins) && Number.isFinite(fx.awayWins) ? fx.homeWins > fx.awayWins : a.tore[0] > a.tore[1];
-        const b = daten.buchen(d, { format: a.format, b: a.b, tore: a.tore, sieg, bestOf: fx.bestOf || 1, spieler: res.players || [], key: null });
+        const b = daten.buchen(d, { format: a.format, b: a.b, tore: a.tore, sieg, bestOf: fx.bestOf || 1, spieler: res.players || [], key: null, fx: a.fixtureId });
         log(`Training: ${a.format} ${a.tore.join(':')}, estimate ${b.vorher.toFixed(2)} -> ${b.nachher.toFixed(2)}`);
         sichern();
       }

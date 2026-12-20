@@ -254,3 +254,12 @@
 .rlhu-t-frage { display: flex; flex-direction: column; gap: 6px; font-weight: 700; font-size: 13px; color: var(--t-txt); }
 .rlhu-t-hinweis { display: block; margin-top: 6px; font-weight: 700; font-size: 12px; color: var(--t-leise); }
 .rlhu-t-liste, .rlhu-t-detail { overflow: auto; }
+.rlhu-t-tm.rlhu-t-ohne { grid-template-rows: auto minmax(0, 1fr); }
+.rlhu-t-wechsel { display: grid; grid-template-columns: auto 34px auto minmax(0, 1fr); gap: 20px; align-items: center; margin-bottom: 14px; }
+.rlhu-t-wechsel b { display: block; font-weight: 800; font-size: 40px; text-transform: uppercase; color: var(--t-rot); line-height: 1; }
+.rlhu-t-wechsel > div > span { display: block; font-weight: 800; font-size: 30px; margin: 4px 0 8px; }
+.rlhu-t-wechsel small { display: block; font-weight: 700; font-size: 14px; color: var(--t-leise); margin-top: 6px; }
+.rlhu-t-nach > .rlhu-t-p { overflow: auto; }
+.rlhu-t-ergebnis .rlhu-t-stand small { text-transform: uppercase; }
+.rlhu-t-mleiter + .rlhu-t-h2, .rlhu-t-wechsel ~ .rlhu-t-h2 { margin-top: 16px; }
+.rlhu-t-weiter + .rlhu-t-h2, .rlhu-t-ziele + .rlhu-t-h2 { margin-top: 18px; }

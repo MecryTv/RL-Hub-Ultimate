@@ -45,12 +45,12 @@ function erstelle({ fs, path, datei, jetzt = () => new Date() }) {
   const eintragen = (d, eintrag) => { d.spiele = [eintrag, ...d.spiele].slice(0, MAX_SPIELE); };
 
   // sieg: whether the player won the series (by games); without it, the goals of a single game decide.
-  function buchen(d, { format: k, b, tore, sieg = tore[0] > tore[1], bestOf = 1, spieler, key }) {
+  function buchen(d, { format: k, b, tore, sieg = tore[0] > tore[1], bestOf = 1, spieler, key, fx }) {
     const f = format(d, k);
     const { auf, ab, ...n } = W.lernen(f, { b, sieg, tordiff: tore[0] - tore[1] });
     const einstufung = f.tests > 0 && n.tests === 0, zeit = jetzt().toISOString();
     d.formate[k] = { ...n, spiele: f.spiele + 1, siege: f.siege + (sieg ? 1 : 0), letzte: [sieg, ...f.letzte].slice(0, 5), best: Math.max(f.best, n.s), aufstiege: f.aufstiege + (auf ? 1 : 0) };
-    eintragen(d, { zeit, format: k, tore, sieg, bestOf, b, vorher: f.s, nachher: n.s, test: f.tests > 0, einstufung, spieler, key });
+    eintragen(d, { zeit, format: k, tore, sieg, bestOf, b, vorher: f.s, nachher: n.s, test: f.tests > 0, einstufung, spieler, key, ...(fx != null && { fx }) });
     const neu = A.abzeichenNeu(d);
     if (neu.length) d.abzeichen = { ...d.abzeichen, ...Object.fromEntries(neu.map((a) => [a, zeit])) };
     return { vorher: f.s, nachher: n.s, auf, ab, einstufung, neu };

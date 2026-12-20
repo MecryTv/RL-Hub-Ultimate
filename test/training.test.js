@@ -263,6 +263,7 @@ test('a Bo3 won by games counts as a win even with fewer goals, and its length i
   for (const [x, y] of [[0, 5], [1, 0], [2, 1]]) a.engine.applyUserResult(r.state, fx, { teamGoals: x, oppGoals: y, players: [] });
   const e = a.stand().spiele[0];
   assert.deepEqual([e.tore, e.sieg, e.bestOf], [[3, 6], true, 3]);
+  assert.equal(e.fx, 40, 'the entry knows its match');
 });
 
 test('the console channel: a reset starts a format again from its real rank and the window hears of it', (t) => {

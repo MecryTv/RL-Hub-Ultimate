@@ -20,6 +20,8 @@
     start: 'M3 5h9V3h3v2h6v3h-6v2h-3V8H3zm0 11h4v-2h3v2h11v3H10v2H7v-2H3z', schloss: 'M6 10V7a6 6 0 0 1 12 0v3h2v12H4V10zm3 0h6V7a3 3 0 0 0-6 0z' };
 
   let daten = null, offenIst = false, teil = 'spielen', gewaehlt = '1v1', arenen = null, startet = false, frage = null;
+  // After a match: the training fixture the window started, and the one the hub's result screen showed in this render.
+  let trainingFx = null, nachFx = null;
   const opt = { bestOf: 1, matchLength: 'FiveMinutes', boost: 'NormalBoost', arena: null };
   const wahl = Object.fromEntries(GLEICH.map((k) => [k, { rl: 2, stufe: 0 }])), weiss = Object.fromEntries(GLEICH.map((k) => [k, false]));
   const rlVon = (k) => (weiss[k] ? null : { ...wahl[k] });
@@ -38,7 +40,10 @@
   };
   const wappen = (s, groesse) => { const r = W.rangVon(s); return grafik(emblem(r.t, r.s, W.RAENGE[r.t].farbe, groesse), groesse); };
   const fragezeichen = (groesse) => grafik(offen(groesse), groesse, 'emb rlhu-offen');
+  // In an Arabic sentence a Latin "2v2" keeps its own direction (LRI … PDI); other languages get it unchanged.
+  const iso = (x) => (sprache() === 'ar' ? `\u2066${x}\u2069` : x);
   const ikon = (k) => svg(`<path d="${IKON[k]}"/>`, '0 0 24 24');
+  const pfeil = () => { const el = svg('<path d="M2 9h12V3l9 9-9 9v-6H2z"/>', '0 0 24 24'); el.setAttribute('class', 'rlhu-t-pfeil'); return el; };
   const balken = (s) => h('div.bar', null, h('b', { style: { width: `${punkte(s)}%` } }));
   // Results as squares with a letter, so they do not rest on colour alone; open slots up to n, extra ones as rings.
   const form = (liste, { n = 0, extra = 0, gr = false } = {}) => h(`span.form${gr ? '.gr' : ''}`, null,
@@ -82,7 +87,7 @@
     const jetzt = new Date(), wo = A.woche(daten, jetzt);
     const ziel = (z) => {
       const fertig = z.stand >= z.ziel;
-      return h(`div.mz${fertig ? '.fertig' : ''}`, null, h('span', null, `${fertig ? '✓ ' : ''}${t(z.text, { ...z.werte, n: zahl(z.ziel) })}`),
+      return h(`div.mz${fertig ? '.fertig' : ''}`, null, h('span', null, `${fertig ? '✓ ' : ''}${t(z.text, { ...z.werte, ...(z.werte.format && { format: iso(z.werte.format) }), n: zahl(z.ziel) })}`),
         h('i', { style: { '--w': `${Math.round((100 * z.stand) / z.ziel)}%` } }), h('em', null, `${zahl(z.stand)} / ${zahl(z.ziel)}`));
     };
     return h('div.band', null,
@@ -126,7 +131,7 @@
       : h('div.ein-z', null, fragezeichen(50), h('div', null, h('span.marke', null, testmatch(k)),
         h('small', null, t('Bots start at {r}', { r: rangName(f && !aufSpielen ? f.s : W.start(k, rlVon(k) || {}).s) }))));
     const zuruecksetzen = !aufSpielen && f && f.spiele > 0 && (frage === k
-      ? h('div.frage', null, h('span', null, t('Really start {format} again with test matches?', { format: k })),
+      ? h('div.frage', null, h('span', null, t('Really start {format} again with test matches?', { format: iso(k) })),
         h('button.knopf.hell', { onclick: () => { frage = null; senden({ art: 'zuruecksetzen', format: k }); seite(); } }, t('Yes, start again')))
       : h('button.knopf.hell', { onclick: () => { frage = k; seite(); } }, t('Reset placement')));
     return h(`div.ein${aufSpielen && gewaehlt === k ? '.an' : ''}`, null, kopfName(k), links, h('div.ein-rechts', null, rechts, zuruecksetzen));
@@ -181,7 +186,7 @@
     return h('div.p.detail', null, kopf,
       fertig ? h('div.zl', null, h('span', null, t('Placement')), form(f.testErg), h('span.luft'), h('span', null, t('Best rank')), h('b', null, rangName(f.best)))
         : h('div.ablauf', null, [t('You play three test matches. The bots play exactly at your start rank: {r}.', { r: rangName(s) }),
-          t('After that your training rank in {format} is set.', { format: k }), t('Only then come normal training matches in {format}, with points for wins and losses.', { format: k })]
+          t('After that your training rank in {format} is set.', { format: iso(k) }), t('Only then come normal training matches in {format}, with points for wins and losses.', { format: iso(k) })]
           .map((x) => h('div', null, h('p.t', null, x)))),
       teams, optionen(),
       h('button.knopf.gross', { onclick: () => spielen(k) }, ikon('spielen'), fertig ? t('Play') : t('Play test match')),
@@ -242,16 +247,123 @@
     // The hub keeps its data in its own S and remembers the match it started; with them the start screen turns into the match screen.
     const fx = r.career && Array.isArray(r.career.fixtures) && r.career.fixtures[0];
     try { S = r; } catch { /* another hub: render shows what it has */ }
-    if (fx) try { lastPlayFixtureId = fx.id; } catch { /* another hub */ }
+    if (fx) { trainingFx = fx.id; try { lastPlayFixtureId = fx.id; } catch { /* another hub */ } }
     if (window.render) window.render();
+  }
+
+  // ---- After a training match: our screen instead of Kick Off's result ----
+  const ABZ = { eingestuft: () => t('Placed'), aufsteiger: () => t('Climber'), zunull: () => t('Clean sheet'), hattrick: () => t('Hat-trick'), serie5: () => t('Streak'),
+    kapitaen: () => t('Captain'), allrounder: () => t('All-rounder'), torfest: () => t('Goal fest'), knapp: () => t('Narrow win'), hundert: () => t('Hundred'),
+    unterzahl: () => t('Outnumbered'), gegenalle: () => t('Against all') };
+  // The Kick Off match the hub shows, through its own C().
+  const kickoffFx = () => { try { const c = typeof C === 'function' ? C() : null; return c && c.kickoff && Array.isArray(c.fixtures) ? c.fixtures[0] || null : null; } catch { return null; } };
+  const istTraining = (fx) => !!fx && (!!fx.rlhuTraining || fx.id === trainingFx);
+  const koNach = window.koAfterHtml;
+  if (typeof koNach === 'function') {
+    window.koAfterHtml = function () {
+      const fx = kickoffFx();
+      if (!daten || !istTraining(fx)) return koNach.apply(this, arguments);
+      nachFx = fx.id;
+      return '<div class="pm"></div>'; // filled right after the hub's render
+    };
+  }
+  const vollzeit = window.openFullTime;
+  if (typeof vollzeit === 'function') {
+    window.openFullTime = function (id) {
+      const fx = kickoffFx();
+      if (fx && fx.id === id && istTraining(fx)) return undefined; // our screen shows the match
+      return vollzeit.apply(this, arguments);
+    };
+  }
+
+  // Leaves Kick Off the way the hub's own "Main menu" does, then opens the menu.
+  async function zumTraining() {
+    nachFx = null;
+    teil = 'spielen';
+    try {
+      if (typeof KO_ACTIONS !== 'undefined' && KO_ACTIONS && typeof KO_ACTIONS['ko-back-door'] === 'function') await KO_ACTIONS['ko-back-door']();
+      else { const r = await window.hub.closeCareer(); if (r && r.ok !== false) try { S = r; } catch { /* another hub */ } }
+    } catch (e) { console.error('[RL Hub Ultimate] Training', e); }
+    seite();
+  }
+
+  function nachSeite() {
+    const app = document.getElementById('app');
+    if (!app || !daten) return;
+    const fx = kickoffFx(), k = (fx && fx.rlhuTraining && fx.rlhuTraining.format) || gewaehlt;
+    const e = (daten.spiele || [])[0], f = daten.formate[k];
+    // The newest entry is this match when it names its fixture; older entries without one are taken by their format.
+    const passt = !!e && !e.abgebrochen && Array.isArray(e.tore) && (e.fx != null ? !!fx && e.fx === fx.id : e.format === k);
+    const sieg = passt && A.gewonnen(e), gegnerT = passt ? W.rangVon(e.b).t : null;
+    const ergebnis = h('div.ergebnis', null,
+      h('div.seite', null, h('b', null, spielerName()), h('span', null, 'Ultimate Training')),
+      h('div.stand', null, h('small', null, passt ? (sieg ? t('Win') : t('Loss')) : ''), passt ? `${zahl(e.tore[0])} : ${zahl(e.tore[1])}` : `${zahl((fx && fx.homeWins) || 0)} : ${zahl((fx && fx.awayWins) || 0)}`),
+      h('div.seite.r', null, h('b', null, passt ? W.RAENGE[gegnerT].team : t('Opponents')), h('span', null, passt ? rangName(e.b) : '')));
+    let links;
+    if (!passt) {
+      links = h('div.p', null, h('div.h2', null, t('Result')),
+        h('p.t', null, e && e.abgebrochen ? t('This match ended without a result and does not count.') : t('The result of this match has not arrived yet.')));
+    } else if (e.einstufung) {
+      const tests = (daten.spiele || []).filter((x) => x.format === k && x.test && !x.abgebrochen && Array.isArray(x.tore)).slice(0, f ? f.testErg.length : 3).reverse();
+      links = h('div.p', null, h('div.h2', null, t('Placement complete'), h('small', null, t('{n} test matches in {format}', { n: zahl(tests.length), format: k }))),
+        h('div.enth', null,
+          h('div.enth-t', null, tests.map((x) => h('div', null, form([A.gewonnen(x)], { gr: true }), h('span', null, A.gewonnen(x) ? t('Win') : t('Loss')), h('b', null, `${zahl(x.tore[0])} : ${zahl(x.tore[1])}`)))),
+          pfeil(), h('div.glanz', null, wappen(e.nachher, 236)),
+          h('div.enth-r', null, h('small', null, t('Your training rank in {format}', { format: iso(k) })), h('b', null, rangName(e.nachher)), balken(e.nachher), h('span', null, bis(e.nachher)),
+            h('p.t', null, t('Normal training matches in {format} are now open. From here the bots play just above your level, and every match moves your rank.', { format: iso(k) })))),
+        h('div.mleiter', null, W.RAENGE.map((x, i) => h(`div${i === W.rangVon(e.nachher).t ? '.du' : ''}`, null, grafik(emblem(i, 2, x.farbe, 52), 52), t(x.name)))),
+        dasSpiel(e, k));
+    } else {
+      const diff = Math.round((e.nachher - e.vorher) * 100);
+      links = h('div.p', null, h('div.h2', null, e.test ? testmatch(k) : t('Rank change')),
+        h('div.wechsel', null, wappen(e.vorher, 120), pfeil(), wappen(e.nachher, 120),
+          h('div', null, h('b', null, rangName(e.nachher)), h(`span.${diff >= 0 ? 'gut' : 'schlecht'}`, null, diff >= 0 ? `+${zahl(diff)}` : `−${zahl(-diff)}`), balken(e.nachher), h('small', null, bis(e.nachher)))),
+        e.test && f && form(f.testErg, { n: Math.max(3, f.testErg.length + f.tests), gr: true }),
+        dasSpiel(e, k));
+    }
+    const offenListe = GLEICH.filter((x) => x !== k && !platziert(x));
+    const neueAbz = passt ? Object.keys(daten.abzeichen || {}).filter((x) => daten.abzeichen[x] === e.zeit && ABZ[x]) : [];
+    const rechts = h('div.p', null,
+      offenListe.length > 0 && h('div.h2', null, t('Not placed yet'), h('small', null, t('Every format has its own test matches'))),
+      offenListe.length > 0 && h('div.weiter', null, offenListe.map((x) => h('div.fz', null, h('div.fz-n', null, h('b', null, x)), fragezeichen(42),
+        h('div.fz-r', null, h('span', null, testmatch(x)), h('small', null, t('Bots start at {r}', { r: rangName(startVon(x)) }))), h('button.knopf.hell', { onclick: () => spielen(x) }, t('Place {format}', { format: iso(x) }))))),
+      h('div.h2', null, t('Weekly goals')),
+      h('div.ziele', null, A.wochenziele(daten, new Date()).map((z) => { const fertig = z.stand >= z.ziel; return h(`div.ziel${fertig ? '.fertig' : ''}`, null, h('span', null, `${fertig ? '✓ ' : ''}${t(z.text, { ...z.werte, ...(z.werte.format && { format: iso(z.werte.format) }), n: zahl(z.ziel) })}`), h('small', null, `${zahl(z.stand)} / ${zahl(z.ziel)}`), h('div.bar', null, h('b', { style: { width: `${Math.round((100 * z.stand) / z.ziel)}%` } }))); })),
+      neueAbz.length > 0 && h('div.h2', null, t('New badges')),
+      neueAbz.length > 0 && h('div.abliste', null, neueAbz.map((x) => h('div.ab', null, h('span', null, '★'), h('b', null, ABZ[x]())))));
+    const naechstes = offenListe[0];
+    try {
+      app.replaceChildren(wie(h('div.seite', { lang: sprache() }, h('div.tm.ohne', null,
+        wie(h('div', null, wie(h('span', null, t('Training')), 'pm-crumb-b'), wie(h('span', null, '›'), 'pm-crumb-sep'), wie(h('span', null, `${k} · ${t('Result')}`), 'pm-crumb-a')), 'pm-crumb'),
+        h('div.tm-i.nach', null, ergebnis, links, rechts,
+          h('div.fuss', null, h('button.knopf', { onclick: () => spielen(k) }, ikon('spielen'), t('Play {format}', { format: iso(k) })),
+            naechstes && h('button.knopf.hell', { onclick: () => spielen(naechstes) }, t('Place {format}', { format: iso(naechstes) })),
+            h('button.knopf.hell', { onclick: zumTraining }, t('Back to training')))))), 'pm'));
+    } catch (err) { console.error('[RL Hub Ultimate] Training', err); }
+  }
+
+  const unterschied = (d) => { const x = Math.round(d * 10) / 10; return x > 0 ? `▲ ${zahl(x)}` : x < 0 ? `▼ ${zahl(-x)}` : `= ${zahl(0)}`; };
+  // The player's numbers in this match against his average in the format (the games before this one).
+  function dasSpiel(e, k) {
+    const ich = (e.spieler || []).find((p) => p && p.me);
+    if (!ich) return null;
+    const schnitt = A.leistung({ ...daten, spiele: (daten.spiele || []).slice(1) }, k), n = schnitt.n;
+    const wert = (name, x, s) => h('div.kpi', null, h('b', null, zahl(x || 0)), h('span', null, name),
+      n ? h('em', null, unterschied((x || 0) - s)) : null);
+    const pro = (feld) => (n ? (daten.spiele || []).slice(1).filter((x) => x.format === k && !x.abgebrochen && Array.isArray(x.tore)).slice(0, 30)
+      .reduce((a, x) => a + (((x.spieler || []).find((p) => p && p.me) || {})[feld] || 0), 0) / n : 0);
+    return [h('div.h2', null, t('Your game'), h('small', null, t('against your average in {format}', { format: iso(k) }))),
+      h('div.kpis.fuenf', null, wert(t('Goals'), ich.goals, schnitt.tore || 0), wert(t('Assists'), ich.assists, schnitt.vorlagen || 0), wert(t('Saves'), ich.saves, schnitt.paraden || 0),
+        wert(t('Shots'), ich.shots, pro('shots')), wert(t('Points'), ich.score, schnitt.punkte || 0))];
   }
 
   // The hub draws #app anew on many occasions; an open menu is drawn again right after it, at the same part.
   if (typeof window.render === 'function') {
     const { render } = window;
     window.render = function (...a) {
+      nachFx = null; // set again by koAfterHtml when this render shows a training match's result
       const r = render.apply(this, a);
-      if (offenIst) seite();
+      if (offenIst) seite(); else if (nachFx != null) nachSeite();
       return r;
     };
   }
@@ -274,7 +386,7 @@
     const erst = !daten;
     daten = d;
     if (erst) for (const k of GLEICH) { const r = d && d.rl && d.rl[k]; if (r) wahl[k] = { rl: r.rl, stufe: r.stufe }; weiss[k] = !!(d && d.rl && k in d.rl && !r); }
-    if (offenIst) seite(); else if (erst && window.render) window.render();
+    if (offenIst) seite(); else if (nachFx != null) nachSeite(); else if (erst && window.render) window.render();
   };
   senden({ art: 'laden' });
 }

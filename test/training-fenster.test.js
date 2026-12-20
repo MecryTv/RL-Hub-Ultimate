@@ -33,7 +33,10 @@ function oeffne({ sprache = 'de', S = { version: '0.2.0', kickOffAvailable: true
     Intl, console: { log: (x) => log.push(x), error: (...a) => { throw new Error(a.join(' ')); } },
     I18N: { getLanguage: () => sprache, localeOf: () => 'de-DE', tl: (x) => x, ordinal: (n) => `${n}.`, dir: () => 'ltr', nationName: String },
     S, logoSrc: String, photoOf: () => null, showToast: (x) => aufrufe.push(['toast', x]),
-    preDoorHtml: () => TUER, render: () => renders.push(1),
+    preDoorHtml: () => TUER,
+    // Like the hub: after a Kick Off match without a pending game, its result screen comes from koAfterHtml.
+    render: () => { renders.push(1); const c = w.S && w.S.career; if (c && c.kickoff && c.pendingMatch == null) { app.replaceChildren(); app.html = w.koAfterHtml(); } },
+    C: () => w.S.career, koAfterHtml: () => '<div>KO</div>', openFullTime: (id) => aufrufe.push(['openFullTime', id]),
     hub: {
       kickoffStart: start || (async (o) => { gestartet.push(o); return { ok: true, career: { kickoff: true, fixtures: [{ id: 77 }] } }; }),
       kickoffSetup: async () => ({ ok: true, arenas: ARENEN }),
@@ -195,4 +198,60 @@ test('Esc goes back to the start screen and the menu stays closed', () => {
 test('Arabic: the page carries its language for right-to-left texts', () => {
   const x = imMenue(STAND, { sprache: 'ar' });
   assert.equal(x.app.alle()[1].attr.lang, 'ar');
+});
+
+// After a training match: the hub's Kick Off result is replaced by the training's own screen.
+const nachMatch = (daten, fx = { id: 77, kickoff: true, rlhuTraining: { format: '1v1' }, played: true, homeWins: 0, awayWins: 1 }, o) => {
+  const x = oeffne(o);
+  x.w.__rlhuTraining(daten);
+  x.w.S = { version: '0.2.0', career: { kickoff: true, pendingMatch: null, fixtures: [fx] } };
+  x.w.render();
+  return x;
+};
+const mitFx = (d, fx = 77) => ({ ...d, spiele: [{ ...d.spiele[0], fx }, ...d.spiele.slice(1)] });
+
+test('after the third test match: the placement reveal instead of Kick Off\'s result', () => {
+  const x = nachMatch(mitFx(STAND));
+  assert.notEqual(x.app.html, '<div>KO</div>');
+  const text = x.app.textContent;
+  assert.match(text, /Einstufung abgeschlossen/);
+  assert.match(text, /Stammspieler III/);
+  assert.match(text, /5 : 9/);
+  assert.equal(x.klasse('mleiter').length, 1);
+  x.w.openFullTime(77);
+  assert.ok(!x.aufrufe.some(([a]) => a === 'openFullTime'), 'no Kick Off match facts over our screen');
+});
+
+test('after a normal match: old and new rank and the points it moved', () => {
+  const d = mitFx({ ...STAND, spiele: [{ zeit: new Date().toISOString(), format: '1v1', tore: [3, 1], sieg: true, bestOf: 1, b: 11.7, vorher: 11.39, nachher: 11.78, test: false, spieler: ich(3), key: null }, ...STAND.spiele] });
+  const x = nachMatch(d);
+  assert.match(x.app.textContent, /\+39/);
+  assert.match(x.app.textContent, /Stammspieler III/);
+});
+
+test('a Kick Off match keeps the hub\'s own result and match facts', () => {
+  const x = nachMatch(STAND, { id: 5, kickoff: true, played: true });
+  assert.equal(x.app.html, '<div>KO</div>');
+  x.w.openFullTime(5);
+  assert.deepEqual(x.aufrufe.at(-1), ['openFullTime', 5]);
+});
+
+test('a last entry that is not this match: still a way back, nothing thrown', () => {
+  const d = { ...STAND, spiele: [{ zeit: new Date().toISOString(), format: '1v1', abgebrochen: true, key: null }, ...STAND.spiele] };
+  const x = nachMatch(d);
+  assert.ok(x.knopf('Zum Training'));
+});
+
+test('after the match: Again starts the same format once, Back to training leaves Kick Off and opens the menu', async () => {
+  const x = nachMatch(mitFx(STAND));
+  x.knopf('1v1 spielen').klick();
+  x.knopf('1v1 spielen') && x.knopf('1v1 spielen').klick();
+  await pause();
+  assert.equal(x.gestartet.length, 1);
+  assert.equal(x.gestartet[0].rlhuTraining.format, '1v1');
+  const y = nachMatch(mitFx(STAND));
+  y.knopf('Zum Training').klick();
+  await pause();
+  assert.ok(y.aufrufe.some(([a]) => a === 'closeCareer'));
+  assert.equal(y.klasse('rail').length, 1);
 });
