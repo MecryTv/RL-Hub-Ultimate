@@ -1,0 +1,146 @@
+'use strict';
+// Training matches through the hub's Kick Off (W-0023), with small stand-ins for the hub's kickoff and engine modules.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { aktivieren } = require('../addon/training.js');
+const { erstelle } = require('../addon/training-daten.js');
+const W = require('../addon/training-werte.js');
+
+// The world Kick Off starts from: three clubs with three players each.
+const welt = () => ({
+  teams: [1, 2, 3].map((id) => ({ id, name: `Club ${id}`, region: 'eu', playerIds: [id * 10 + 1, id * 10 + 2, id * 10 + 3] })),
+  players: [1, 2, 3].flatMap((id) => [1, 2, 3].map((n) => ({ id: id * 10 + n, name: `P${id}${n}`, teamId: id, rating: 80, form: 0 }))),
+});
+// Kick Off's createMatch as far as the training relies on it: a custom home club, lineups cut to teamSize.
+function kickoffStandIn() {
+  return {
+    createMatch(base, opts, id) {
+      const st = JSON.parse(JSON.stringify(base));
+      if (opts.home === 'custom' && opts.away === 'custom') return { ok: false, error: 'Pick two different clubs.' };
+      const club = (x) => (x === 'custom' ? null : st.teams.find((t) => t.id === x));
+      let home = club(opts.home), away = club(opts.away);
+      if (opts.home === 'custom') { home = { id: 900, name: 'Custom', region: 'eu', playerIds: [] }; st.teams.push(home); }
+      if (!home || !away) return { ok: false, error: 'Pick two clubs first.' };
+      const n = Number(opts.teamSize) || 3;
+      const ids = (liste) => liste.map((x) => { if (x !== 'me') return x; st.players.push({ id: 999, name: opts.me.name, rating: opts.me.rating, form: 0, teamId: home.id }); return 999; });
+      home.playerIds = ids(opts.lineups.home); away.playerIds = ids(opts.lineups.away);
+      home.lineup = home.playerIds.slice(0, n); away.lineup = away.playerIds.slice(0, n);
+      st.userTeamId = home.id; st.userPlayerId = 999; st.kickoff = { kits: {} };
+      const fx = { id, kickoff: true, homeId: home.id, awayId: away.id, bestOf: Number(opts.bestOf) || 5, teamSize: n, played: false, games: [], lineups: { [home.id]: home.lineup.slice(), [away.id]: away.lineup.slice() } };
+      st.fixtures = [fx];
+      return { ok: true, state: st, fixtureId: id };
+    },
+  };
+}
+function engineStandIn() {
+  return {
+    effRating: (p) => Math.max(40, Math.min(99, p.rating + (p.form || 0))),
+    botRating: (r, st) => Math.max(40, Math.round(r * 0.5 + 33)),
+    applyUserResult(st, fx, res) {
+      fx.games.push([res.teamGoals, res.oppGoals]);
+      const sieg = fx.games.filter(([a, b]) => a > b).length, n = Math.ceil(fx.bestOf / 2);
+      if (sieg >= n || fx.games.length - sieg >= n) fx.played = true;
+      return { ok: true, games: fx.games.length };
+    },
+  };
+}
+function aufbau(t, { rl = { '1v1': { rl: 3, stufe: 0 } } } = {}) {
+  const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'rlhu-training-'));
+  t.after(() => fs.rmSync(ordner, { recursive: true, force: true }));
+  const daten = erstelle({ fs, path, datei: path.join(ordner, 'training.json'), jetzt: () => new Date('2026-12-21T18:00:00Z') });
+  const d = daten.laden(); daten.einrichten(d, rl); daten.speichern(d);
+  const kickoff = kickoffStandIn(), engine = engineStandIn(), gesendet = [], logs = [];
+  const orig = { createMatch: kickoff.createMatch, effRating: engine.effRating, botRating: engine.botRating, applyUserResult: engine.applyUserResult };
+  const t1 = aktivieren({ kickoff, engine, daten, fenster: { senden: (x) => gesendet.push(x) }, log: (m) => logs.push(m) });
+  return { kickoff, engine, daten, gesendet, logs, orig, kanal: t1, stand: () => daten.laden() };
+}
+const kickoffOpts = { home: 2, away: 3, lineups: { home: ['me', 21, 22], away: [31, 32, 33] }, me: { name: 'Ich', rating: 75 }, control: 'me', teamSize: 3, bestOf: 5 };
+
+test('pass-through: a plain Kick Off and career bots stay exactly as they were', (t) => {
+  const a = aufbau(t);
+  assert.deepEqual(a.kickoff.createMatch(welt(), kickoffOpts, 7), a.orig.createMatch(welt(), kickoffOpts, 7));
+  const p = { id: 31, rating: 88, form: 2 };
+  assert.equal(a.engine.effRating(p), a.orig.effRating(p));
+  assert.equal(a.engine.botRating(80, {}), a.orig.botRating(80, {}));
+  const r = a.kickoff.createMatch(welt(), { ...kickoffOpts, bestOf: 1 }, 8), fx = r.state.fixtures[0];
+  assert.deepEqual(a.engine.applyUserResult(r.state, fx, { teamGoals: 2, oppGoals: 1 }), { ok: true, games: 1 });
+  assert.equal(a.stand().spiele.length, 0, 'nothing booked for a plain Kick Off');
+});
+
+test('1v2: one player on our side, two bots on theirs', (t) => {
+  const a = aufbau(t);
+  const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v2' }, bestOf: 1 }, 9);
+  assert.equal(r.ok, true);
+  const st = r.state, fx = st.fixtures[0], heim = st.teams.find((x) => x.id === fx.homeId), gast = st.teams.find((x) => x.id === fx.awayId);
+  assert.deepEqual(heim.lineup, [st.userPlayerId]);
+  assert.equal(gast.lineup.length, 2);
+  assert.deepEqual(fx.lineups[fx.awayId], gast.lineup);
+  assert.equal(fx.teamSize, 1);
+  assert.deepEqual(fx.rlhuTraining, { format: '1v2' });
+});
+
+test('the bots get the strength the assessor asks for, team mates play at the estimate', (t) => {
+  const a = aufbau(t, { rl: { '2v2': { rl: 3, stufe: 0 } } });
+  const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '2v1' }, bestOf: 1 }, 10);
+  const st = r.state, fx = st.fixtures[0], heim = st.teams.find((x) => x.id === fx.homeId), gast = st.teams.find((x) => x.id === fx.awayId);
+  const f = a.stand().formate['2v1'];
+  assert.equal(f.s, 11, '2v1 starts two steps above 2v2 (Orbit I)');
+  const spieler = (id) => st.players.find((p) => p.id === id);
+  const mit = heim.lineup.find((id) => id !== st.userPlayerId);
+  assert.equal(a.engine.botRating(a.engine.effRating(spieler(gast.lineup[0])), st), W.rating(W.gegner(f)));
+  assert.equal(a.engine.botRating(a.engine.effRating(spieler(mit)), st), W.rating(f.s));
+});
+
+test('booking: a finished training match moves the estimate and the window hears of it', (t) => {
+  const a = aufbau(t);
+  const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 1 }, 11), fx = r.state.fixtures[0];
+  const vorher = a.stand().formate['1v1'].s;
+  a.engine.applyUserResult(r.state, fx, { teamGoals: 3, oppGoals: 1, players: [{ name: 'Me', me: true, goals: 3 }] });
+  const nachher = a.stand();
+  assert.ok(nachher.formate['1v1'].s > vorher);
+  assert.deepEqual(nachher.spiele[0].tore, [3, 1]);
+  assert.ok(a.gesendet.at(-1).formate['1v1']);
+});
+
+test('a series is booked once, with all its goals', (t) => {
+  const a = aufbau(t);
+  const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 3 }, 12), fx = r.state.fixtures[0];
+  a.engine.applyUserResult(r.state, fx, { teamGoals: 2, oppGoals: 1 });
+  assert.equal(a.stand().spiele.length, 0);
+  a.engine.applyUserResult(r.state, fx, { teamGoals: 1, oppGoals: 3 });
+  a.engine.applyUserResult(r.state, fx, { teamGoals: 4, oppGoals: 0 });
+  assert.equal(a.stand().spiele.length, 1);
+  assert.deepEqual(a.stand().spiele[0].tore, [7, 4]);
+});
+
+test('no result: the match is listed as abandoned once the next one starts, the estimate stays', (t) => {
+  const a = aufbau(t);
+  a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 1 }, 13);
+  const s = a.stand().formate['1v1'].s;
+  const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 1 }, 14);
+  assert.equal(r.ok, true);
+  const d = a.stand();
+  assert.equal(d.spiele[0].abgebrochen, true);
+  assert.equal(d.formate['1v1'].s, s);
+});
+
+test('the console channel: known requests only', (t) => {
+  const a = aufbau(t);
+  assert.equal(a.kanal.empfangen('rlhu-training:{"art":"laden"}'), true);
+  assert.ok(a.gesendet.at(-1).formate);
+  assert.equal(a.kanal.empfangen('rlhu-training:{"art":"einrichten","rl":{"2v2":{"rl":5,"stufe":2}}}'), true);
+  assert.equal(a.stand().formate['2v2'].s, 17);
+  for (const x of ['rlhu-training:{"art":"boese"}', 'rlhu-training:{kaputt', 'something else', 'rlhu-training:{"art":"einrichten","rl":"x"}']) assert.equal(a.kanal.empfangen(x), false, x);
+});
+
+test('a hub without one of the four functions: a clear error, nothing hooked', () => {
+  const daten = { laden: () => ({ v: 1, rl: {}, formate: {}, spiele: [] }) };
+  for (const [teil, fehlt] of [['kickoff', 'createMatch'], ['engine', 'effRating'], ['engine', 'botRating'], ['engine', 'applyUserResult']]) {
+    const kickoff = kickoffStandIn(), engine = engineStandIn();
+    delete ({ kickoff, engine })[teil][fehlt];
+    assert.throws(() => aktivieren({ kickoff, engine, daten, fenster: { senden() {} }, log() {} }), { message: `training: this hub has no ${teil}.${fehlt}` });
+  }
+});

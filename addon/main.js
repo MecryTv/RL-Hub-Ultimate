@@ -221,6 +221,19 @@ function start(ordner, log) {
       ultimate = true;
     }],
     ['Replays plugin', () => require('./plugin.js').aktivieren({ fs, path, bakkes, dll: path.join(ordner, 'ultimatereplays.dll'), hub: hubModul('setup/bakkes.js'), ziel: installation && path.join(wurzel, 'bakkesmod.json'), log })],
+    // The training mode (W-0023), only in the dev app until the play test.
+    ['Training', () => {
+      if (!dev) throw new Error('only in the dev app until the play test');
+      const daten = require('./training-daten.js').erstelle({ fs, path, datei: path.join(app.getPath('userData'), 'rl-hub-ultimate', 'training.json') });
+      let senden = () => {};
+      const kanal = require('./training.js').aktivieren({ kickoff: hubModul('engine/kickoff.js'), engine: hubModul('engine/league.js'), daten, fenster: { senden: (x) => senden(x) }, log });
+      mitHauptfenster((win) => {
+        const wc = win.webContents;
+        senden = (x) => { if (!wc.isDestroyed()) wc.executeJavaScript(`window.__rlhuTraining && window.__rlhuTraining(${JSON.stringify(x)})`).catch(() => {}); };
+        // Electron passes the text as the third argument or, in newer versions, on the event.
+        wc.on('console-message', (e, _level, text) => kanal.empfangen(typeof text === 'string' ? text : e && e.message));
+      });
+    }],
     ['Profile and label', () => fensterErweitern(ordner, { marke: marke(installation, dev), dev: !!dev }, ultimate, eigenerName(ordner, installation, exe, dev), log)],
     // During development there is no installation and so nothing to update.
     ...(installation ? [['Updater', () => updaterStarten(installation.version, exe, log)]] : []),
