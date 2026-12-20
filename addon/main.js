@@ -60,10 +60,12 @@ function fensterTeile(ordner, daten, ultimate = true) {
   const partie = (nurKarte) => `(${lies('partie-fenster.js')})({ regeln: ${modul('regeln.js')}, spielerkarte: ${modul('spielerkarte.js')}.spielerkarte, nurKarte: ${nurKarte} })`;
   return {
     karte: ultimate ? partie(true) : null,
-    css: ['ui', 'profil', 'ultimate', 'mans', 'liga', 'sponsoren', 'kanal', 'wiki', 'replays', 'presse'].map((name) => lies(`${name}.css`)).join(''),
+    css: ['ui', 'profil', 'ultimate', 'mans', 'liga', 'sponsoren', 'kanal', 'wiki', 'replays', 'presse', 'training'].map((name) => lies(`${name}.css`)).join(''),
     skripte: [
       `(${lies('ui.js')})(${JSON.stringify(daten)})`,
       `(${lies('profil.js')})({ karriere: ${modul('karriere.js')}, bausteine: ${bausteine('rlhu-')} })`,
+      // The training tile on the start screen (W-0023); it only shows once the main process sends the training's data.
+      `(${lies('training-fenster.js')})({ werte: ${modul('training-werte.js')}, embleme: ${modul('training-embleme.js')}, bausteine: ${bausteine('rlhu-t-')} })`,
       // Only together with their part in the main process.
       ...(ultimate ? [
         partie(false),
