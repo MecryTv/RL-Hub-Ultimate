@@ -244,6 +244,10 @@ function start(ordner, log) {
     ['Saving memory', () => sparsamStarten(dev || exe, hubModul('engine/league.js'), { getestet: version === stand.getestet, messen: !!dev }, log)],
     ['Coach prices', () => require('./trainer.js').aktivieren({ engine: hubModul('engine/league.js') })],
     ['Titles', () => require('./titel.js').aktivieren({ engine: hubModul('engine/league.js'), titles: hubModul('engine/titles.js'), log })],
+    ['Game stays open', () => require('./spiel-offen.js').aktivieren({
+      rcon: hubModul('setup/rcon.js'), cp: require('child_process'), kurtine: hubModul('setup/curtain.js'), fs, path, bakkes,
+      matchDatei: path.join(app.getPath('userData'), 'rlbot_match.json'), log,
+    })],
     ['Team color', () => {
       if (!darfTeamfarbe(version, stand, erzwungen, !!dev)) throw new Error(version === stand.getestet ? 'waiting for the test match' : 'this hub version has not been tested yet');
       const bakkes = hubModul('setup/discover.js').bakkesModDir();
