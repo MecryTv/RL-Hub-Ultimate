@@ -115,12 +115,19 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten
     // The hub's own result flow goes on after this; an error of ours must not stop it.
     try {
       aktuell.tore = [aktuell.tore[0] + (res.teamGoals || 0), aktuell.tore[1] + (res.oppGoals || 0)];
+      // The player's own numbers over all games of the series, and the best single game.
+      const ich = (res.players || []).find((p) => p && p.me) || {}, zahl = (x) => (Number.isFinite(x) ? x : 0);
+      aktuell.ich = Object.fromEntries(['goals', 'shots', 'saves', 'assists', 'score'].map((k) => [k, zahl((aktuell.ich || {})[k]) + zahl(ich[k])]));
+      aktuell.partien = (aktuell.partien || 0) + 1;
+      aktuell.besteTore = Math.max(aktuell.besteTore || 0, zahl(ich.goals));
+      aktuell.meisteTore = Math.max(aktuell.meisteTore || 0, zahl(res.teamGoals) + zahl(res.oppGoals));
       if (fx.played) {
         const a = aktuell;
         aktuell = null;
         // The player is always the home side; the series is won by games, the goals only when the hub keeps no wins.
         const sieg = Number.isFinite(fx.homeWins) && Number.isFinite(fx.awayWins) ? fx.homeWins > fx.awayWins : a.tore[0] > a.tore[1];
-        const b = daten.buchen(d, { format: a.format, b: a.b, tore: a.tore, sieg, bestOf: fx.bestOf || 1, spieler: res.players || [], key: null, fx: a.fixtureId });
+        const b = daten.buchen(d, { format: a.format, b: a.b, tore: a.tore, sieg, bestOf: fx.bestOf || 1, spieler: res.players || [], key: null, fx: a.fixtureId,
+          serie: { ich: a.ich, partien: a.partien, besteTore: a.besteTore, meisteTore: a.meisteTore } });
         log(`Training: ${a.format} ${a.tore.join(':')}, estimate ${b.vorher.toFixed(2)} -> ${b.nachher.toFixed(2)}`);
         sichern();
       }
@@ -177,7 +184,9 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten
     }
     // Start rank: an even format starts again from its real rank, with test matches.
     if (x && x.art === 'zuruecksetzen' && ['1v1', '2v2', '3v3'].includes(x.format)) {
-      try { daten.zuruecksetzen(d, x.format); } catch (e) { log(`Training: ${e.message}`); }
+      // The rank chosen on the page goes along, so the format starts again from it.
+      const rl = 'rl' in x ? pruefeRL({ [x.format]: x.rl }) : null;
+      try { if (rl && x.format in rl) daten.einrichten(d, rl); daten.zuruecksetzen(d, x.format); } catch (e) { log(`Training: ${e.message}`); }
       sichern();
       return true;
     }

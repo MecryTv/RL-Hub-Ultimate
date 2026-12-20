@@ -15,12 +15,22 @@ function erstelle({ fs, path, datei, jetzt = () => new Date() }) {
     const objekt = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
     try {
       const d = JSON.parse(text);
-      if (d && d.v === 1 && objekt(d.formate) && Array.isArray(d.spiele) && (d.rl == null || objekt(d.rl))) return { ...d, rl: d.rl || {} };
+      if (d && d.v === 1 && objekt(d.formate) && Array.isArray(d.spiele) && (d.rl == null || objekt(d.rl))) return markieren({ ...d, rl: d.rl || {} });
     } catch { /* broken, kept below */ }
     // Broken or empty: keep it beside, so nothing is lost, and start fresh. An earlier broken file stays too.
     const neben = fs.existsSync(`${datei}.kaputt`) ? `${datei}.kaputt-${jetzt().getTime()}` : `${datei}.kaputt`;
     try { fs.renameSync(datei, neben); } catch { /* nothing to keep */ }
     return LEER();
+  }
+
+  // Stores from part 1 have no placement mark: the newest test match of a placed format is the one that placed it.
+  function markieren(d) {
+    for (const [k, f] of Object.entries(d.formate)) {
+      if (!f || f.tests !== 0 || !(f.testErg || []).length || d.spiele.some((e) => e.format === k && e.einstufung)) continue;
+      const e = d.spiele.find((x) => x.format === k && x.test && !x.abgebrochen);
+      if (e) e.einstufung = true;
+    }
+    return d;
   }
 
   function speichern(d) {
@@ -47,12 +57,12 @@ function erstelle({ fs, path, datei, jetzt = () => new Date() }) {
   const eintragen = (d, eintrag) => { d.spiele = [eintrag, ...d.spiele].slice(0, MAX_SPIELE); };
 
   // sieg: whether the player won the series (by games); without it, the goals of a single game decide.
-  function buchen(d, { format: k, b, tore, sieg = tore[0] > tore[1], bestOf = 1, spieler, key, fx }) {
+  function buchen(d, { format: k, b, tore, sieg = tore[0] > tore[1], bestOf = 1, spieler, key, fx, serie }) {
     const f = format(d, k);
     const { auf, ab, ...n } = W.lernen(f, { b, sieg, tordiff: tore[0] - tore[1] });
     const einstufung = f.tests > 0 && n.tests === 0, zeit = jetzt().toISOString();
     d.formate[k] = { ...n, spiele: f.spiele + 1, siege: f.siege + (sieg ? 1 : 0), letzte: [sieg, ...f.letzte].slice(0, 5), best: Math.max(f.best, n.s), aufstiege: f.aufstiege + (auf ? 1 : 0) };
-    eintragen(d, { zeit, format: k, tore, sieg, bestOf, b, vorher: f.s, nachher: n.s, test: f.tests > 0, einstufung, spieler, key, ...(fx != null && { fx }) });
+    eintragen(d, { zeit, format: k, tore, sieg, bestOf, b, vorher: f.s, nachher: n.s, test: f.tests > 0, einstufung, spieler, key, ...(fx != null && { fx }), ...(serie && serie.ich && serie) });
     const neu = A.abzeichenNeu(d);
     if (neu.length) d.abzeichen = { ...d.abzeichen, ...Object.fromEntries(neu.map((a) => [a, zeit])) };
     return { vorher: f.s, nachher: n.s, auf, ab, einstufung, neu };

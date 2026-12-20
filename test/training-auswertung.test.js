@@ -80,3 +80,17 @@ test('a store from part 1 (no badges, no series length) works in every function'
   const alt = { v: 1, rl: { '1v1': { rl: 4, stufe: 0 } }, formate: { '1v1': platziert }, spiele: [spiel('2026-12-20T18:03:52.608Z', '1v1', [9, 8], { test: true })] };
   assert.doesNotThrow(() => { A.wochenziele(alt, new Date()); A.serie(alt); A.abzeichenNeu(alt); A.leistung(alt, 'alle'); A.kurve(alt, '1v1'); A.woche(alt, new Date()); });
 });
+
+test('final #5: a series counts per game: figures per game, hat-trick and goal fest from its best single game', () => {
+  const t = new Date(2026, 11, 22).toISOString();
+  const bo3 = spiel(t, '1v1', [6, 5], { ich: { goals: 6, shots: 12, saves: 3, assists: 0, score: 900 }, partien: 3, besteTore: 2, meisteTore: 4, me: { goals: 2 } });
+  const d = stand([bo3]);
+  assert.equal(A.leistung(d, '1v1').tore, 2);
+  assert.equal(A.leistung(d, '1v1').treffer, 0.5);
+  assert.ok(!A.abzeichenNeu(d).includes('hattrick'));
+  assert.ok(!A.abzeichenNeu(d).includes('torfest'), 'eleven goals over three games are no goal fest');
+});
+
+test('final #9: the Captain badge needs a placed format, not just a high start', () => {
+  assert.ok(!A.abzeichenNeu(stand([], { '2v2': { ...platziert, s: 17, tests: 2 } })).includes('kapitaen'));
+});

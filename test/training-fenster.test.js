@@ -141,7 +141,7 @@ test('the start rank: a reset only after asking', () => {
   neu[0].klick();
   assert.equal(x.gesendet().length, vorher, 'nothing sent before the answer');
   x.knopf('Ja, neu einstufen').klick();
-  assert.deepEqual(x.gesendet().at(-1), { art: 'zuruecksetzen', format: '1v1' });
+  assert.deepEqual(x.gesendet().at(-1), { art: 'zuruecksetzen', format: '1v1', rl: { rl: 4, stufe: 0 } });
 });
 
 test('outnumbered and outnumbering are shown locked and cannot be started', () => {
@@ -283,4 +283,38 @@ test('ranks: the eight crests of the squad path and where the player stands', ()
   assert.deepEqual(stufen.map((e) => e.kinder.find((k) => k.tag === 'b').textContent), ['Neuling', 'Anwärter', 'Talent', 'Stammspieler', 'Spielmacher', 'Kapitän', 'Profi', 'Ikone']);
   assert.match(stufen[3].textContent, /Du · 1v1/);
   assert.match(stufen[3].textContent, /Platin/);
+});
+
+// Final review fixes.
+test('final #1: an interrupted training series keeps the hub\'s own screen with Carry on', () => {
+  const x = nachMatch(mitFx(STAND), { id: 77, kickoff: true, rlhuTraining: { format: '1v1' }, played: false, games: [[1, 0]], homeWins: 1, awayWins: 0 });
+  assert.equal(x.app.html, '<div>KO</div>');
+});
+
+test('final #2: a reset sends the rank chosen on the page', () => {
+  const x = imMenue();
+  x.knopf('Startrang').klick();
+  x.klasse('ein')[0].alle().find((e) => e.tag === 'button' && e.textContent.trim() === 'Gold').klick();
+  x.knoepfe().find((b) => b.textContent.trim() === 'Neu einstufen').klick();
+  x.knopf('Ja, neu einstufen').klick();
+  assert.deepEqual(x.gesendet().at(-1), { art: 'zuruecksetzen', format: '1v1', rl: { rl: 2, stufe: 0 } });
+});
+
+test('final #6: after a test match that does not end the placement, only the test result shows, no rank and no points', () => {
+  const d = { ...STAND, formate: { ...STAND.formate, '2v2': { ...STAND.formate['2v2'], s: 17.4, tests: 2, testErg: [true], spiele: 1 } },
+    spiele: [{ zeit: new Date().toISOString(), format: '2v2', tore: [3, 2], sieg: true, bestOf: 1, b: 17, vorher: 17, nachher: 17.4, test: true, spieler: ich(2), key: null, fx: 77 }, ...STAND.spiele] };
+  const x = nachMatch(d, { id: 77, kickoff: true, rlhuTraining: { format: '2v2' }, played: true });
+  assert.match(x.app.textContent, /Testmatch 1\/3/);
+  assert.ok(!/\+\d/.test(x.app.textContent), 'no points during the placement');
+  assert.ok(!/Kapitän/.test(x.klasse('p')[0].textContent), 'no rank before the placement');
+});
+
+test('final #11: a broken entry never breaks the hub\'s render, the error is logged', () => {
+  const d = { ...STAND, spiele: [{ zeit: new Date().toISOString(), format: '1v1', tore: [1, 0], test: false, spieler: [], key: null, fx: 77 }, ...STAND.spiele] };
+  const x = oeffne(), fehler = [];
+  x.w.console.error = (...a) => fehler.push(a);
+  x.w.__rlhuTraining(d);
+  x.w.S = { version: '0.2.0', career: { kickoff: true, pendingMatch: null, fixtures: [{ id: 77, kickoff: true, rlhuTraining: { format: '1v1' }, played: true }] } };
+  assert.doesNotThrow(() => x.w.render());
+  assert.equal(fehler.length, 1);
 });

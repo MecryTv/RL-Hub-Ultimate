@@ -134,7 +134,7 @@
         h('small', null, t('Bots start at {r}', { r: rangName(f && !aufSpielen ? f.s : W.start(k, rlVon(k) || {}).s) }))));
     const zuruecksetzen = !aufSpielen && f && f.spiele > 0 && (frage === k
       ? h('div.frage', null, h('span', null, t('Really start {format} again with test matches?', { format: iso(k) })),
-        h('button.knopf.hell', { onclick: () => { frage = null; senden({ art: 'zuruecksetzen', format: k }); seite(); } }, t('Yes, start again')))
+        h('button.knopf.hell', { onclick: () => { frage = null; senden({ art: 'zuruecksetzen', format: k, rl: rlVon(k) }); seite(); } }, t('Yes, start again')))
       : h('button.knopf.hell', { onclick: () => { frage = k; seite(); } }, t('Reset placement')));
     return h(`div.ein${aufSpielen && gewaehlt === k ? '.an' : ''}`, null, kopfName(k), links, h('div.ein-rechts', null, rechts, zuruecksetzen));
   }
@@ -268,7 +268,8 @@
   if (typeof koNach === 'function') {
     window.koAfterHtml = function () {
       const fx = kickoffFx();
-      if (!daten || !istTraining(fx)) return koNach.apply(this, arguments);
+      // An interrupted series keeps the hub's own screen, which offers to carry on.
+      if (!daten || !istTraining(fx) || !fx.played) return koNach.apply(this, arguments);
       nachFx = fx.id;
       return '<div class="pm"></div>'; // filled right after the hub's render
     };
@@ -296,6 +297,10 @@
   function nachSeite() {
     const app = document.getElementById('app');
     if (!app || !daten) return;
+    try { nachSeiteBauen(app); } catch (err) { console.error('[RL Hub Ultimate] Training', err); }
+  }
+
+  function nachSeiteBauen(app) {
     const fx = kickoffFx(), k = (fx && fx.rlhuTraining && fx.rlhuTraining.format) || gewaehlt;
     const e = (daten.spiele || [])[0], f = daten.formate[k];
     // The newest entry is this match when it names its fixture; older entries without one are taken by their format.
@@ -304,7 +309,7 @@
     const ergebnis = h('div.ergebnis', null,
       h('div.seite', null, h('b', null, spielerName()), h('span', null, 'Ultimate Training')),
       h('div.stand', null, h('small', null, passt ? (sieg ? t('Win') : t('Loss')) : ''), passt ? `${zahl(e.tore[0])} : ${zahl(e.tore[1])}` : `${zahl((fx && fx.homeWins) || 0)} : ${zahl((fx && fx.awayWins) || 0)}`),
-      h('div.seite.r', null, h('b', null, passt ? W.RAENGE[gegnerT].team : t('Opponents')), h('span', null, passt ? rangName(e.b) : '')));
+      h('div.seite.r', null, h('b', null, passt ? W.RAENGE[gegnerT].team : t('Opponents')), h('span', null, passt && !(e.test && !e.einstufung) ? rangName(e.b) : '')));
     let links;
     if (!passt) {
       links = h('div.p', null, h('div.h2', null, t('Result')),
@@ -318,6 +323,11 @@
           h('div.enth-r', null, h('small', null, t('Your training rank in {format}', { format: iso(k) })), h('b', null, rangName(e.nachher)), balken(e.nachher), h('span', null, bis(e.nachher)),
             h('p.t', null, t('Normal training matches in {format} are now open. From here the bots play just above your level, and every match moves your rank.', { format: iso(k) })))),
         h('div.mleiter', null, W.RAENGE.map((x, i) => h(`div${i === W.rangVon(e.nachher).t ? '.du' : ''}`, null, grafik(emblem(i, 2, x.farbe, 52), 52), t(x.name)))),
+        dasSpiel(e, k));
+    } else if (e.test) {
+      links = h('div.p', null, h('div.h2', null, t('Placement'), h('small', null, testmatch(k))),
+        f && h('div.slots', null, form(f.testErg, { n: Math.max(3, f.testErg.length + f.tests), gr: true })),
+        h('p.t', null, t('The bots stay at your start rank until your placement in {format} is done.', { format: iso(k) })),
         dasSpiel(e, k));
     } else {
       const diff = Math.round((e.nachher - e.vorher) * 100);
@@ -338,29 +348,28 @@
       neueAbz.length > 0 && h('div.h2', null, t('New badges')),
       neueAbz.length > 0 && h('div.abliste', null, neueAbz.map((x) => h('div.ab', null, h('span', null, '★'), h('b', null, ABZ[x]())))));
     const naechstes = offenListe[0];
-    try {
+    {
       app.replaceChildren(wie(h('div.seite', { lang: sprache() }, h('div.tm.ohne', null,
         wie(h('div', null, wie(h('span', null, t('Training')), 'pm-crumb-b'), wie(h('span', null, '›'), 'pm-crumb-sep'), wie(h('span', null, `${k} · ${t('Result')}`), 'pm-crumb-a')), 'pm-crumb'),
         h('div.tm-i.nach', null, ergebnis, links, rechts,
           h('div.fuss', null, h('button.knopf', { onclick: () => spielen(k) }, ikon('spielen'), t('Play {format}', { format: iso(k) })),
             naechstes && h('button.knopf.hell', { onclick: () => spielen(naechstes) }, t('Place {format}', { format: iso(naechstes) })),
             h('button.knopf.hell', { onclick: zumTraining }, t('Back to training')))))), 'pm'));
-    } catch (err) { console.error('[RL Hub Ultimate] Training', err); }
+    }
   }
 
   const unterschied = (d) => { const x = Math.round(d * 10) / 10; return x > 0 ? `▲ ${zahl(x)}` : x < 0 ? `▼ ${zahl(-x)}` : `= ${zahl(0)}`; };
   // The player's numbers in this match against his average in the format (the games before this one).
   function dasSpiel(e, k) {
-    const ich = (e.spieler || []).find((p) => p && p.me);
-    if (!ich) return null;
-    const schnitt = A.leistung({ ...daten, spiele: (daten.spiele || []).slice(1) }, k), n = schnitt.n;
-    const wert = (name, x, s) => h('div.kpi', null, h('b', null, zahl(x || 0)), h('span', null, name),
+    const ich = A.summe(e), spiele = A.partien(e);
+    if (!ich || !Object.keys(ich).length) return null;
+    const pro = (feld) => (ich[feld] || 0) / spiele, schnitt = A.leistung({ ...daten, spiele: (daten.spiele || []).slice(1) }, k), n = schnitt.n;
+    const wert = (name, x, s) => h('div.kpi', null, h('b', null, zahl(Math.round((x || 0) * 10) / 10)), h('span', null, name),
       n ? h('em', null, unterschied((x || 0) - s)) : null);
-    const pro = (feld) => (n ? (daten.spiele || []).slice(1).filter((x) => x.format === k && !x.abgebrochen && Array.isArray(x.tore)).slice(0, 30)
-      .reduce((a, x) => a + (((x.spieler || []).find((p) => p && p.me) || {})[feld] || 0), 0) / n : 0);
+    const schuesse = n ? (schnitt.treffer ? schnitt.tore / schnitt.treffer : 0) : 0;
     return [h('div.h2', null, t('Your game'), h('small', null, t('against your average in {format}', { format: iso(k) }))),
-      h('div.kpis.fuenf', null, wert(t('Goals'), ich.goals, schnitt.tore || 0), wert(t('Assists'), ich.assists, schnitt.vorlagen || 0), wert(t('Saves'), ich.saves, schnitt.paraden || 0),
-        wert(t('Shots'), ich.shots, pro('shots')), wert(t('Points'), ich.score, schnitt.punkte || 0))];
+      h('div.kpis.fuenf', null, wert(t('Goals'), pro('goals'), schnitt.tore || 0), wert(t('Assists'), pro('assists'), schnitt.vorlagen || 0), wert(t('Saves'), pro('saves'), schnitt.paraden || 0),
+        wert(t('Shots'), pro('shots'), schuesse), wert(t('Points'), pro('score'), schnitt.punkte || 0))];
   }
 
   // The hub draws #app anew on many occasions; an open menu is drawn again right after it, at the same part.

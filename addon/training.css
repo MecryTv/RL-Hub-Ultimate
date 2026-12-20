@@ -273,3 +273,4 @@
 .rlhu-t-lfuss { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
 .rlhu-t-tabs > .rlhu-t-tab { line-height: 1.2; min-height: 38px; }
 .rlhu-t-kurve svg { max-height: 100%; }
+.rlhu-t-nach > .rlhu-t-p > .rlhu-t-slots, .rlhu-t-nach > .rlhu-t-p > .rlhu-t-t { margin: 12px 0 16px; }

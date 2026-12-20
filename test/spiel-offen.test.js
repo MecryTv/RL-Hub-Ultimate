@@ -20,9 +20,13 @@ function hub({ laeuft = { 'RocketLeague.exe': true, 'RLBotServer.exe': true }, m
     },
   };
   h.kurtine = { lower: (ordner) => { h.gesenkt.push(ordner); return true; } };
+  h.aufgeraeumt = [];
+  h.boards = { cleanup: (grund) => { h.aufgeraeumt.push(grund); } };
+  h.gestartet = [];
+  h.cp.spawn = (datei, args, o) => { h.gestartet.push([datei, args.join(' '), o.detached]); return { unref() {} }; };
   h.fs = { statSync: () => ({ mtimeMs: h.mtime }) };
   aktivieren({
-    rcon: h.rcon, cp: h.cp, kurtine: h.kurtine, fs: h.fs, path,
+    rcon: h.rcon, cp: h.cp, kurtine: h.kurtine, boards: h.boards, fs: h.fs, path, dev: true, beenden: (f) => { h.ende = f; },
     bakkes: () => BM, matchDatei: 'C:/hub/rlbot_match.json',
     jetzt: () => h.jetzt,
     takt: (fn) => { h.uhr = fn; return 7; },
@@ -94,4 +98,49 @@ test('when the process check fails nothing is killed and it checks again later',
   await h.uhr();
   assert.deepEqual(h.getoetet, []);
   assert.equal(h.gestoppt, false);
+});
+
+test('final #3: after a new match started, the hub\'s late cleanup of the old series leaves it alone, once', async () => {
+  const h = hub();
+  await h.rcon.send(EXIT);
+  h.mtime = 200; // the next match wrote the hub's match file
+  h.kurtine.lower('C:/bm/data/rlcareermode/curtain');
+  h.boards.cleanup('series over, game closed');
+  assert.equal(h.gesenkt.length, 1, 'only our own lowering at the exit');
+  assert.deepEqual(h.aufgeraeumt, []);
+  h.kurtine.lower('x'); h.boards.cleanup('later');
+  assert.equal(h.gesenkt.length, 2); assert.deepEqual(h.aufgeraeumt, ['later']);
+});
+
+test('final #3: without a new match the late cleanup runs as the hub wants', async () => {
+  const h = hub();
+  await h.rcon.send(EXIT);
+  h.kurtine.lower('x'); h.boards.cleanup('series over, game closed');
+  assert.equal(h.gesenkt.length, 2); assert.deepEqual(h.aufgeraeumt, ['series over, game closed']);
+});
+
+test('final #12: a new match ends the moment in which the hub kills are skipped', async () => {
+  const h = hub();
+  await h.rcon.send(EXIT);
+  h.mtime = 200;
+  h.toeten('RocketLeague.exe');
+  assert.deepEqual(h.getoetet, ['taskkill /F /IM RocketLeague.exe']);
+});
+
+test('final #4: when the hub closes before the game, a small helper ends the bot server once the game is gone', async () => {
+  const h = hub();
+  h.ende();
+  assert.deepEqual(h.gestartet, [], 'nothing to do while the game was not kept open');
+  await h.rcon.send(EXIT);
+  h.ende();
+  assert.equal(h.gestartet.length, 1);
+  const [datei, args, frei] = h.gestartet[0];
+  assert.equal(datei, 'powershell.exe');
+  assert.match(args, /Wait-Process -Name RocketLeague/);
+  assert.match(args, /Stop-Process -Name RLBotServer/);
+  assert.equal(frei, true);
+});
+
+test('final #13: only in the dev app until the play test', () => {
+  assert.throws(() => aktivieren({ rcon: { send() {} }, cp: {}, kurtine: { lower() {} }, dev: false }), /only in the dev app/);
 });

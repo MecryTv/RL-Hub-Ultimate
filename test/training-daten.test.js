@@ -140,3 +140,13 @@ test('a second broken file does not replace the first one kept beside', (t) => {
   const neben = fs.readdirSync(path.dirname(datei)).filter((n) => n.includes('.kaputt')).map((n) => fs.readFileSync(path.join(path.dirname(datei), n), 'utf8')).sort();
   assert.deepEqual(neben, ['eins', 'zwei']);
 });
+
+test('final #8: a store from part 1 gets the placement mark on the test match that ended it', (t) => {
+  const { d, datei } = aufbau(t);
+  fs.mkdirSync(path.dirname(datei), { recursive: true });
+  const test_ = (zeit, nachher) => ({ zeit, format: '1v1', tore: [1, 2], b: 12, vorher: 12, nachher, test: true, spieler: [], key: null });
+  fs.writeFileSync(datei, JSON.stringify({ v: 1, rl: { '1v1': { rl: 4, stufe: 0 } }, formate: { '1v1': { s: 11.39, u: 1, tests: 0, testErg: [true, false, false], spiele: 3, siege: 1, letzte: [], best: 13, startS: 12, aufstiege: 1 }, '2v2': { s: 17, u: 3, tests: 3, testErg: [], spiele: 0, siege: 0, letzte: [], best: 17, startS: 17, aufstiege: 0 } },
+    spiele: [test_('2026-12-20T18:21:33Z', 11.39), test_('2026-12-20T18:12:44Z', 12.1), test_('2026-12-20T18:03:52Z', 13)] }));
+  const x = d.laden();
+  assert.deepEqual(x.spiele.map((e) => !!e.einstufung), [true, false, false]);
+});

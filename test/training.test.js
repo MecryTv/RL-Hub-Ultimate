@@ -300,3 +300,22 @@ test('review M13: an invalid rank from the window is refused, not taken as "I do
   assert.deepEqual(d.rl['1v1'], { rl: 3, stufe: 0 }, 'the invalid 1v1 rank changes nothing');
   assert.equal(d.rl['2v2'], null, 'an explicit "I don\'t know" stays');
 });
+
+test('final #2: a reset with a new rank starts the format from that rank', (t) => {
+  const a = aufbau(t, { rl: { '2v2': { rl: 5, stufe: 2 } } });
+  const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '2v2' }, bestOf: 1 }, 51), fx = r.state.fixtures[0];
+  a.engine.applyUserResult(r.state, fx, { teamGoals: 3, oppGoals: 1, players: [] });
+  a.kanal.empfangen('rlhu-training:{"art":"zuruecksetzen","format":"2v2","rl":{"rl":2,"stufe":0}}');
+  const d = a.stand();
+  assert.deepEqual([d.formate['2v2'].s, d.formate['2v2'].tests, d.rl['2v2']], [6, 3, { rl: 2, stufe: 0 }]);
+});
+
+test('final #5: a series keeps the player\'s numbers of all its games and his best single game', (t) => {
+  const a = aufbau(t, { rl: { '1v1': { rl: 3, stufe: 0 } } });
+  const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 3 }, 52), fx = r.state.fixtures[0];
+  const ich = (goals, shots) => [{ me: true, name: 'Ich', goals, shots, saves: 1, assists: 0, score: 300 }];
+  for (const [x, y, g, s] of [[3, 0, 3, 5], [0, 2, 0, 2], [2, 1, 2, 4]]) a.engine.applyUserResult(r.state, fx, { teamGoals: x, oppGoals: y, players: ich(g, s) });
+  const e = a.stand().spiele[0];
+  assert.deepEqual(e.ich, { goals: 5, shots: 11, saves: 3, assists: 0, score: 900 });
+  assert.deepEqual([e.partien, e.besteTore, e.meisteTore], [3, 3, 3]);
+});
