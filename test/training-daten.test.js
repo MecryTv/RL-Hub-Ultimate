@@ -115,3 +115,28 @@ test('resetting a format starts it again from its real rank, the match list stay
   assert.equal(x.formate['2v2'].s, 17); assert.equal(x.formate['2v2'].tests, 3); assert.equal(x.formate['2v2'].spiele, 0);
   assert.equal(x.spiele.length, 1);
 });
+
+test('review M2: a file whose parts have the wrong shape is kept beside and not used; a missing rl is filled in', (t) => {
+  for (const inhalt of [{ v: 1, rl: {}, formate: [], spiele: [] }, { v: 1, rl: 5, formate: {}, spiele: [] }]) {
+    const { d, datei } = aufbau(t);
+    fs.mkdirSync(path.dirname(datei), { recursive: true });
+    fs.writeFileSync(datei, JSON.stringify(inhalt));
+    assert.deepEqual(d.laden(), { v: 1, rl: {}, formate: {}, spiele: [] });
+    assert.ok(fs.existsSync(`${datei}.kaputt`));
+  }
+  const { d, datei } = aufbau(t);
+  fs.mkdirSync(path.dirname(datei), { recursive: true });
+  fs.writeFileSync(datei, JSON.stringify({ v: 1, formate: { '1v1': { s: 9 } }, spiele: [] }));
+  assert.deepEqual(d.laden(), { v: 1, rl: {}, formate: { '1v1': { s: 9 } }, spiele: [] });
+});
+
+test('a second broken file does not replace the first one kept beside', (t) => {
+  const { d, datei } = aufbau(t);
+  fs.mkdirSync(path.dirname(datei), { recursive: true });
+  fs.writeFileSync(datei, 'eins');
+  d.laden();
+  fs.writeFileSync(datei, 'zwei');
+  d.laden();
+  const neben = fs.readdirSync(path.dirname(datei)).filter((n) => n.includes('.kaputt')).map((n) => fs.readFileSync(path.join(path.dirname(datei), n), 'utf8')).sort();
+  assert.deepEqual(neben, ['eins', 'zwei']);
+});

@@ -12,12 +12,14 @@ function erstelle({ fs, path, datei, jetzt = () => new Date() }) {
     // Only a missing file means a fresh start. A file that cannot be read right now (antivirus, EBUSY) must not be
     // taken for one, or the next save would overwrite the real progress.
     try { text = fs.readFileSync(datei, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return LEER(); throw e; }
+    const objekt = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
     try {
       const d = JSON.parse(text);
-      if (d && d.v === 1 && d.formate && Array.isArray(d.spiele)) return d;
+      if (d && d.v === 1 && objekt(d.formate) && Array.isArray(d.spiele) && (d.rl == null || objekt(d.rl))) return { ...d, rl: d.rl || {} };
     } catch { /* broken, kept below */ }
-    // Broken or empty: keep it beside, so nothing is lost, and start fresh.
-    try { fs.renameSync(datei, `${datei}.kaputt`); } catch { /* nothing to keep */ }
+    // Broken or empty: keep it beside, so nothing is lost, and start fresh. An earlier broken file stays too.
+    const neben = fs.existsSync(`${datei}.kaputt`) ? `${datei}.kaputt-${jetzt().getTime()}` : `${datei}.kaputt`;
+    try { fs.renameSync(datei, neben); } catch { /* nothing to keep */ }
     return LEER();
   }
 

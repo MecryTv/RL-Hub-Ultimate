@@ -18,15 +18,21 @@ const NOETIG = [['kickoff', 'createMatch'], ['engine', 'effRating'], ['engine', 
 const ZIEL = 'rlhuZiel'; // a training bot's target rating, on the match's own player object
 
 // The real RL ranks for 1v1, 2v2 and 3v3 from the window: tier 0-7 and stage 0-2, or null for "I don't know".
+// Anything else is left out, so an invalid rank changes nothing.
 function pruefeRL(x) {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
   const rl = {};
-  for (const k of ['1v1', '2v2', '3v3']) if (k in x) { const w = x[k]; rl[k] = w && Number.isInteger(w.rl) && w.rl >= 0 && w.rl <= 7 && Number.isInteger(w.stufe) && w.stufe >= 0 && w.stufe <= 2 ? { rl: w.rl, stufe: w.stufe } : null; }
+  for (const k of ['1v1', '2v2', '3v3']) {
+    if (!(k in x)) continue;
+    const w = x[k];
+    if (w === null) rl[k] = null;
+    else if (w && Number.isInteger(w.rl) && w.rl >= 0 && w.rl <= 7 && Number.isInteger(w.stufe) && w.stufe >= 0 && w.stufe <= 2) rl[k] = { rl: w.rl, stufe: w.stufe };
+  }
   return rl;
 }
 
 function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten, fenster, log, fs = nodeFs, path = nodePath }) {
-  for (const [teil, fn] of NOETIG) if (typeof ({ kickoff, engine })[teil][fn] !== 'function') throw new Error(`training: this hub has no ${teil}.${fn}`);
+  for (const [teil, fn] of NOETIG) { const modul = ({ kickoff, engine })[teil]; if (!modul || typeof modul[fn] !== 'function') throw new Error(`training: this hub has no ${teil}.${fn}`); }
   const orig = { createMatch: kickoff.createMatch, effRating: engine.effRating, botRating: engine.botRating, applyUserResult: engine.applyUserResult };
   let d = daten.laden();
   // The training match running now: its fixture, format, the bots' target ratings and the goals of its games so far.
@@ -104,7 +110,8 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten
 
   engine.applyUserResult = function (st, fx, res) {
     const back = orig.applyUserResult.apply(this, arguments);
-    if (!aktuell || !fx || fx.id !== aktuell.fixtureId || !res) return back;
+    // A result the hub refused (it answers with an error) counts for nothing here either.
+    if (!aktuell || !fx || fx.id !== aktuell.fixtureId || !res || (back && back.error)) return back;
     // The hub's own result flow goes on after this; an error of ours must not stop it.
     try {
       aktuell.tore = [aktuell.tore[0] + (res.teamGoals || 0), aktuell.tore[1] + (res.oppGoals || 0)];

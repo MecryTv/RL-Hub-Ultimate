@@ -44,6 +44,7 @@ function engineStandIn() {
     matchTitleLines: (st, ids) => ids.map((id) => st.players.find((p) => p.id === id)).filter(Boolean)
       .map((p) => (p.id === st.userPlayerId ? '@you\tID_YOU\tYOU' : `${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '')}\tRLCS_2026_World_Champion\tRLCS 2026 World Champion`)),
     applyUserResult(st, fx, res) {
+      if (res.verweigern) return { error: 'refused' };
       fx.games.push([res.teamGoals, res.oppGoals]);
       fx.homeWins = fx.games.filter(([x, y]) => x > y).length; fx.awayWins = fx.games.length - fx.homeWins;
       const sieg = fx.games.filter(([a, b]) => a > b).length, n = Math.ceil(fx.bestOf / 2);
@@ -276,4 +277,26 @@ test('the console channel: a reset starts a format again from its real rank and 
   assert.deepEqual([f.s, f.tests, f.spiele], [17, 3, 0]);
   assert.equal(a.gesendet.at(-1).formate['2v2'].tests, 3);
   assert.equal(a.kanal.empfangen('rlhu-training:{"art":"zuruecksetzen","format":"1v2"}'), false, 'uneven formats have no placement');
+});
+
+test('review M4: a result the hub refuses adds no goals to the training match', (t) => {
+  const a = aufbau(t, { rl: { '1v1': { rl: 3, stufe: 0 } } });
+  const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 3 }, 60), fx = r.state.fixtures[0];
+  a.engine.applyUserResult(r.state, fx, { teamGoals: 1, oppGoals: 0, players: [] });
+  // The hub refuses this one (it answers { error }), so its goals must not count.
+  a.engine.applyUserResult(r.state, fx, { teamGoals: 9, oppGoals: 0, players: [], verweigern: true });
+  a.engine.applyUserResult(r.state, fx, { teamGoals: 1, oppGoals: 0, players: [] });
+  assert.deepEqual(a.stand().spiele[0].tore, [2, 0]);
+});
+
+test('review M6: a hub without the kickoff module gives the clear message', () => {
+  assert.throws(() => aktivieren({ kickoff: null, engine: engineStandIn(), daten: {}, fenster: {}, log() {} }), /this hub has no kickoff\.createMatch/);
+});
+
+test('review M13: an invalid rank from the window is refused, not taken as "I don\'t know"', (t) => {
+  const a = aufbau(t, { rl: { '1v1': { rl: 3, stufe: 0 } } });
+  a.kanal.empfangen('rlhu-training:{"art":"einrichten","rl":{"1v1":{"rl":9,"stufe":0},"2v2":null}}');
+  const d = a.stand();
+  assert.deepEqual(d.rl['1v1'], { rl: 3, stufe: 0 }, 'the invalid 1v1 rank changes nothing');
+  assert.equal(d.rl['2v2'], null, 'an explicit "I don\'t know" stays');
 });
