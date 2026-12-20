@@ -41,6 +41,8 @@ function engineStandIn() {
   return {
     effRating: (p) => Math.max(40, Math.min(99, p.rating + (p.form || 0))),
     botRating: (r, st) => Math.max(40, Math.round(r * 0.5 + 33)),
+    // The goal banner takes a player's best title.
+    bestTitle: (p) => ({ id: 'RLCS_2026_World_Champion', text: '', display: 'RLCS 2022-23 World Champion' }),
     matchTitleLines: (st, ids) => ids.map((id) => st.players.find((p) => p.id === id)).filter(Boolean)
       .map((p) => (p.id === st.userPlayerId ? '@you\tID_YOU\tYOU' : `${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '')}\tRLCS_2026_World_Champion\tRLCS 2026 World Champion`)),
     applyUserResult(st, fx, res) {
@@ -59,7 +61,7 @@ function aufbau(t, { rl = { '1v1': { rl: 3, stufe: 0 } } } = {}) {
   const daten = erstelle({ fs, path, datei: path.join(ordner, 'training.json'), jetzt: () => new Date('2026-12-21T18:00:00Z') });
   const d = daten.laden(); daten.einrichten(d, rl); daten.speichern(d);
   const kickoff = kickoffStandIn(), engine = engineStandIn(), gesendet = [], logs = [];
-  const orig = { createMatch: kickoff.createMatch, effRating: engine.effRating, botRating: engine.botRating, applyUserResult: engine.applyUserResult, matchTitleLines: engine.matchTitleLines };
+  const orig = { createMatch: kickoff.createMatch, effRating: engine.effRating, botRating: engine.botRating, applyUserResult: engine.applyUserResult, matchTitleLines: engine.matchTitleLines, bestTitle: engine.bestTitle };
   const i18n = { sprache: 'de', getLanguage: () => i18n.sprache };
   // The hub's score line writes layout.json with one picture per bot tactic.
   const scorebug = { render: async (o) => { const lay = { matchId: String(o.spec.matchId), tactics: { w: 620, h: 84, gap: 10, files: { attacking: 'tactic-attacking.png' } } }; fs.writeFileSync(path.join(o.dir, 'layout.json'), JSON.stringify(lay)); return lay; } };
@@ -318,4 +320,18 @@ test('final #5: a series keeps the player\'s numbers of all its games and his be
   const e = a.stand().spiele[0];
   assert.deepEqual(e.ich, { goals: 5, shots: 11, saves: 3, assists: 0, score: 900 });
   assert.deepEqual([e.partien, e.besteTore, e.meisteTore], [3, 3, 3]);
+});
+
+test('the goal banner shows our training title for training bots, the hub title for everybody else', (t) => {
+  const a = aufbau(t, { rl: { '2v2': { rl: 2, stufe: 2 } } });
+  const d = a.daten.laden(); Object.assign(a.daten.format(d, '2v2'), { s: 8.8, tests: 0 }); a.daten.speichern(d);
+  a.kanal.empfangen('rlhu-training:{"art":"laden"}');
+  const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '2v2' }, bestOf: 1 }, 31);
+  const st = r.state, fx = st.fixtures[0], gegner = st.players.find((p) => p.id === st.teams.find((x) => x.id === fx.awayId).lineup[0]);
+  const titel = a.engine.bestTitle(gegner);
+  assert.equal(titel.id, TITEL_ID[3]);
+  assert.ok(TITEL[3].map((x) => worte[x].de).includes(titel.text), titel.text);
+  assert.equal(titel.display, titel.text);
+  const echt = welt().players[0];
+  assert.deepEqual(a.engine.bestTitle(echt), a.orig.bestTitle(echt), 'a world player keeps his title');
 });

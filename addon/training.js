@@ -135,6 +135,18 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten
     return back;
   };
 
+  // The goal banner ("scored by") takes a player's best title through engine.bestTitle. Our bots carry their target on
+  // the training match's own player copies, so only they get the training title.
+  if (typeof engine.bestTitle === 'function') {
+    const { bestTitle } = engine;
+    engine.bestTitle = function (p, ...rest) {
+      const x = aktuell && aktuell.titel && p && p[ZIEL] != null && aktuell.titel[p.id];
+      if (!x) return bestTitle.call(this, p, ...rest);
+      const text = titelText(x.text);
+      return { id: T.TITEL_ID[x.t], text, display: text };
+    };
+  }
+
   // The score line writes layout.json with one picture per bot tactic; without them the game shows none.
   if (scorebug && typeof scorebug.render === 'function') {
     const { render } = scorebug;
@@ -154,18 +166,19 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten
 
   // The hub writes one title line per player before a match: "key\ttitle id\ttext". Our bots get our titles, in the hub's
   // language; Arabic shows the English one, since the game draws titles in its own font.
+  const sprache = () => (i18n && typeof i18n.getLanguage === 'function' ? i18n.getLanguage() : 'en');
+  const titelText = (text) => { const l = sprache(); return (l !== 'ar' && (worte[text] || {})[l]) || text; };
   if (typeof engine.matchTitleLines === 'function') {
     const { matchTitleLines } = engine;
     const schluessel = (name) => (titles && typeof titles.keyOf === 'function' ? titles.keyOf(name) : String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, ''));
-    const sprache = () => (i18n && typeof i18n.getLanguage === 'function' ? i18n.getLanguage() : 'en');
     engine.matchTitleLines = function (st, ...rest) {
       const zeilen = matchTitleLines.call(this, st, ...rest);
       try {
         if (!aktuell || !aktuell.titel || !st || !Array.isArray(st.players) || !(st.fixtures || []).some((f) => f.id === aktuell.fixtureId)) return zeilen;
-        const l = sprache(), eigene = new Map();
+        const eigene = new Map();
         for (const [pid, x] of Object.entries(aktuell.titel)) {
           const p = st.players.find((q) => q.id === Number(pid));
-          if (p) eigene.set(schluessel(p.name), `${T.TITEL_ID[x.t]}\t${(l !== 'ar' && (worte[x.text] || {})[l]) || x.text}`);
+          if (p) eigene.set(schluessel(p.name), `${T.TITEL_ID[x.t]}\t${titelText(x.text)}`);
         }
         return [...zeilen.filter((z) => !eigene.has(String(z).split('\t')[0])), ...[...eigene].map(([k, z]) => `${k}\t${z}`)];
       } catch (e) { log(`Training, titles: ${e.message}`); return zeilen; }
