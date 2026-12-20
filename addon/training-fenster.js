@@ -70,8 +70,14 @@
           h('button.spielen', { onclick: spielen }, t('Play 1v2'))))), 'pm'));
   }
 
+  let startet = false; // one start at a time, a double click must not start two matches
   async function spielen() {
-    const r = await window.hub.kickoffStart({ rlhuTraining: { format: '1v2' }, bestOf: 1 });
+    if (startet) return;
+    startet = true;
+    let r;
+    // The rank chosen on the page goes along, even if it was not saved.
+    try { r = await window.hub.kickoffStart({ rlhuTraining: { format: '1v2', rl: { '1v1': weiss ? null : { ...wahl } } }, bestOf: 1 }); } catch (e) { r = { ok: false, error: e && e.message }; }
+    startet = false;
     if (!r || !r.ok) { if (window.showToast) window.showToast((r && r.error) || t('Training'), 'error'); return; }
     offen = false;
     // The hub keeps its data in its own S; with it the start screen turns into the match screen.

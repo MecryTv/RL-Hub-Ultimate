@@ -82,6 +82,19 @@ test('"Play 1v2" starts a training match through Kick Off', async () => {
   x.klick();
   x.knopf('1v2 spielen').klick();
   await pause();
-  assert.deepEqual(JSON.parse(JSON.stringify(x.gestartet)), [{ rlhuTraining: { format: '1v2' }, bestOf: 1 }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(x.gestartet)), [{ rlhuTraining: { format: '1v2', rl: { '1v1': { rl: 2, stufe: 0 } } }, bestOf: 1 }]);
   assert.deepEqual(JSON.parse(JSON.stringify(x.w.S)), { ok: true, kickoff: true }, 'the hub gets the match state');
+});
+
+test('review I1 and M7: Play sends the chosen rank along, and a double click starts one match', async () => {
+  const x = oeffne();
+  x.w.__rlhuTraining(DATEN);
+  x.klick();
+  x.knopf('Diamant').klick();
+  x.knopf('III').klick();
+  x.knopf('1v2 spielen').klick();
+  x.knopf('1v2 spielen') && x.knopf('1v2 spielen').klick();
+  await pause();
+  assert.equal(x.gestartet.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(x.gestartet[0])), { rlhuTraining: { format: '1v2', rl: { '1v1': { rl: 4, stufe: 2 } } }, bestOf: 1 });
 });

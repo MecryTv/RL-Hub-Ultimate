@@ -144,3 +144,59 @@ test('a hub without one of the four functions: a clear error, nothing hooked', (
     assert.throws(() => aktivieren({ kickoff, engine, daten, fenster: { senden() {} }, log() {} }), { message: `training: this hub has no ${teil}.${fehlt}` });
   }
 });
+
+// ---- Fixes after the final review ----
+test('review C1: after a training match without a result, career and Kick Off bots are untouched', (t) => {
+  const a = aufbau(t);
+  a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v2' }, bestOf: 1 }, 20);
+  // No result arrives. Later a career match asks for its bots: player 11 is also one of the training's opponents.
+  for (const p of [{ id: 11, rating: 50, form: 0 }, { id: 99, rating: 90, form: 3 }]) {
+    assert.equal(a.engine.botRating(a.engine.effRating(p), { difficulty: 'beginner' }), a.orig.botRating(a.orig.effRating(p), { difficulty: 'beginner' }));
+  }
+  assert.equal(a.engine.botRating(80, {}), a.orig.botRating(80, {}));
+  assert.deepEqual(a.kickoff.createMatch(welt(), kickoffOpts, 21), a.orig.createMatch(welt(), kickoffOpts, 21));
+  assert.equal(a.engine.botRating(80, {}), a.orig.botRating(80, {}), 'a plain Kick Off after it too');
+});
+
+test('review I1: the rank chosen on the page goes with the start, so the 1v2 starts from it', (t) => {
+  const a = aufbau(t, { rl: {} });
+  a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v2', rl: { '1v1': { rl: 4, stufe: 2 } } }, bestOf: 1 }, 22);
+  const d = a.stand();
+  assert.equal(d.formate['1v1'].s, 14);
+  assert.equal(d.formate['1v2'].s, 12);
+});
+
+test('review I2: a store that cannot write never breaks the hub', (t) => {
+  const a = aufbau(t);
+  a.daten.speichern = () => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); };
+  const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 1 }, 23);
+  assert.equal(r.ok, false);
+  assert.equal(a.engine.botRating(80, {}), a.orig.botRating(80, {}), 'no training match is running');
+  assert.doesNotThrow(() => a.kanal.empfangen('rlhu-training:{"art":"einrichten","rl":{"1v1":{"rl":1,"stufe":0}}}'));
+  assert.ok(a.logs.some((m) => /EPERM/.test(m)));
+});
+
+test('review I2: a booking that fails leaves the result flow of the hub alone', (t) => {
+  const a = aufbau(t);
+  const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 1 }, 24), fx = r.state.fixtures[0];
+  a.daten.buchen = () => { throw new Error('kaputt'); };
+  assert.deepEqual(a.engine.applyUserResult(r.state, fx, { teamGoals: 1, oppGoals: 0 }), { ok: true, games: 1 });
+  assert.ok(a.logs.some((m) => /kaputt/.test(m)));
+});
+
+test('review M5: free agents (no club) are never picked as players', (t) => {
+  const a = aufbau(t);
+  const w = welt();
+  w.players.unshift({ id: 1, name: 'Free', teamId: -1, rating: 70, form: 0 });
+  const r = a.kickoff.createMatch(w, { rlhuTraining: { format: '1v2' }, bestOf: 1 }, 25);
+  assert.equal(r.ok, true);
+  assert.ok(!r.state.teams.some((x) => (x.lineup || []).includes(1)));
+});
+
+test('review I2: a store that cannot be read on "laden" keeps the data it has, nothing is thrown', (t) => {
+  const a = aufbau(t);
+  a.daten.laden = () => { throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); };
+  assert.doesNotThrow(() => a.kanal.empfangen('rlhu-training:{"art":"laden"}'));
+  assert.ok(a.gesendet.at(-1).formate['1v1'], 'the window still gets the data from before');
+  assert.ok(a.logs.some((m) => /EBUSY/.test(m)));
+});

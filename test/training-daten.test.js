@@ -72,3 +72,10 @@ test('recordings older than the last 20 matches are to be removed', (t) => {
   for (let i = 0; i < 25; i++) d.buchen(x, { format: '2v2', b: 6, tore: [1, 0], spieler: [], key: `k${i}` });
   assert.deepEqual(d.alteAufnahmen(x), ['k4', 'k3', 'k2', 'k1', 'k0']);
 });
+
+test('review M1: a file that cannot be read right now is not taken for a missing one', (t) => {
+  const { datei } = aufbau(t);
+  const besetzt = { ...fs, readFileSync: () => { throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); } };
+  const d = erstelle({ fs: besetzt, path, datei });
+  assert.throws(() => d.laden(), /EBUSY/);
+});

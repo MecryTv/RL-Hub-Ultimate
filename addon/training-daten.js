@@ -8,7 +8,9 @@ const MAX_SPIELE = 100, MAX_AUFNAHMEN = 20;
 function erstelle({ fs, path, datei, jetzt = () => new Date() }) {
   function laden() {
     let text;
-    try { text = fs.readFileSync(datei, 'utf8'); } catch { return LEER(); }
+    // Only a missing file means a fresh start. A file that cannot be read right now (antivirus, EBUSY) must not be
+    // taken for one, or the next save would overwrite the real progress.
+    try { text = fs.readFileSync(datei, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return LEER(); throw e; }
     try {
       const d = JSON.parse(text);
       if (d && d.v === 1 && d.formate && Array.isArray(d.spiele)) return d;
