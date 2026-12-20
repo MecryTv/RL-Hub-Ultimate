@@ -4,23 +4,12 @@
 const crypto = require('crypto');
 const { RAENGE } = require('./training-werte.js');
 
-const NAMEN = ['Rookie Rollers', 'Trainee Racers', 'Talent Factory', 'Starter Squad', 'Playmaker Lab', 'Captains Club', 'Pro Circuit', 'Icon Society'];
-const KURZ = ['ROK', 'TRN', 'TAL', 'STR', 'PLM', 'CPT', 'PRO', 'ICN'];
-const GEGNER = RAENGE.map((r, i) => ({ k: r.k, name: NAMEN[i], abbrev: KURZ[i], colors: [r.farbe[0], r.farbe[1]] }));
+const GEGNER = RAENGE.map((r) => ({ k: r.k, name: r.team, abbrev: r.kurz, colors: [r.farbe[0], r.farbe[1]] }));
 const HEIM = { k: 'heim', name: 'Ultimate Training', abbrev: 'UTR', colors: ['#2d3540', '#e8343f'] };
 
-// Titles the bots show in the game instead of RLCS titles, three per rank (English keys, translated in sprachen.json).
-// The game picks a title's look by its id, so each rank borrows the id of a hub title of fitting weight.
-const TITEL = [
-  ['Cone Dodger', 'Warmup Partner', 'First Lap'],
-  ['Drill Buddy', 'Bench Warmer', 'Extra Shift'],
-  ['Academy Talent', 'Rising Prospect', 'Scouting Tip'],
-  ['Sparring Partner', 'Lineup Regular', 'Rotation Player'],
-  ['Drill Sergeant', 'Tactics Fox', 'Set Piece Expert'],
-  ['Locker Room Boss', 'Training Leader', 'Assistant Coach'],
-  ['Head Coach', 'Sparring Pro', 'Benchmark'],
-  ['Final Exam', 'Training Legend', 'The Last Drill'],
-];
+// The bots' titles in the game, three per rank. The game picks a title's look by its id, so each rank borrows the id of a
+// hub title of fitting weight.
+const TITEL = RAENGE.map((r) => r.titel);
 const TITEL_ID = ['RLCS_2026_Challenger', 'RLCS_2026_Challenger', 'RLCS_2026_Challenger', 'RLCS_2026_Contender', 'RLCS_2026_Contender',
   'RLCS_2026_Contender', 'RLCS_2026_Regional_Champion', 'RLCS_2026_World_Champion'];
 // The i-th bot of a match at tier t; three bots of one tier get three different titles.

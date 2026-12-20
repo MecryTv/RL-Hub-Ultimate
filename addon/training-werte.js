@@ -2,15 +2,17 @@
 // The training's ranks, formats and its assessor (W-0023). Pure numbers without require, so the hub window can load it too.
 // The assessor keeps per format an estimate s in steps (0 to 21.99) and an uncertainty u, and learns after every match.
 
+// Each rank with its opponent team (name, short name) and the titles its bots show in the game, three per rank
+// (English keys, translated in sprachen.json).
 const RAENGE = [
-  { k: 'rookie', name: 'Rookie', farbe: ['#d9dee4', '#7b8591'] },
-  { k: 'trainee', name: 'Trainee', farbe: ['#ffa35c', '#b3521a'] },
-  { k: 'talent', name: 'Talent', farbe: ['#7be08a', '#1f8a3c'] },
-  { k: 'starter', name: 'Starter', farbe: ['#5fe0d2', '#167a72'] },
-  { k: 'playmaker', name: 'Playmaker', farbe: ['#6fb0ff', '#1c47a8'] },
-  { k: 'captain', name: 'Captain', farbe: ['#c690ff', '#5420a8'] },
-  { k: 'pro', name: 'Professional', farbe: ['#ff6fb2', '#9c1258'] },
-  { k: 'icon', name: 'Icon', farbe: ['#ffe28a', '#b07a08'] },
+  { k: 'rookie', name: 'Rookie', farbe: ['#d9dee4', '#7b8591'], team: 'Rookie Rollers', kurz: 'ROK', titel: ['Cone Dodger', 'Warmup Partner', 'First Lap'] },
+  { k: 'trainee', name: 'Trainee', farbe: ['#ffa35c', '#b3521a'], team: 'Trainee Racers', kurz: 'TRN', titel: ['Drill Buddy', 'Bench Warmer', 'Extra Shift'] },
+  { k: 'talent', name: 'Talent', farbe: ['#7be08a', '#1f8a3c'], team: 'Talent Factory', kurz: 'TAL', titel: ['Academy Talent', 'Rising Prospect', 'Scouting Tip'] },
+  { k: 'starter', name: 'Starter', farbe: ['#5fe0d2', '#167a72'], team: 'Starter Squad', kurz: 'STR', titel: ['Sparring Partner', 'Lineup Regular', 'Rotation Player'] },
+  { k: 'playmaker', name: 'Playmaker', farbe: ['#6fb0ff', '#1c47a8'], team: 'Playmaker Lab', kurz: 'PLM', titel: ['Drill Sergeant', 'Tactics Fox', 'Set Piece Expert'] },
+  { k: 'captain', name: 'Captain', farbe: ['#c690ff', '#5420a8'], team: 'Captains Club', kurz: 'CPT', titel: ['Locker Room Boss', 'Training Leader', 'Assistant Coach'] },
+  { k: 'pro', name: 'Professional', farbe: ['#ff6fb2', '#9c1258'], team: 'Pro Circuit', kurz: 'PRO', titel: ['Head Coach', 'Sparring Pro', 'Benchmark'] },
+  { k: 'icon', name: 'Icon', farbe: ['#ffe28a', '#b07a08'], team: 'Icon Society', kurz: 'ICN', titel: ['Final Exam', 'Training Legend', 'The Last Drill'] },
 ];
 const OBEN = 21.99; // Icon is a single step, the estimate never passes it
 const TALENT_I = 6; // the start when the player does not know his rank

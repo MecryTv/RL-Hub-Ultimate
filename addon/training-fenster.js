@@ -1,8 +1,8 @@
-({ werte: W, embleme: { emblem }, bausteine: B }) => {
-  // The training mode in the hub window (W-0023), part 1: a fourth tile on the start screen and a first page with the
-  // player's 1v1 rank and a 1v2 match. The tile only shows once the main process has sent the training's data,
-  // so never outside the dev app until the play test.
-  const { t, h, svg, sprache } = B;
+({ werte: W, embleme: { emblem, offen }, auswertung: A, bausteine: B }) => {
+  // The training mode in the hub window (W-0023): a fourth tile on the start screen and the training's own menu with a rail
+  // (Play, Performance, Ranks, Start rank), the week band and a test-match gate per even format. The tile only shows once the
+  // main process has sent the training's data, so never outside the dev app until the play test.
+  const { t, h, svg, sprache, zahl } = B;
   const STUFE = ['I', 'II', 'III'];
   // The real Rocket League ranks as the game calls them in each language. Kept here, because "Champion" already
   // stands in the dictionary with another meaning.
@@ -14,20 +14,45 @@
     fr: ['Bronze', 'Argent', 'Or', 'Platine', 'Diamant', 'Champion', 'Grand Champion', 'Légende Supersonique'],
     ar: ['برونزي', 'فضي', 'ذهبي', 'بلاتيني', 'ماسي', 'بطل', 'البطل الأكبر', 'أسطورة سوبرسونيك'],
   };
-  // The even formats for now; outnumbered and outnumbering come later.
-  const FORMATE = ['1v1', '2v2', '3v3'];
-  let daten = null, offen = false;
-  const wahl = Object.fromEntries(FORMATE.map((k) => [k, { rl: 2, stufe: 0 }])), weiss = Object.fromEntries(FORMATE.map((k) => [k, false]));
+  const GLEICH = ['1v1', '2v2', '3v3'];
+  const ART = { '1v1': () => t('Duel'), '2v2': () => t('Doubles'), '3v3': () => t('Standard') };
+  const IKON = { spielen: 'M6 3l15 9-15 9z', leistung: 'M3 21V10h4v11zm7 0V3h4v18zm7 0v-7h4v7z', raenge: 'M12 1l9 3v8c0 6-4 9-9 11-5-2-9-5-9-11V4z',
+    start: 'M3 5h9V3h3v2h6v3h-6v2h-3V8H3zm0 11h4v-2h3v2h11v3H10v2H7v-2H3z', schloss: 'M6 10V7a6 6 0 0 1 12 0v3h2v12H4V10zm3 0h6V7a3 3 0 0 0-6 0z' };
+
+  let daten = null, offenIst = false, teil = 'spielen', gewaehlt = '1v1', arenen = null, startet = false, frage = null;
+  const opt = { bestOf: 1, matchLength: 'FiveMinutes', boost: 'NormalBoost', arena: null };
+  const wahl = Object.fromEntries(GLEICH.map((k) => [k, { rl: 2, stufe: 0 }])), weiss = Object.fromEntries(GLEICH.map((k) => [k, false]));
   const rlVon = (k) => (weiss[k] ? null : { ...wahl[k] });
-  const SPIELEN = { '1v1': () => t('Play 1v1'), '2v2': () => t('Play 2v2'), '3v3': () => t('Play 3v3') };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const senden = (x) => console.log(`rlhu-training:${JSON.stringify(x)}`);
-  const rang = (s) => { const r = W.rangVon(s); return `${t(W.RAENGE[r.t].name)}${r.t === 7 ? '' : ` ${STUFE[r.s]}`}`; };
-  const bild = (s, groesse) => {
-    const r = W.rangVon(s), el = svg(emblem(r.t, r.s, W.RAENGE[r.t].farbe, groesse).replace(/^<svg[^>]*>|<\/svg>$/g, ''), '-6 -8 112 124');
-    el.setAttribute('width', groesse); el.setAttribute('height', Math.round(groesse * 1.16));
+
+  // ---- Ranks and pictures ----
+  const rangName = (s) => { const r = W.rangVon(s); return `${t(W.RAENGE[r.t].name)}${r.t === 7 ? '' : ` ${STUFE[r.s]}`}`; };
+  const punkte = (s) => Math.floor((s % 1) * 100 + 1e-9);
+  const bis = (s) => (W.rangVon(s).t === 7 ? t('{n} points', { n: zahl(punkte(s)) })
+    : t('{p} points · {n} to {r}', { p: zahl(punkte(s)), n: zahl(100 - punkte(s)), r: rangName(Math.floor(s) + 1) }));
+  const grafik = (text, groesse, klasse = 'emb') => {
+    const el = svg(text.replace(/^<svg[^>]*>|<\/svg>$/g, ''), '-8 -10 116 130');
+    el.setAttribute('width', groesse); el.setAttribute('height', Math.round(groesse * 1.12)); el.setAttribute('class', klasse);
     return el;
   };
+  const wappen = (s, groesse) => { const r = W.rangVon(s); return grafik(emblem(r.t, r.s, W.RAENGE[r.t].farbe, groesse), groesse); };
+  const fragezeichen = (groesse) => grafik(offen(groesse), groesse, 'emb rlhu-offen');
+  const ikon = (k) => svg(`<path d="${IKON[k]}"/>`, '0 0 24 24');
+  const balken = (s) => h('div.bar', null, h('b', { style: { width: `${punkte(s)}%` } }));
+  // Results as squares with a letter, so they do not rest on colour alone; open slots up to n, extra ones as rings.
+  const form = (liste, { n = 0, extra = 0, gr = false } = {}) => h(`span.form${gr ? '.gr' : ''}`, null,
+    liste.map((x) => h(`i.${x ? 's' : 'n'}`, null, x ? t('W') : t('L'))),
+    Array.from({ length: Math.max(0, n - liste.length) }, (_, i) => h('i.l', null, zahl(liste.length + i + 1))),
+    Array.from({ length: extra }, () => h('i.z', null, '+')));
+  const platziert = (k) => { const f = daten.formate[k]; return !!f && f.tests === 0; };
+  const eingerichtet = (k) => !!daten.formate[k] || k in (daten.rl || {});
+  const testmatch = (k) => { const f = daten.formate[k], erg = f ? f.testErg.length : 0; return t('Test match {a}/{b}', { a: zahl(erg), b: zahl(f ? Math.max(3, erg + f.tests) : 3) }); };
+  const rlName = (r) => `${(RL[sprache()] || RL.en)[r.rl]}${r.rl === 7 ? '' : ` ${STUFE[r.stufe]}`}`;
+  const startVon = (k) => (daten.formate[k] ? daten.formate[k].s : W.start(k, rlVon(k) || {}).s);
+  const botsStart = (k) => [t('Bots start at {r}', { r: rangName(startVon(k)) }), daten.rl && daten.rl[k] && t('from {rl}', { rl: rlName(daten.rl[k]) })].filter(Boolean).join(' · ');
+  // The player's name as the game reported it in the last match.
+  const spielerName = () => { for (const e of daten.spiele || []) { const ich = (e.spieler || []).find((p) => p && p.me); if (ich && ich.name) return ich.name; } return t('Me'); };
   // Some of our elements carry the hub's own classes too, so they look like its start screen.
   const wie = (el, klassen) => { el.className = `${klassen} ${el.className}`.trim(); return el; };
 
@@ -38,76 +63,218 @@
   if (typeof tuer === 'function') {
     window.preDoorHtml = function () {
       const html = tuer.apply(this, arguments), welt = '<button class="pm-tile pm-door-world"';
-      if (!daten || !html.includes(welt)) return html;
+      // Training matches run through Kick Off: without it there is no tile.
+      const ohneKickOff = typeof S !== 'undefined' && S && S.kickOffAvailable === false;
+      if (!daten || ohneKickOff || !html.includes(welt)) return html;
       return html.replace(welt, kachel() + welt).replace('pm-wrap pm-three', 'pm-wrap pm-three rlhu-t-vier').replace('pm-tiles three', 'pm-tiles three rlhu-t-vier');
     };
   }
 
-  // ---- The page: one row per format, the real RL rank in, the training rank out, and Play ----
+  // ---- The frame: breadcrumb, week band, rail ----
+  function krume() {
+    const namen = { leistung: t('Performance'), raenge: t('Ranks'), start: t('Start rank') }, wo = namen[teil];
+    const teile = [wie(h('span', null, 'RL Career Hub'), 'pm-crumb-b'), wie(h('span', null, '›'), 'pm-crumb-sep'), wie(h('span', null, t('Training')), wo ? 'pm-crumb-b' : 'pm-crumb-a')];
+    if (wo) teile.push(wie(h('span', null, '›'), 'pm-crumb-sep'), wie(h('span', null, wo), 'pm-crumb-a'));
+    return wie(h('div', null, teile), 'pm-crumb');
+  }
+
+  function band() {
+    const jetzt = new Date(), wo = A.woche(daten, jetzt);
+    const ziel = (z) => {
+      const fertig = z.stand >= z.ziel;
+      return h(`div.mz${fertig ? '.fertig' : ''}`, null, h('span', null, `${fertig ? '✓ ' : ''}${t(z.text, { ...z.werte, n: zahl(z.ziel) })}`),
+        h('i', { style: { '--w': `${Math.round((100 * z.stand) / z.ziel)}%` } }), h('em', null, `${zahl(z.stand)} / ${zahl(z.ziel)}`));
+    };
+    return h('div.band', null,
+      h('div.band-ich', null, h('b', null, spielerName()), h('span', null, wo.spiele ? t('This week: {n} played, {s} won', { n: zahl(wo.spiele), s: zahl(wo.siege) }) : t('This week: no game yet'))),
+      h('div.band-serie', null, h('b', null, zahl(A.serie(daten))), h('span', null, t('Win streak'))),
+      h('div.band-ziele', null, h('small', null, t('Weekly goals')), A.wochenziele(daten, jetzt).map(ziel)));
+  }
+
+  function rail() {
+    const eintrag = (k, text) => h(`button.ri${teil === k ? '.an' : ''}`, { onclick: () => { teil = k; frage = null; seite(); } }, ikon(k), text);
+    const stand = (k) => h('div', null, h('b', null, k), platziert(k) ? h('em.ok', null, `✓ ${t('placed')}`) : h('em', null, testmatch(k)));
+    return h('nav.rail', null, eintrag('spielen', t('Play')), eintrag('leistung', t('Performance')), eintrag('raenge', t('Ranks')), eintrag('start', t('Start rank')),
+      h('div.rail-st', null, h('small', null, t('Placement')), GLEICH.map(stand)),
+      h('button.esc', { onclick: zurueck }, h('span', null, 'Esc'), t('Back')));
+  }
+
+  // ---- Play: the even formats as rows, the chosen one on the right ----
+  const kopfName = (k) => h('div.fz-n', null, h('b', null, k), h('em', null, ART[k]()));
   function zeile(k) {
-    const f = daten.formate[k], namen = RL[sprache()] || RL.en, w = wahl[k], start = weiss[k] ? null : W.start(k, w);
-    const neu = (aenderung) => () => { Object.assign(w, aenderung); weiss[k] = false; seite(); };
-    const chip = (name, i) => h(`button.chip${!weiss[k] && w.rl === i ? '.an' : ''}`, { 'data-rl': i, onclick: neu({ rl: i }) }, name);
-    const stufe = (s, i) => h(`button.stufe${!weiss[k] && w.stufe === i ? '.an' : ''}`, { 'data-stufe': i, onclick: neu({ stufe: i }) }, s);
-    // A format already played shows its training rank, one not yet played the rank it would start at.
-    const kasten = f
-      ? h('div.ziel', null, bild(f.s, 70), h('div', null, h('small', null, t('Your training rank')), h('b', null, rang(f.s)),
-        h('span.mehr', null, t('{n} points', { n: Math.floor((f.s % 1) * 100) }), f.tests ? ` · ${t('{n} test matches left', { n: f.tests })}` : '')))
-      : h('div.ziel', null, start ? bild(start.s, 70) : h('div.frage', null, '?'), h('div', null, h('small', null, t('You start as')), h('b', null, start ? rang(start.s) : t('After the test matches'))));
-    return h('div.zeile', null,
-      h('div.art', null, h('b', null, k)),
-      h('div.wahl', null, h('div.chips', null, namen.map(chip)), h('div.unten', null, h('div.seg', null, STUFE.map(stufe)),
-        h(`button.weiss${weiss[k] ? '.an' : ''}`, { onclick: () => { weiss[k] = !weiss[k]; seite(); } }, h('i'), t('Not sure: the test matches decide')))),
-      kasten,
-      h('button.spielen', { onclick: () => spielen(k) }, SPIELEN[k]()));
+    const f = daten.formate[k], waehlen = { onclick: () => { gewaehlt = k; seite(); } }, klasse = `div.fz${gewaehlt === k ? '.an' : ''}`;
+    if (platziert(k)) {
+      return h(klasse, waehlen, kopfName(k), wappen(f.s, 58),
+        h('div.fz-r', null, h('span', null, rangName(f.s)), balken(f.s), h('small', null, bis(f.s))), form([...f.letzte].reverse()), h('i'));
+    }
+    return h(klasse, waehlen, kopfName(k), fragezeichen(58),
+      h('div.fz-r', null, h('span.marke', null, t('Placement')), h('span', null, testmatch(k)), h('small', null, botsStart(k))), form(f ? f.testErg : [], { n: 3 }), h('i'));
+  }
+
+  // The real RL rank of a format as chips, its stage and "Not sure"; on Play for formats not set up yet, and on Start rank.
+  function karte(k, aufSpielen) {
+    const w = wahl[k], namen = RL[sprache()] || RL.en, f = daten.formate[k];
+    const neu = (aenderung) => () => { Object.assign(w, aenderung); weiss[k] = false; if (aufSpielen) gewaehlt = k; seite(); };
+    const chip = (name, i) => h(`button.chip${!weiss[k] && w.rl === i ? '.an' : ''}`, { onclick: neu({ rl: i }) }, name);
+    const stufe = (s, i) => h(`button${!weiss[k] && w.stufe === i ? '.an' : ''}`, { onclick: neu({ stufe: i }) }, s);
+    const links = h('div', null, h('div.chips', null, namen.map(chip)),
+      h('div.ein-u', null, h('div.seg', null, STUFE.map(stufe)),
+        h(`button.weiss${weiss[k] ? '.an' : ''}`, { onclick: () => { weiss[k] = !weiss[k]; if (aufSpielen) gewaehlt = k; seite(); } }, h('i'), t('Not sure: the test matches decide'))),
+      !aufSpielen && f && f.spiele > 0 && h('small.hinweis', null, t('Takes effect when you reset the placement')));
+    const rechts = !aufSpielen && platziert(k)
+      ? h('div.ein-z', null, wappen(f.s, 50), h('div', null, h('small', null, t('Placed: {r}', { r: rangName(f.s) }))))
+      : h('div.ein-z', null, fragezeichen(50), h('div', null, h('span.marke', null, testmatch(k)),
+        h('small', null, t('Bots start at {r}', { r: rangName(f && !aufSpielen ? f.s : W.start(k, rlVon(k) || {}).s) }))));
+    const zuruecksetzen = !aufSpielen && f && f.spiele > 0 && (frage === k
+      ? h('div.frage', null, h('span', null, t('Really start {format} again with test matches?', { format: k })),
+        h('button.knopf.hell', { onclick: () => { frage = null; senden({ art: 'zuruecksetzen', format: k }); seite(); } }, t('Yes, start again')))
+      : h('button.knopf.hell', { onclick: () => { frage = k; seite(); } }, t('Reset placement')));
+    return h(`div.ein${aufSpielen && gewaehlt === k ? '.an' : ''}`, null, kopfName(k), links, h('div.ein-rechts', null, rechts, zuruecksetzen));
+  }
+
+  function gesperrt() {
+    const box = (name, formate, text) => h('div.zu-k', null, ikon('schloss'), h('b', null, t(name), h('span', null, formate)), h('p.t', null, t(text)));
+    return h('div.zu', null, h('div.h2', null, t('Outnumbered and outnumbering'), h('small', null, t('come later'))),
+      h('div.zu-g', null, box('Outnumbered', '1v2 · 1v3 · 2v3', 'Starts from your ranks in 1v1 and 2v2, without test matches.'),
+        box('Outnumbering', '2v1 · 3v1 · 3v2', 'Starts from your ranks in 2v2 and 3v3, without test matches.')));
+  }
+
+  function letzteMatches() {
+    const alle = daten.spiele || [], liste = alle.slice(0, 5);
+    if (!liste.length) return null;
+    const zeileVon = (e, i) => {
+      if (e.abgebrochen || !Array.isArray(e.tore)) return h('tr', null, h('td', null, h('b', null, e.format)), h('td', null, t('abandoned')), h('td', null, '–'), h('td', null, '–'));
+      const n = alle.slice(i).filter((x) => x.format === e.format && x.test && !x.abgebrochen).length, sieg = A.gewonnen(e), tier = W.rangVon(e.b).t;
+      return h('tr', null,
+        h('td', null, h('b', null, e.format), e.test ? ` · ${t('Test match {n}', { n: zahl(n) })}` : ''),
+        h(`td.${sieg ? 'gut' : 'schlecht'}`, null, h('b', null, `${zahl(e.tore[0])} : ${zahl(e.tore[1])}`), ` ${sieg ? t('Win') : t('Loss')}`),
+        h('td', null, h('span.mini', null, wappen(e.b, 24)), W.RAENGE[tier].team),
+        h('td', null, e.test && !e.einstufung ? '–' : h('b', null, rangName(e.nachher))));
+    };
+    return h('div.lm', null, h('div.h2', null, t('Last matches')),
+      h('table', null, h('thead', null, h('tr', null, [t('Format'), t('Result'), t('Opponents'), t('Rank after')].map((x) => h('th', null, x)))), h('tbody', null, liste.map(zeileVon))));
+  }
+
+  function optionen() {
+    const seg = (werte, aktuell, setze) => h('div.seg', null, werte.map(([wert, text]) => h(`button${aktuell === wert ? '.an' : ''}`, { onclick: () => { setze(wert); seite(); } }, text)));
+    const arena = h('select.arena', { onchange: (e) => { opt.arena = (e.target && e.target.value) || null; } },
+      h('option', { value: '' }, t('Random')), (arenen || []).map((a) => h('option', { value: a.upk, selected: opt.arena === a.upk }, a.when ? `${a.name} (${a.when})` : a.name)));
+    return h('div.opts', null,
+      h('div.opt', null, h('span', null, t('Series')), seg([[1, 'Bo1'], [3, 'Bo3'], [5, 'Bo5']], opt.bestOf, (x) => { opt.bestOf = x; })),
+      h('div.opt', null, h('span', null, t('Match length')), seg([['FiveMinutes', t('{n} min', { n: zahl(5) })], ['TenMinutes', t('{n} min', { n: zahl(10) })]], opt.matchLength, (x) => { opt.matchLength = x; })),
+      h('div.opt', null, h('span', null, t('Arena')), arena),
+      h('div.opt', null, h('span', null, t('Boost')), seg([['NormalBoost', t('Normal')], ['UnlimitedBoost', t('Unlimited')]], opt.boost, (x) => { opt.boost = x; })));
+  }
+
+  function detail(k) {
+    const f = daten.formate[k], fertig = platziert(k), s = startVon(k), gegnerS = fertig ? W.gegner(f) : s, r = W.RAENGE[W.rangVon(gegnerS).t];
+    const unter = h('small', null, `${k} · ${ART[k]()}`);
+    const kopf = fertig
+      ? h('div.kopf', null, wappen(f.s, 108), h('div', null, unter, h('b', null, rangName(f.s)), balken(f.s), h('span', null, bis(f.s))))
+      : h('div.kopf', null, fragezeichen(108), h('div', null, unter, h('b', null, t('Placement')),
+        h('div.slots', null, form(f ? f.testErg : [], { n: 3, extra: 2, gr: true }), h('em', null, testmatch(k), h('br'), t('Games 4 and 5 only if all three end the same way')))));
+    const teams = h('div.teams', null,
+      h('div.s', null, h('small', null, t('Your team')), h('b', null, 'Ultimate Training'), h('div.pl', null, h('i', { style: { background: '#3f8cff' } }), spielerName())),
+      h('div.vs', null, 'VS'),
+      h('div.s.r', null, h('small', null, t('Opponents')), h('b', null, r.team, wappen(gegnerS, 26)), h('div.pl', null, h('em', null, t(r.titel[0])), h('i', { style: { background: '#ff8a2a' } }))));
+    const e = fertig && W.einsatz(f);
+    return h('div.p.detail', null, kopf,
+      fertig ? h('div.zl', null, h('span', null, t('Placement')), form(f.testErg), h('span.luft'), h('span', null, t('Best rank')), h('b', null, rangName(f.best)))
+        : h('div.ablauf', null, [t('You play three test matches. The bots play exactly at your start rank: {r}.', { r: rangName(s) }),
+          t('After that your training rank in {format} is set.', { format: k }), t('Only then come normal training matches in {format}, with points for wins and losses.', { format: k })]
+          .map((x) => h('div', null, h('p.t', null, x)))),
+      teams, optionen(),
+      h('button.knopf.gross', { onclick: () => spielen(k) }, ikon('spielen'), fertig ? t('Play') : t('Play test match')),
+      e && h('div.einsatz', null, h('div', null, h('span', null, t('Win')), h('b.gut', null, `+${zahl(e.sieg)}`)), h('div', null, h('span', null, t('Loss')), h('b.schlecht', null, `−${zahl(Math.abs(e.niederlage))}`))),
+      h('div.tipp', null, h('small', null, fertig ? t('What comes next') : t('Each format on its own')),
+        h('p.t', null, fertig ? t('The bots now play just above your level: hard, but doable. Every match moves your rank.') : t('The other formats have their own test matches. You can play them in any order.'))));
+  }
+
+  function spielenSeite() {
+    const alleDa = GLEICH.every(eingerichtet);
+    return h('div.tm-i.zwei', null,
+      h('div.p.liste', null,
+        alleDa ? h('div.h2', null, t('Even teams'), h('small', null, t('Every format has its own rank'))) : h('div.h2', null, t('Your rank in Rocket League'), h('small', null, t('sets only the start, the test matches decide'))),
+        GLEICH.map((k) => (eingerichtet(k) ? zeile(k) : karte(k, true))), gesperrt(), letzteMatches()),
+      detail(gewaehlt));
+  }
+
+  function startSeite() {
+    const speichern = () => senden({ art: 'einrichten', rl: Object.fromEntries(GLEICH.map((k) => [k, rlVon(k)])) });
+    return h('div.tm-i', null, h('div.p.liste', null,
+      h('div.h2', null, t('Your rank in Rocket League'), h('small', null, t('sets only the start, the test matches decide'))),
+      GLEICH.map((k) => karte(k, false)),
+      h('div.fuss', null, h('span.luft'), h('button.knopf.hell', { onclick: speichern }, t('Save')))));
   }
 
   function seite() {
     const app = document.getElementById('app');
     if (!app || !daten) return;
-    offen = true;
-    // The language on the page itself, so Arabic texts can run right to left inside the hub's left-to-right layout.
-    app.replaceChildren(wie(h('div.seite', { lang: sprache() },
-      h('div.breit', null,
-        wie(h('div', null, wie(h('span', null, 'RL Career Hub'), 'pm-crumb-b'), wie(h('span', null, '›'), 'pm-crumb-sep'), wie(h('span', null, t('Training')), 'pm-crumb-a')), 'pm-crumb'),
-        h('div.feld', null,
-          h('h1', null, t('Your rank in Rocket League')),
-          h('p', null, t('The training has its own ranks. Your rank from Rocket League only sets where you start, then the assessor learns from every game.')),
-          FORMATE.map(zeile)),
-        h('div.fuss', null,
-          h('button.zurueck', { onclick: () => { offen = false; if (window.render) window.render(); } }, t('Back')),
-          h('span.luft'),
-          h('button.hell', { onclick: () => senden({ art: 'einrichten', rl: Object.fromEntries(FORMATE.map((k) => [k, rlVon(k)])) }) }, t('Save'))))), 'pm'));
+    offenIst = true;
+    if (!arenen && window.hub && typeof window.hub.kickoffSetup === 'function') {
+      arenen = [];
+      Promise.resolve(window.hub.kickoffSetup()).then((r) => { arenen = (r && r.arenas) || []; if (offenIst) seite(); }).catch(() => {});
+    }
+    try {
+      const inhalt = teil === 'start' ? startSeite() : teil === 'spielen' ? spielenSeite() : h('div.tm-i', null, h('div.p', null));
+      // The language on the page itself, so Arabic texts can run right to left inside the hub's left-to-right layout.
+      app.replaceChildren(wie(h('div.seite', { lang: sprache() }, h('div.tm', null, krume(), band(), h('div.tm-k', null, rail(), inhalt))), 'pm'));
+    } catch (e) { console.error('[RL Hub Ultimate] Training', e); }
   }
 
-  let startet = false; // one start at a time, a double click must not start two matches
-  async function spielen(k) {
-    if (startet) return;
-    startet = true;
-    let r;
-    // The rank chosen on the page goes along, even if it was not saved.
-    try { r = await window.hub.kickoffStart({ rlhuTraining: { format: k, rl: { [k]: rlVon(k) } }, bestOf: 1 }); } catch (e) { r = { ok: false, error: e && e.message }; }
-    startet = false;
-    if (!r || !r.ok) { if (window.showToast) window.showToast((r && r.error) || t('Training'), 'error'); return; }
-    offen = false;
-    // The hub keeps its data in its own S; with it the start screen turns into the match screen.
-    try { S = r; } catch { /* another hub: render shows what it has */ }
+  function zurueck() {
+    offenIst = false;
+    frage = null;
     if (window.render) window.render();
+  }
+
+  async function spielen(k) {
+    if (startet) return; // one start at a time, a double click must not start two matches
+    startet = true;
+    // The rank chosen on the page goes along, even if it was not saved.
+    const o = { rlhuTraining: { format: k, rl: { [k]: rlVon(k) } }, bestOf: opt.bestOf, matchLength: opt.matchLength, boost: opt.boost };
+    if (opt.arena) o.arena = opt.arena;
+    let r;
+    try { r = await window.hub.kickoffStart(o); } catch (e) { r = { ok: false, error: e && e.message }; }
+    startet = false;
+    if (!r || r.ok === false) { if (window.showToast) window.showToast((r && r.error) || t('The match could not be started.'), 'error'); return; }
+    offenIst = false;
+    // The hub keeps its data in its own S and remembers the match it started; with them the start screen turns into the match screen.
+    const fx = r.career && Array.isArray(r.career.fixtures) && r.career.fixtures[0];
+    try { S = r; } catch { /* another hub: render shows what it has */ }
+    if (fx) try { lastPlayFixtureId = fx.id; } catch { /* another hub */ }
+    if (window.render) window.render();
+  }
+
+  // The hub draws #app anew on many occasions; an open menu is drawn again right after it, at the same part.
+  if (typeof window.render === 'function') {
+    const { render } = window;
+    window.render = function (...a) {
+      const r = render.apply(this, a);
+      if (offenIst) seite();
+      return r;
+    };
   }
 
   document.addEventListener('click', (e) => {
     const ziel = e.target && e.target.closest && e.target.closest('[data-rlhu-training]');
     if (!ziel) return;
     if (e.stopPropagation) e.stopPropagation();
+    teil = 'spielen';
     seite();
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (!offenIst || e.key !== 'Escape') return;
+    if (e.preventDefault) e.preventDefault();
+    zurueck();
   }, true);
 
   // The main process answers with the data; the first answer brings the tile.
   window.__rlhuTraining = (d) => {
     const erst = !daten;
     daten = d;
-    if (erst) for (const k of FORMATE) { const r = d && d.rl && d.rl[k]; if (r) wahl[k] = { rl: r.rl, stufe: r.stufe }; weiss[k] = !!(d && d.rl && k in d.rl && !r); }
-    if (offen) seite(); else if (erst && window.render) window.render();
+    if (erst) for (const k of GLEICH) { const r = d && d.rl && d.rl[k]; if (r) wahl[k] = { rl: r.rl, stufe: r.stufe }; weiss[k] = !!(d && d.rl && k in d.rl && !r); }
+    if (offenIst) seite(); else if (erst && window.render) window.render();
   };
   senden({ art: 'laden' });
 }

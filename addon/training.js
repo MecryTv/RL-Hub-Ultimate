@@ -168,6 +168,12 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten
       senden();
       return true;
     }
+    // Start rank: an even format starts again from its real rank, with test matches.
+    if (x && x.art === 'zuruecksetzen' && ['1v1', '2v2', '3v3'].includes(x.format)) {
+      try { daten.zuruecksetzen(d, x.format); } catch (e) { log(`Training: ${e.message}`); }
+      sichern();
+      return true;
+    }
     const rl = x && x.art === 'einrichten' ? pruefeRL(x.rl) : null;
     if (rl) {
       try { daten.einrichten(d, rl); } catch (e) { log(`Training: ${e.message}`); }

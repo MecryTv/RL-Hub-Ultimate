@@ -264,3 +264,15 @@ test('a Bo3 won by games counts as a win even with fewer goals, and its length i
   const e = a.stand().spiele[0];
   assert.deepEqual([e.tore, e.sieg, e.bestOf], [[3, 6], true, 3]);
 });
+
+test('the console channel: a reset starts a format again from its real rank and the window hears of it', (t) => {
+  const a = aufbau(t, { rl: { '2v2': { rl: 5, stufe: 2 } } });
+  const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '2v2' }, bestOf: 1 }, 50), fx = r.state.fixtures[0];
+  a.engine.applyUserResult(r.state, fx, { teamGoals: 3, oppGoals: 1, players: [] });
+  assert.equal(a.stand().formate['2v2'].spiele, 1);
+  assert.equal(a.kanal.empfangen('rlhu-training:{"art":"zuruecksetzen","format":"2v2"}'), true);
+  const f = a.stand().formate['2v2'];
+  assert.deepEqual([f.s, f.tests, f.spiele], [17, 3, 0]);
+  assert.equal(a.gesendet.at(-1).formate['2v2'].tests, 3);
+  assert.equal(a.kanal.empfangen('rlhu-training:{"art":"zuruecksetzen","format":"1v2"}'), false, 'uneven formats have no placement');
+});
