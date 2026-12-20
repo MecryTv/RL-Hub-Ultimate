@@ -6,6 +6,9 @@
 //   strength as botRating(effRating(player) + points)). The target sits on the training match's own copies of the
 //   players, so no career or Kick Off player is ever touched, even if a training match never ends,
 // - engine.applyUserResult books the result once the series is over.
+// And, if the hub has it, scorebug.render: a training match shows no bot tactic ("Attacking") in the score line.
+const nodeFs = require('fs');
+const nodePath = require('path');
 const W = require('./training-werte.js');
 const T = require('./training-teams.js');
 
@@ -21,7 +24,7 @@ function pruefeRL(x) {
   return rl;
 }
 
-function aktivieren({ kickoff, engine, daten, fenster, log }) {
+function aktivieren({ kickoff, engine, scorebug, daten, fenster, log, fs = nodeFs, path = nodePath }) {
   for (const [teil, fn] of NOETIG) if (typeof ({ kickoff, engine })[teil][fn] !== 'function') throw new Error(`training: this hub has no ${teil}.${fn}`);
   const orig = { createMatch: kickoff.createMatch, effRating: engine.effRating, botRating: engine.botRating, applyUserResult: engine.applyUserResult };
   let d = daten.laden();
@@ -111,6 +114,23 @@ function aktivieren({ kickoff, engine, daten, fenster, log }) {
     } catch (e) { aktuell = null; log(`Training: the result could not be booked: ${e.message}`); }
     return back;
   };
+
+  // The score line writes layout.json with one picture per bot tactic; without them the game shows none.
+  if (scorebug && typeof scorebug.render === 'function') {
+    const { render } = scorebug;
+    scorebug.render = async function (o, ...rest) {
+      const lay = await render.call(this, o, ...rest);
+      try {
+        if (aktuell && lay && lay.tactics && o && o.dir && o.spec && String(o.spec.matchId) === String(aktuell.fixtureId)) {
+          lay.tactics.files = {};
+          const datei = path.join(o.dir, 'layout.json');
+          fs.writeFileSync(datei + '.tmp', JSON.stringify(lay, null, 1), 'utf8');
+          fs.renameSync(datei + '.tmp', datei);
+        }
+      } catch (e) { log(`Training, score line: ${e.message}`); }
+      return lay;
+    };
+  }
 
   // Requests of the window over its console: "rlhu-training:" and JSON.
   function empfangen(text) {

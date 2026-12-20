@@ -55,8 +55,10 @@ function aufbau(t, { rl = { '1v1': { rl: 3, stufe: 0 } } } = {}) {
   const d = daten.laden(); daten.einrichten(d, rl); daten.speichern(d);
   const kickoff = kickoffStandIn(), engine = engineStandIn(), gesendet = [], logs = [];
   const orig = { createMatch: kickoff.createMatch, effRating: engine.effRating, botRating: engine.botRating, applyUserResult: engine.applyUserResult };
-  const t1 = aktivieren({ kickoff, engine, daten, fenster: { senden: (x) => gesendet.push(x) }, log: (m) => logs.push(m) });
-  return { kickoff, engine, daten, gesendet, logs, orig, kanal: t1, stand: () => daten.laden() };
+  // The hub's score line writes layout.json with one picture per bot tactic.
+  const scorebug = { render: async (o) => { const lay = { matchId: String(o.spec.matchId), tactics: { w: 620, h: 84, gap: 10, files: { attacking: 'tactic-attacking.png' } } }; fs.writeFileSync(path.join(o.dir, 'layout.json'), JSON.stringify(lay)); return lay; } };
+  const t1 = aktivieren({ kickoff, engine, scorebug, daten, fenster: { senden: (x) => gesendet.push(x) }, log: (m) => logs.push(m) });
+  return { kickoff, engine, scorebug, ordner, daten, gesendet, logs, orig, kanal: t1, stand: () => daten.laden() };
 }
 const kickoffOpts = { home: 2, away: 3, lineups: { home: ['me', 21, 22], away: [31, 32, 33] }, me: { name: 'Ich', rating: 75 }, control: 'me', teamSize: 3, bestOf: 5 };
 
@@ -217,4 +219,14 @@ test('own teams, crests and bot names instead of real clubs and pros', (t) => {
   assert.equal(new Set(bots).size, 3);
   assert.equal(spieler(st.userPlayerId).name, 'Me');
   assert.equal(JSON.stringify(w), vorher, 'the world itself keeps its clubs and players');
+});
+
+test('a training match shows no bot tactic in the score line, any other match keeps it', async (t) => {
+  const a = aufbau(t);
+  a.kickoff.createMatch(welt(), kickoffOpts, 7);
+  assert.deepEqual((await a.scorebug.render({ dir: a.ordner, spec: { matchId: 7 } })).tactics.files, { attacking: 'tactic-attacking.png' });
+  a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 1 }, 8);
+  await a.scorebug.render({ dir: a.ordner, spec: { matchId: 8 } });
+  const lay = JSON.parse(fs.readFileSync(path.join(a.ordner, 'layout.json'), 'utf8'));
+  assert.deepEqual(lay.tactics, { w: 620, h: 84, gap: 10, files: {} });
 });
