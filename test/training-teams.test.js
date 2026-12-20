@@ -1,0 +1,43 @@
+'use strict';
+// The training's own teams and bot names (W-0023): no real clubs and no real pros in a training match.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { HEIM, GEGNER, BOTNAMEN, botNamen, wappenId } = require('../addon/training-teams.js');
+const { RAENGE } = require('../addon/training-werte.js');
+
+test('one opponent team per rank, with its own name, short name and the rank colours', () => {
+  assert.equal(GEGNER.length, RAENGE.length);
+  assert.deepEqual(GEGNER.map((g) => g.name), ['Spark Rookies', 'Flame Chasers', 'Rocket Crew', 'Orbit Patrol', 'Comet Riders', 'Nova Strikers', 'Pulsar Elite', 'Quasar Legends']);
+  assert.ok(GEGNER.every((g, i) => g.abbrev.length === 3 && g.colors[0] === RAENGE[i].farbe[0]));
+  assert.equal(new Set(GEGNER.map((g) => g.abbrev)).size, 8);
+  assert.deepEqual({ name: HEIM.name, abbrev: HEIM.abbrev }, { name: 'Ultimate Training', abbrev: 'UTR' });
+});
+
+test('bot names: invented, unique, picked the same way for the same match', () => {
+  assert.ok(BOTNAMEN.length >= 12);
+  assert.equal(new Set(BOTNAMEN).size, BOTNAMEN.length);
+  const a = botNamen(5, 42);
+  assert.equal(a.length, 5); assert.equal(new Set(a).size, 5);
+  assert.deepEqual(botNamen(5, 42), a);
+  assert.ok(a.every((n) => BOTNAMEN.includes(n)));
+});
+
+test('crest ids are what the hub accepts for its own art: 20 hex digits, one per crest', () => {
+  const ids = ['heim', ...GEGNER.map((g) => g.k)].map(wappenId);
+  assert.ok(ids.every((id) => /^[a-f0-9]{20}$/.test(id)));
+  assert.equal(new Set(ids).size, 9);
+  assert.equal(wappenId('orbit'), wappenId('orbit'));
+});
+
+test('the crests go where the hub looks for its own art, and are written only when they differ', (t) => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const { wappenAblegen, GEGNER: G } = require('../addon/training-teams.js');
+  const ziel = fs.mkdtempSync(path.join(os.tmpdir(), 'rlhu-art-'));
+  t.after(() => fs.rmSync(ziel, { recursive: true, force: true }));
+  const quelle = path.join(__dirname, '..', 'addon');
+  assert.equal(wappenAblegen({ fs, path, quelle, ziel }), 9);
+  for (const k of ['heim', ...G.map((g) => g.k)]) {
+    assert.deepEqual(fs.readFileSync(path.join(ziel, `${wappenId(k)}.png`)), fs.readFileSync(path.join(quelle, `training-wappen-${k}.png`)));
+  }
+  assert.equal(wappenAblegen({ fs, path, quelle, ziel }), 0, 'nothing to write the second time');
+});

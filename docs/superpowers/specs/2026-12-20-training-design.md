@@ -138,6 +138,8 @@ The first piece is a spike: a single 1v2 training match started from the tile wi
 
 Only then the full screens.
 
+Changed by the user on 2026-12-21, after seeing the first page: the spike offers 1v1, 2v2 and 3v3, each with its own Play, and the outnumbered and outnumbering formats come later. Training matches show no real clubs and no real pros: the player's side is "Ultimate Training", the opponents are one invented team per rank (Spark Rookies to Quasar Legends) with the rank's emblem as crest, and the bots get invented names. The crests are PNGs of the add-on, copied into the hub's own art folder (`<userData>/custom-art/<20 hex>.png`, shown as `custom:<id>`).
+
 ## Left to the builder
 
 - Exact hook points and how to restore them.

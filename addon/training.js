@@ -7,6 +7,7 @@
 //   players, so no career or Kick Off player is ever touched, even if a training match never ends,
 // - engine.applyUserResult books the result once the series is over.
 const W = require('./training-werte.js');
+const T = require('./training-teams.js');
 
 const VORSILBE = 'rlhu-training:';
 const NOETIG = [['kickoff', 'createMatch'], ['engine', 'effRating'], ['engine', 'botRating'], ['engine', 'applyUserResult']];
@@ -65,6 +66,12 @@ function aktivieren({ kickoff, engine, daten, fenster, log }) {
       const ft = daten.format(d, tr.format);
       for (const pid of team(fx.awayId).lineup) spieler(pid)[ZIEL] = W.rating(W.gegner(ft));
       for (const pid of team(fx.homeId).lineup) if (pid !== st.userPlayerId) spieler(pid)[ZIEL] = W.rating(ft.s);
+      // Own teams, crests and bot names on the match's copies: no real club and no real pro in a training match.
+      const heim = team(fx.homeId), gast = team(fx.awayId), g = T.GEGNER[W.rangVon(W.gegner(ft)).t];
+      Object.assign(heim, { name: T.HEIM.name, abbrev: T.HEIM.abbrev, logo: `custom:${T.wappenId(T.HEIM.k)}`, colors: T.HEIM.colors.slice() });
+      Object.assign(gast, { name: g.name, abbrev: g.abbrev, logo: `custom:${T.wappenId(g.k)}`, colors: g.colors.slice() });
+      const bots = [...heim.lineup, ...gast.lineup].filter((pid) => pid !== st.userPlayerId), namen = T.botNamen(bots.length, fx.id);
+      bots.forEach((pid, i) => { spieler(pid).name = namen[i]; });
       daten.speichern(d);
       aktuell = { fixtureId: fx.id, format: tr.format, b: W.gegner(ft), tore: [0, 0] }; // only once the store has it
       log(`Training: ${tr.format}, bots at ${W.rating(W.gegner(ft))}, team mates at ${W.rating(ft.s)}`);

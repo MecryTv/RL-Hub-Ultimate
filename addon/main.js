@@ -227,6 +227,8 @@ function start(ordner, log) {
     ['Training', () => {
       if (!dev) throw new Error('only in the dev app until the play test');
       const daten = require('./training-daten.js').erstelle({ fs, path, datei: path.join(app.getPath('userData'), 'rl-hub-ultimate', 'training.json') });
+      // Our crests where the hub keeps its own art, so it shows them like a club's ("custom:<id>").
+      require('./training-teams.js').wappenAblegen({ fs, path, quelle: ordner, ziel: path.join(app.getPath('userData'), 'custom-art') });
       let senden = () => {};
       const kanal = require('./training.js').aktivieren({ kickoff: hubModul('engine/kickoff.js'), engine: hubModul('engine/league.js'), daten, fenster: { senden: (x) => senden(x) }, log });
       mitHauptfenster((win) => {

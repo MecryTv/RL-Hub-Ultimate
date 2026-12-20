@@ -8,6 +8,7 @@ const path = require('node:path');
 const { aktivieren } = require('../addon/training.js');
 const { erstelle } = require('../addon/training-daten.js');
 const W = require('../addon/training-werte.js');
+const { BOTNAMEN, wappenId } = require('../addon/training-teams.js');
 
 // The world Kick Off starts from: three clubs with three players each.
 const welt = () => ({
@@ -199,4 +200,21 @@ test('review I2: a store that cannot be read on "laden" keeps the data it has, n
   assert.doesNotThrow(() => a.kanal.empfangen('rlhu-training:{"art":"laden"}'));
   assert.ok(a.gesendet.at(-1).formate['1v1'], 'the window still gets the data from before');
   assert.ok(a.logs.some((m) => /EBUSY/.test(m)));
+});
+
+test('own teams, crests and bot names instead of real clubs and pros', (t) => {
+  const a = aufbau(t, { rl: { '2v2': { rl: 3, stufe: 0 } } });
+  const w = welt(), vorher = JSON.stringify(w);
+  const r = a.kickoff.createMatch(w, { rlhuTraining: { format: '2v2' }, bestOf: 1 }, 30);
+  const st = r.state, fx = st.fixtures[0], team = (id) => st.teams.find((x) => x.id === id), spieler = (id) => st.players.find((p) => p.id === id);
+  const heim = team(fx.homeId), gast = team(fx.awayId);
+  assert.deepEqual([heim.name, heim.abbrev, heim.logo], ['Ultimate Training', 'UTR', `custom:${wappenId('heim')}`]);
+  // 2v2 starts at Orbit I with test matches, so the bots play at Orbit: the Orbit team.
+  assert.deepEqual([gast.name, gast.abbrev, gast.logo], ['Orbit Patrol', 'ORB', `custom:${wappenId('orbit')}`]);
+  const bots = [...heim.lineup, ...gast.lineup].filter((id) => id !== st.userPlayerId).map((id) => spieler(id).name);
+  assert.equal(bots.length, 3);
+  assert.ok(bots.every((n) => BOTNAMEN.includes(n)), bots.join());
+  assert.equal(new Set(bots).size, 3);
+  assert.equal(spieler(st.userPlayerId).name, 'Me');
+  assert.equal(JSON.stringify(w), vorher, 'the world itself keeps its clubs and players');
 });

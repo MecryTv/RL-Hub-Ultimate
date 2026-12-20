@@ -64,7 +64,7 @@ test('choosing Gold II and saving sends the setup to the main process', () => {
   x.knopf('Gold').klick();
   x.knopf('II').klick();
   x.knopf('Speichern').klick();
-  assert.equal(x.log.at(-1), 'rlhu-training:{"art":"einrichten","rl":{"1v1":{"rl":2,"stufe":1}}}');
+  assert.equal(x.log.at(-1), 'rlhu-training:{"art":"einrichten","rl":{"1v1":{"rl":2,"stufe":1},"2v2":{"rl":2,"stufe":0},"3v3":{"rl":2,"stufe":0}}}');
 });
 
 test('"I don\'t know" sends no rank, the test matches decide', () => {
@@ -73,16 +73,16 @@ test('"I don\'t know" sends no rank, the test matches decide', () => {
   x.klick();
   x.app.alle().find((e) => e.tag === 'button' && /Weiß ich nicht/.test(e.textContent)).klick();
   x.knopf('Speichern').klick();
-  assert.equal(x.log.at(-1), 'rlhu-training:{"art":"einrichten","rl":{"1v1":null}}');
+  assert.equal(x.log.at(-1), 'rlhu-training:{"art":"einrichten","rl":{"1v1":null,"2v2":{"rl":2,"stufe":0},"3v3":{"rl":2,"stufe":0}}}');
 });
 
-test('"Play 1v2" starts a training match through Kick Off', async () => {
+test('"Play 1v1" starts a 1v1 training match through Kick Off', async () => {
   const x = oeffne();
   x.w.__rlhuTraining(DATEN);
   x.klick();
-  x.knopf('1v2 spielen').klick();
+  x.knopf('1v1 spielen').klick();
   await pause();
-  assert.deepEqual(JSON.parse(JSON.stringify(x.gestartet)), [{ rlhuTraining: { format: '1v2', rl: { '1v1': { rl: 2, stufe: 0 } } }, bestOf: 1 }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(x.gestartet)), [{ rlhuTraining: { format: '1v1', rl: { '1v1': { rl: 2, stufe: 0 } } }, bestOf: 1 }]);
   assert.deepEqual(JSON.parse(JSON.stringify(x.w.S)), { ok: true, kickoff: true }, 'the hub gets the match state');
 });
 
@@ -92,9 +92,20 @@ test('review I1 and M7: Play sends the chosen rank along, and a double click sta
   x.klick();
   x.knopf('Diamant').klick();
   x.knopf('III').klick();
-  x.knopf('1v2 spielen').klick();
-  x.knopf('1v2 spielen') && x.knopf('1v2 spielen').klick();
+  x.knopf('1v1 spielen').klick();
+  x.knopf('1v1 spielen') && x.knopf('1v1 spielen').klick();
   await pause();
   assert.equal(x.gestartet.length, 1);
-  assert.deepEqual(JSON.parse(JSON.stringify(x.gestartet[0])), { rlhuTraining: { format: '1v2', rl: { '1v1': { rl: 4, stufe: 2 } } }, bestOf: 1 });
+  assert.deepEqual(JSON.parse(JSON.stringify(x.gestartet[0])), { rlhuTraining: { format: '1v1', rl: { '1v1': { rl: 4, stufe: 2 } } }, bestOf: 1 });
+});
+
+test('three rows, 1v1, 2v2 and 3v3, each with its own Play: no outnumbered formats for now', async () => {
+  const x = oeffne();
+  x.w.__rlhuTraining(DATEN);
+  x.klick();
+  assert.ok(x.knopf('1v1 spielen') && x.knopf('2v2 spielen') && x.knopf('3v3 spielen'));
+  assert.ok(!/1v2|2v1|1v3|2v3|3v1|3v2/.test(x.app.textContent));
+  x.knopf('2v2 spielen').klick();
+  await pause();
+  assert.equal(x.gestartet[0].rlhuTraining.format, '2v2');
 });
