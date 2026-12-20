@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { einrichten, BEFEHLE, HUB_FEHLT } = require('../addon/plugin.js');
+const { einrichten, BEFEHLE, HUB_FEHLT, TRAINING } = require('../addon/plugin.js');
 
 function ordner(t) {
   const wurzel = fs.mkdtempSync(path.join(os.tmpdir(), 'rlhu-plugin-'));
@@ -18,7 +18,9 @@ function ordner(t) {
   const logs = [];
   return { wurzel, bakkes, dll, logs, log: (m) => logs.push(m), lies: (...p) => fs.readFileSync(path.join(bakkes, ...p), 'utf8') };
 }
-const alle = [...BEFEHLE, ...HUB_FEHLT];
+const alle = [...BEFEHLE, ...HUB_FEHLT, ...TRAINING];
+
+test('training matches may bind keys through RCON', () => assert.deepEqual(TRAINING, ['bind']));
 
 test('a fresh BakkesMod gets the plugin, the line to load it and the commands', (t) => {
   const o = ordner(t);

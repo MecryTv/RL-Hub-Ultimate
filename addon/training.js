@@ -12,6 +12,7 @@ const nodeFs = require('fs');
 const nodePath = require('path');
 const W = require('./training-werte.js');
 const T = require('./training-teams.js');
+const K = require('./training-tasten.js');
 
 const VORSILBE = 'rlhu-training:';
 const NOETIG = [['kickoff', 'createMatch'], ['engine', 'effRating'], ['engine', 'botRating'], ['engine', 'applyUserResult']];
@@ -31,7 +32,7 @@ function pruefeRL(x) {
   return rl;
 }
 
-function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten, fenster, log, fs = nodeFs, path = nodePath }) {
+function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, rcon, tasten, daten, fenster, log, fs = nodeFs, path = nodePath }) {
   for (const [teil, fn] of NOETIG) { const modul = ({ kickoff, engine })[teil]; if (!modul || typeof modul[fn] !== 'function') throw new Error(`training: this hub has no ${teil}.${fn}`); }
   const orig = { createMatch: kickoff.createMatch, effRating: engine.effRating, botRating: engine.botRating, applyUserResult: engine.applyUserResult };
   let d = daten.laden();
@@ -41,7 +42,30 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten
   // Errors of our own store are logged, never passed on to the hub.
   const sichern = () => { try { daten.speichern(d); } catch (e) { log(`Training: could not save: ${e.message}`); } senden(); };
 
+  // ---- Free keys: the career keys go back after the match, over RCON or, if the game is gone, into binds.cfg ----
+  const rconSenden = rcon && typeof rcon.send === 'function' ? rcon.send.bind(rcon) : null;
+  const gesichert = () => { try { return JSON.parse(fs.readFileSync(tasten.sicherung, 'utf8')); } catch { return null; } };
+  const vergessen = () => { try { fs.unlinkSync(tasten.sicherung); } catch { /* gone already */ } };
+  function tastenZurueck() {
+    const paare = tasten && gesichert();
+    if (!paare || !paare.length || !rconSenden) return;
+    Promise.resolve().then(() => rconSenden(paare.map((p) => K.befehl(p.taste, p.vorher)))).then(() => { vergessen(); log('Training: the career keys are back'); }, () => {});
+  }
+  // A copy left from a match that never got its keys back (the game was closed first): into binds.cfg.
+  function tastenReparieren() {
+    const paare = tasten && gesichert(), datei = tasten && tasten.datei();
+    if (!paare || !datei) return;
+    try {
+      const neu = K.reparieren(fs.readFileSync(datei, 'utf8'), paare);
+      if (neu != null) fs.writeFileSync(datei, neu);
+      vergessen();
+      log('Training: the career keys are back in binds.cfg');
+    } catch (e) { log(`Training, keys: ${e.message}`); }
+  }
+  try { tastenReparieren(); } catch { /* logged */ }
+
   function abbrechen() {
+    tastenReparieren();
     if (!aktuell) return;
     const k = aktuell.format;
     aktuell = null;
@@ -129,6 +153,7 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten
         const b = daten.buchen(d, { format: a.format, b: a.b, tore: a.tore, sieg, bestOf: fx.bestOf || 1, spieler: res.players || [], key: null, fx: a.fixtureId,
           serie: { ich: a.ich, partien: a.partien, besteTore: a.besteTore, meisteTore: a.meisteTore } });
         log(`Training: ${a.format} ${a.tore.join(':')}, estimate ${b.vorher.toFixed(2)} -> ${b.nachher.toFixed(2)}`);
+        if (a.tasten) tastenZurueck();
         sichern();
       }
     } catch (e) { aktuell = null; log(`Training: the result could not be booked: ${e.message}`); }
@@ -144,6 +169,25 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten
       if (!x) return bestTitle.call(this, p, ...rest);
       const text = titelText(x.text);
       return { id: T.TITEL_ID[x.t], text, display: text };
+    };
+  }
+
+  // The hub arms a match over RCON; a training match frees the career keys right before, once per match.
+  if (rconSenden && tasten) {
+    rcon.send = function (befehle, ...rest) {
+      let raus = befehle;
+      try {
+        const i = aktuell && !aktuell.tasten && Array.isArray(befehle) ? befehle.findIndex((b) => new RegExp(`^rlcareer_arm ${aktuell.fixtureId}(\\s|$)`).test(b)) : -1;
+        const datei = i >= 0 && tasten.datei(), paare = datei ? K.freigeben(fs.readFileSync(datei, 'utf8')) : [];
+        if (paare.length) {
+          fs.mkdirSync(path.dirname(tasten.sicherung), { recursive: true });
+          fs.writeFileSync(tasten.sicherung, JSON.stringify(paare));
+          aktuell.tasten = true;
+          raus = [...befehle.slice(0, i), ...paare.map((p) => K.befehl(p.taste, p.ohne)), ...befehle.slice(i)];
+          log(`Training: ${paare.length} career keys are free for this match`);
+        }
+      } catch (e) { log(`Training, keys: ${e.message}`); }
+      return rconSenden(raus, ...rest);
     };
   }
 

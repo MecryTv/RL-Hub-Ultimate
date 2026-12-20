@@ -6,7 +6,10 @@ const NAME = 'ultimatereplays';
 const BEFEHLE = ['ultimatereplays_arm', 'ultimatereplays_play', 'ultimatereplays_status', 'ultimatereplays_reel'];
 // Hub 0.2.0-beta.38 sends these, but forgets them in its list, so BakkesMod refuses them and no replay is ever kept.
 const HUB_FEHLT = ['rlcareer_save_replays', 'rlcareer_replay_name'];
-const ALLE = [...BEFEHLE, ...HUB_FEHLT];
+// Training matches free the career keys for the match and bind them back afterwards (W-0023). RCON only listens on this PC
+// and with its password, but "bind" lets it put any command on a key; kept to this one command.
+const TRAINING = ['bind'];
+const ALLE = [...BEFEHLE, ...HUB_FEHLT, ...TRAINING];
 const LADEN = new RegExp(`^\\s*plugin\\s+(load|unload)\\s+"?${NAME}"?\\s*(?://.*)?$`, 'i');
 
 // Only a missing file counts as empty. A file that is busy right now is left alone until the next round, not rewritten with our lines only.
@@ -79,4 +82,4 @@ function aktivieren({ fs, path, bakkes, dll, hub, ziel, log, alle = 10 * 60 * 10
   setInterval(pruefen, alle).unref();
 }
 
-module.exports = { einrichten, aktivieren, BEFEHLE, HUB_FEHLT, NAME };
+module.exports = { TRAINING, einrichten, aktivieren, BEFEHLE, HUB_FEHLT, NAME };
