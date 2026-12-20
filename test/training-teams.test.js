@@ -2,12 +2,14 @@
 // The training's own teams and bot names (W-0023): no real clubs and no real pros in a training match.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { HEIM, GEGNER, BOTNAMEN, botNamen, wappenId } = require('../addon/training-teams.js');
+const { HEIM, GEGNER, BOTNAMEN, botNamen, wappenId, TITEL, TITEL_ID, botTitel } = require('../addon/training-teams.js');
+const worte = require('../addon/sprachen.json');
 const { RAENGE } = require('../addon/training-werte.js');
 
 test('one opponent team per rank, with its own name, short name and the rank colours', () => {
   assert.equal(GEGNER.length, RAENGE.length);
-  assert.deepEqual(GEGNER.map((g) => g.name), ['Spark Rookies', 'Flame Chasers', 'Rocket Crew', 'Orbit Patrol', 'Comet Riders', 'Nova Strikers', 'Pulsar Elite', 'Quasar Legends']);
+  assert.deepEqual(GEGNER.map((g) => g.name), ['Rookie Rollers', 'Trainee Racers', 'Talent Factory', 'Starter Squad', 'Playmaker Lab', 'Captains Club', 'Pro Circuit', 'Icon Society']);
+  assert.deepEqual(GEGNER.map((g) => g.abbrev), ['ROK', 'TRN', 'TAL', 'STR', 'PLM', 'CPT', 'PRO', 'ICN']);
   assert.ok(GEGNER.every((g, i) => g.abbrev.length === 3 && g.colors[0] === RAENGE[i].farbe[0]));
   assert.equal(new Set(GEGNER.map((g) => g.abbrev)).size, 8);
   assert.deepEqual({ name: HEIM.name, abbrev: HEIM.abbrev }, { name: 'Ultimate Training', abbrev: 'UTR' });
@@ -26,7 +28,7 @@ test('crest ids are what the hub accepts for its own art: 20 hex digits, one per
   const ids = ['heim', ...GEGNER.map((g) => g.k)].map(wappenId);
   assert.ok(ids.every((id) => /^[a-f0-9]{20}$/.test(id)));
   assert.equal(new Set(ids).size, 9);
-  assert.equal(wappenId('orbit'), wappenId('orbit'));
+  assert.equal(wappenId('starter'), wappenId('starter'));
 });
 
 test('the crests go where the hub looks for its own art, and are written only when they differ', (t) => {
@@ -40,4 +42,19 @@ test('the crests go where the hub looks for its own art, and are written only wh
     assert.deepEqual(fs.readFileSync(path.join(ziel, `${wappenId(k)}.png`)), fs.readFileSync(path.join(quelle, `training-wappen-${k}.png`)));
   }
   assert.equal(wappenAblegen({ fs, path, quelle, ziel }), 0, 'nothing to write the second time');
+});
+
+test('bot titles: three per rank, short, translated, the same for the same match', () => {
+  assert.equal(TITEL.length, 8);
+  for (const liste of TITEL) {
+    assert.equal(liste.length, 3);
+    for (const x of liste) {
+      assert.ok(x.length <= 20 && !x.includes("'"), x);
+      for (const l of ['de', 'es', 'pt', 'fr', 'ar']) assert.ok(worte[x] && worte[x][l], `${x} in ${l}`);
+    }
+  }
+  assert.deepEqual(TITEL_ID, ['RLCS_2026_Challenger', 'RLCS_2026_Challenger', 'RLCS_2026_Challenger', 'RLCS_2026_Contender', 'RLCS_2026_Contender', 'RLCS_2026_Contender', 'RLCS_2026_Regional_Champion', 'RLCS_2026_World_Champion']);
+  assert.equal(botTitel(4, 30, 1), botTitel(4, 30, 1));
+  assert.ok([0, 1, 2, 3, 4].every((i) => TITEL[4].includes(botTitel(4, 30, i))));
+  assert.equal(new Set([0, 1, 2].map((i) => botTitel(2, 7, i))).size, 3, 'three bots of a tier get three titles');
 });

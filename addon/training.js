@@ -6,7 +6,8 @@
 //   strength as botRating(effRating(player) + points)). The target sits on the training match's own copies of the
 //   players, so no career or Kick Off player is ever touched, even if a training match never ends,
 // - engine.applyUserResult books the result once the series is over.
-// And, if the hub has it, scorebug.render: a training match shows no bot tactic ("Attacking") in the score line.
+// And, if the hub has them, scorebug.render: a training match shows no bot tactic ("Attacking") in the score line,
+// and engine.matchTitleLines: its bots show our training titles instead of RLCS titles.
 const nodeFs = require('fs');
 const nodePath = require('path');
 const W = require('./training-werte.js');
@@ -24,7 +25,7 @@ function pruefeRL(x) {
   return rl;
 }
 
-function aktivieren({ kickoff, engine, scorebug, daten, fenster, log, fs = nodeFs, path = nodePath }) {
+function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten, fenster, log, fs = nodeFs, path = nodePath }) {
   for (const [teil, fn] of NOETIG) if (typeof ({ kickoff, engine })[teil][fn] !== 'function') throw new Error(`training: this hub has no ${teil}.${fn}`);
   const orig = { createMatch: kickoff.createMatch, effRating: engine.effRating, botRating: engine.botRating, applyUserResult: engine.applyUserResult };
   let d = daten.laden();
@@ -75,8 +76,11 @@ function aktivieren({ kickoff, engine, scorebug, daten, fenster, log, fs = nodeF
       Object.assign(gast, { name: g.name, abbrev: g.abbrev, logo: `custom:${T.wappenId(g.k)}`, colors: g.colors.slice() });
       const bots = [...heim.lineup, ...gast.lineup].filter((pid) => pid !== st.userPlayerId), namen = T.botNamen(bots.length, fx.id);
       bots.forEach((pid, i) => { spieler(pid).name = namen[i]; });
+      // Each bot's title follows the tier it plays at.
+      const titel = {};
+      bots.forEach((pid, i) => { const r = W.rangVon(gast.lineup.includes(pid) ? W.gegner(ft) : ft.s).t; titel[pid] = { t: r, text: T.botTitel(r, fx.id, i) }; });
       daten.speichern(d);
-      aktuell = { fixtureId: fx.id, format: tr.format, b: W.gegner(ft), tore: [0, 0] }; // only once the store has it
+      aktuell = { fixtureId: fx.id, format: tr.format, b: W.gegner(ft), tore: [0, 0], titel }; // only once the store has it
       log(`Training: ${tr.format}, bots at ${W.rating(W.gegner(ft))}, team mates at ${W.rating(ft.s)}`);
       return r;
     } catch (e) {
@@ -129,6 +133,26 @@ function aktivieren({ kickoff, engine, scorebug, daten, fenster, log, fs = nodeF
         }
       } catch (e) { log(`Training, score line: ${e.message}`); }
       return lay;
+    };
+  }
+
+  // The hub writes one title line per player before a match: "key\ttitle id\ttext". Our bots get our titles, in the hub's
+  // language; Arabic shows the English one, since the game draws titles in its own font.
+  if (typeof engine.matchTitleLines === 'function') {
+    const { matchTitleLines } = engine;
+    const schluessel = (name) => (titles && typeof titles.keyOf === 'function' ? titles.keyOf(name) : String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, ''));
+    const sprache = () => (i18n && typeof i18n.getLanguage === 'function' ? i18n.getLanguage() : 'en');
+    engine.matchTitleLines = function (st, ...rest) {
+      const zeilen = matchTitleLines.call(this, st, ...rest);
+      try {
+        if (!aktuell || !aktuell.titel || !st || !Array.isArray(st.players) || !(st.fixtures || []).some((f) => f.id === aktuell.fixtureId)) return zeilen;
+        const l = sprache(), eigene = new Map();
+        for (const [pid, x] of Object.entries(aktuell.titel)) {
+          const p = st.players.find((q) => q.id === Number(pid));
+          if (p) eigene.set(schluessel(p.name), `${T.TITEL_ID[x.t]}\t${(l !== 'ar' && (worte[x.text] || {})[l]) || x.text}`);
+        }
+        return [...zeilen.filter((z) => !eigene.has(String(z).split('\t')[0])), ...[...eigene].map(([k, z]) => `${k}\t${z}`)];
+      } catch (e) { log(`Training, titles: ${e.message}`); return zeilen; }
     };
   }
 

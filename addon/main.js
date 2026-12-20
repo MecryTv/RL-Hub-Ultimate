@@ -230,7 +230,7 @@ function start(ordner, log) {
       // Our crests where the hub keeps its own art, so it shows them like a club's ("custom:<id>").
       require('./training-teams.js').wappenAblegen({ fs, path, quelle: ordner, ziel: path.join(app.getPath('userData'), 'custom-art') });
       let senden = () => {};
-      const kanal = require('./training.js').aktivieren({ kickoff: hubModul('engine/kickoff.js'), engine: hubModul('engine/league.js'), scorebug: hubModul('setup/scorebug.js'), daten, fenster: { senden: (x) => senden(x) }, log });
+      const kanal = require('./training.js').aktivieren({ kickoff: hubModul('engine/kickoff.js'), engine: hubModul('engine/league.js'), scorebug: hubModul('setup/scorebug.js'), titles: hubModul('engine/titles.js'), i18n: hubModul('renderer/i18n.js'), worte: jsonLesen(path.join(ordner, 'sprachen.json')) || {}, daten, fenster: { senden: (x) => senden(x) }, log });
       mitHauptfenster((win) => {
         const wc = win.webContents;
         senden = (x) => { if (!wc.isDestroyed()) wc.executeJavaScript(`window.__rlhuTraining && window.__rlhuTraining(${JSON.stringify(x)})`).catch(() => {}); };

@@ -8,7 +8,8 @@ const path = require('node:path');
 const { aktivieren } = require('../addon/training.js');
 const { erstelle } = require('../addon/training-daten.js');
 const W = require('../addon/training-werte.js');
-const { BOTNAMEN, wappenId } = require('../addon/training-teams.js');
+const { BOTNAMEN, wappenId, TITEL, TITEL_ID } = require('../addon/training-teams.js');
+const worte = require('../addon/sprachen.json');
 
 // The world Kick Off starts from: three clubs with three players each.
 const welt = () => ({
@@ -40,6 +41,8 @@ function engineStandIn() {
   return {
     effRating: (p) => Math.max(40, Math.min(99, p.rating + (p.form || 0))),
     botRating: (r, st) => Math.max(40, Math.round(r * 0.5 + 33)),
+    matchTitleLines: (st, ids) => ids.map((id) => st.players.find((p) => p.id === id)).filter(Boolean)
+      .map((p) => (p.id === st.userPlayerId ? '@you\tID_YOU\tYOU' : `${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '')}\tRLCS_2026_World_Champion\tRLCS 2026 World Champion`)),
     applyUserResult(st, fx, res) {
       fx.games.push([res.teamGoals, res.oppGoals]);
       const sieg = fx.games.filter(([a, b]) => a > b).length, n = Math.ceil(fx.bestOf / 2);
@@ -54,11 +57,12 @@ function aufbau(t, { rl = { '1v1': { rl: 3, stufe: 0 } } } = {}) {
   const daten = erstelle({ fs, path, datei: path.join(ordner, 'training.json'), jetzt: () => new Date('2026-12-21T18:00:00Z') });
   const d = daten.laden(); daten.einrichten(d, rl); daten.speichern(d);
   const kickoff = kickoffStandIn(), engine = engineStandIn(), gesendet = [], logs = [];
-  const orig = { createMatch: kickoff.createMatch, effRating: engine.effRating, botRating: engine.botRating, applyUserResult: engine.applyUserResult };
+  const orig = { createMatch: kickoff.createMatch, effRating: engine.effRating, botRating: engine.botRating, applyUserResult: engine.applyUserResult, matchTitleLines: engine.matchTitleLines };
+  const i18n = { sprache: 'de', getLanguage: () => i18n.sprache };
   // The hub's score line writes layout.json with one picture per bot tactic.
   const scorebug = { render: async (o) => { const lay = { matchId: String(o.spec.matchId), tactics: { w: 620, h: 84, gap: 10, files: { attacking: 'tactic-attacking.png' } } }; fs.writeFileSync(path.join(o.dir, 'layout.json'), JSON.stringify(lay)); return lay; } };
-  const t1 = aktivieren({ kickoff, engine, scorebug, daten, fenster: { senden: (x) => gesendet.push(x) }, log: (m) => logs.push(m) });
-  return { kickoff, engine, scorebug, ordner, daten, gesendet, logs, orig, kanal: t1, stand: () => daten.laden() };
+  const t1 = aktivieren({ kickoff, engine, scorebug, titles: { keyOf: (n) => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '') }, i18n, worte, daten, fenster: { senden: (x) => gesendet.push(x) }, log: (m) => logs.push(m) });
+  return { kickoff, engine, scorebug, i18n, ordner, daten, gesendet, logs, orig, kanal: t1, stand: () => daten.laden() };
 }
 const kickoffOpts = { home: 2, away: 3, lineups: { home: ['me', 21, 22], away: [31, 32, 33] }, me: { name: 'Ich', rating: 75 }, control: 'me', teamSize: 3, bestOf: 5 };
 
@@ -90,7 +94,7 @@ test('the bots get the strength the assessor asks for, team mates play at the es
   const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '2v1' }, bestOf: 1 }, 10);
   const st = r.state, fx = st.fixtures[0], heim = st.teams.find((x) => x.id === fx.homeId), gast = st.teams.find((x) => x.id === fx.awayId);
   const f = a.stand().formate['2v1'];
-  assert.equal(f.s, 11, '2v1 starts two steps above 2v2 (Orbit I)');
+  assert.equal(f.s, 11, '2v1 starts two steps above 2v2 (Starter III)');
   const spieler = (id) => st.players.find((p) => p.id === id);
   const mit = heim.lineup.find((id) => id !== st.userPlayerId);
   assert.equal(a.engine.botRating(a.engine.effRating(spieler(gast.lineup[0])), st), W.rating(W.gegner(f)));
@@ -211,8 +215,8 @@ test('own teams, crests and bot names instead of real clubs and pros', (t) => {
   const st = r.state, fx = st.fixtures[0], team = (id) => st.teams.find((x) => x.id === id), spieler = (id) => st.players.find((p) => p.id === id);
   const heim = team(fx.homeId), gast = team(fx.awayId);
   assert.deepEqual([heim.name, heim.abbrev, heim.logo], ['Ultimate Training', 'UTR', `custom:${wappenId('heim')}`]);
-  // 2v2 starts at Orbit I with test matches, so the bots play at Orbit: the Orbit team.
-  assert.deepEqual([gast.name, gast.abbrev, gast.logo], ['Orbit Patrol', 'ORB', `custom:${wappenId('orbit')}`]);
+  // 2v2 starts at Starter I with test matches, so the bots play at Starter: the Starter team.
+  assert.deepEqual([gast.name, gast.abbrev, gast.logo], ['Starter Squad', 'STR', `custom:${wappenId('starter')}`]);
   const bots = [...heim.lineup, ...gast.lineup].filter((id) => id !== st.userPlayerId).map((id) => spieler(id).name);
   assert.equal(bots.length, 3);
   assert.ok(bots.every((n) => BOTNAMEN.includes(n)), bots.join());
@@ -229,4 +233,25 @@ test('a training match shows no bot tactic in the score line, any other match ke
   await a.scorebug.render({ dir: a.ordner, spec: { matchId: 8 } });
   const lay = JSON.parse(fs.readFileSync(path.join(a.ordner, 'layout.json'), 'utf8'));
   assert.deepEqual(lay.tactics, { w: 620, h: 84, gap: 10, files: {} });
+});
+
+test('own bot titles in the game instead of RLCS titles: by the tier each bot plays at, in the hub language, English in Arabic', (t) => {
+  const a = aufbau(t, { rl: { '2v2': { rl: 2, stufe: 2 } } });
+  // A placed 2v2 at 8.8: the team mate plays at 8.8 (Talent), the opponents at 9.1 (Starter).
+  const d = a.daten.laden(); Object.assign(a.daten.format(d, '2v2'), { s: 8.8, tests: 0 }); a.daten.speichern(d);
+  a.kanal.empfangen('rlhu-training:{"art":"laden"}');
+  const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '2v2' }, bestOf: 1 }, 30);
+  const st = r.state, fx = st.fixtures[0], team = (id) => st.teams.find((x) => x.id === id), spieler = (id) => st.players.find((p) => p.id === id);
+  const ids = [...team(fx.homeId).lineup, ...team(fx.awayId).lineup], key = (id) => spieler(id).name.toLowerCase();
+  const zeilen = a.engine.matchTitleLines(st, ids), zeile = (id) => zeilen.find((z) => z.startsWith(`${key(id)}\t`)).split('\t');
+  assert.ok(zeilen.includes('@you\tID_YOU\tYOU'));
+  assert.equal(zeilen.length, 4, 'one line per player, no RLCS line left for the bots');
+  const mit = team(fx.homeId).lineup.find((id) => id !== st.userPlayerId), gegner = team(fx.awayId).lineup;
+  assert.equal(zeile(mit)[1], TITEL_ID[2]);
+  assert.ok(TITEL[2].map((x) => worte[x].de).includes(zeile(mit)[2]), zeile(mit)[2]);
+  for (const id of gegner) { assert.equal(zeile(id)[1], TITEL_ID[3]); assert.ok(TITEL[3].map((x) => worte[x].de).includes(zeile(id)[2])); }
+  a.i18n.sprache = 'ar';
+  assert.ok(TITEL[3].includes(a.engine.matchTitleLines(st, ids).find((z) => z.startsWith(`${key(gegner[0])}\t`)).split('\t')[2]));
+  const ko = a.kickoff.createMatch(welt(), kickoffOpts, 7);
+  assert.deepEqual(a.engine.matchTitleLines(ko.state, [21, 31]), a.orig.matchTitleLines(ko.state, [21, 31]), 'a Kick Off match keeps the hub titles');
 });
