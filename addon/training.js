@@ -46,10 +46,12 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, rcon,
   const rconSenden = rcon && typeof rcon.send === 'function' ? rcon.send.bind(rcon) : null;
   const gesichert = () => { try { return JSON.parse(fs.readFileSync(tasten.sicherung, 'utf8')); } catch { return null; } };
   const vergessen = () => { try { fs.unlinkSync(tasten.sicherung); } catch { /* gone already */ } };
-  function tastenZurueck() {
+  // sonstDatei: when RCON cannot reach the game, put the keys back into binds.cfg right away.
+  function tastenZurueck(sonstDatei = false) {
     const paare = tasten && gesichert();
     if (!paare || !paare.length || !rconSenden) return;
-    Promise.resolve().then(() => rconSenden(paare.map((p) => K.befehl(p.taste, p.vorher)))).then(() => { vergessen(); log('Training: the career keys are back'); }, () => {});
+    Promise.resolve().then(() => rconSenden(paare.map((p) => K.befehl(p.taste, p.vorher))))
+      .then(() => { vergessen(); log('Training: the career keys are back'); }, () => { if (sonstDatei) tastenReparieren(); });
   }
   // A copy left from a match that never got its keys back (the game was closed first): into binds.cfg.
   function tastenReparieren() {
@@ -65,7 +67,9 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, rcon,
   try { tastenReparieren(); } catch { /* logged */ }
 
   function abbrechen() {
-    tastenReparieren();
+    // A training match that freed the keys and got no result: the game may still be open with them freed, so bind them
+    // back there first; binds.cfg alone would be overwritten by the game's own binds later.
+    if (aktuell && aktuell.tasten) tastenZurueck(true); else tastenReparieren();
     if (!aktuell) return;
     const k = aktuell.format;
     aktuell = null;

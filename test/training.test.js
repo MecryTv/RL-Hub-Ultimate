@@ -380,3 +380,25 @@ test('keys that could not be bound back over RCON are put back into binds.cfg be
   assert.equal(fs.readFileSync(a.tasten.datei, 'utf8'), BINDS);
   assert.ok(!fs.existsSync(a.tasten.sicherung));
 });
+
+test('audit: an abandoned training match with the game still open gets its career keys back over RCON', async (t) => {
+  const a = aufbau(t);
+  a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 1 }, 72);
+  await a.rcon.send(ARM(72));
+  a.kickoff.createMatch(welt(), kickoffOpts, 9); // no result: the player left, the next match starts
+  await pause();
+  assert.deepEqual(a.rconGesendet.at(-1), ['bind One "default_down; rlcareer_tactic up"', 'bind XboxTypeS_DPad_Up "default_up; rlcareer_tactic up"']);
+  assert.ok(!fs.existsSync(a.tasten.sicherung));
+});
+
+test('audit: an abandoned training match with the game closed puts the keys back into binds.cfg', async (t) => {
+  const a = aufbau(t);
+  a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 1 }, 73);
+  await a.rcon.send(ARM(73));
+  a.rcon.fehler = true;
+  fs.writeFileSync(a.tasten.datei, BINDS.replace('"default_down; rlcareer_tactic up"', '"default_down"').replace('"default_up; rlcareer_tactic up"', '"default_up"'));
+  a.kickoff.createMatch(welt(), kickoffOpts, 10);
+  await pause();
+  assert.equal(fs.readFileSync(a.tasten.datei, 'utf8'), BINDS);
+  assert.ok(!fs.existsSync(a.tasten.sicherung));
+});
