@@ -26,7 +26,7 @@ function hub({ laeuft = { 'RocketLeague.exe': true, 'RLBotServer.exe': true }, m
   h.cp.spawn = (datei, args, o) => { h.gestartet.push([datei, args.join(' '), o.detached]); return { unref() {} }; };
   h.fs = { statSync: () => ({ mtimeMs: h.mtime }) };
   aktivieren({
-    rcon: h.rcon, cp: h.cp, kurtine: h.kurtine, boards: h.boards, fs: h.fs, path, dev: true, beenden: (f) => { h.ende = f; },
+    rcon: h.rcon, cp: h.cp, kurtine: h.kurtine, boards: h.boards, fs: h.fs, path, beenden: (f) => { h.ende = f; },
     bakkes: () => BM, matchDatei: 'C:/hub/rlbot_match.json',
     jetzt: () => h.jetzt,
     takt: (fn) => { h.uhr = fn; return 7; },
@@ -141,6 +141,6 @@ test('final #4: when the hub closes before the game, a small helper ends the bot
   assert.equal(frei, true);
 });
 
-test('final #13: only in the dev app until the play test', () => {
-  assert.throws(() => aktivieren({ rcon: { send() {} }, cp: {}, kurtine: { lower() {} }, dev: false }), /only in the dev app/);
+test('for everyone since 0.7.0, not only in the dev app', () => {
+  assert.doesNotThrow(() => aktivieren({ rcon: { send() {} }, cp: { execFileSync() {} }, kurtine: { lower() {} }, path, bakkes: () => null }));
 });

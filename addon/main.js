@@ -223,9 +223,8 @@ function start(ordner, log) {
       ultimate = true;
     }],
     ['Replays plugin', () => require('./plugin.js').aktivieren({ fs, path, bakkes, dll: path.join(ordner, 'ultimatereplays.dll'), hub: hubModul('setup/bakkes.js'), ziel: installation && path.join(wurzel, 'bakkesmod.json'), log })],
-    // The training mode (W-0023), only in the dev app until the play test.
+    // The training mode (W-0023).
     ['Training', () => {
-      if (!dev) throw new Error('only in the dev app until the play test');
       const daten = require('./training-daten.js').erstelle({ fs, path, datei: path.join(app.getPath('userData'), 'rl-hub-ultimate', 'training.json') });
       // Our crests where the hub keeps its own art, so it shows them like a club's ("custom:<id>").
       require('./training-teams.js').wappenAblegen({ fs, path, quelle: ordner, ziel: path.join(app.getPath('userData'), 'custom-art') });
@@ -245,10 +244,10 @@ function start(ordner, log) {
     ['Saving memory', () => sparsamStarten(dev || exe, hubModul('engine/league.js'), { getestet: version === stand.getestet, messen: !!dev }, log)],
     ['Coach prices', () => require('./trainer.js').aktivieren({ engine: hubModul('engine/league.js') })],
     ['Titles', () => require('./titel.js').aktivieren({ engine: hubModul('engine/league.js'), titles: hubModul('engine/titles.js'), log })],
-    // Keeps Rocket League open after a series (W-0024), only in the dev app until the play test.
+    // Keeps Rocket League open after a series (W-0024).
     ['Game stays open', () => require('./spiel-offen.js').aktivieren({
       rcon: hubModul('setup/rcon.js'), cp: require('child_process'), kurtine: hubModul('setup/curtain.js'), boards: hubModul('boards.js') || hubModul('boards/index.js'), fs, path, bakkes,
-      matchDatei: path.join(app.getPath('userData'), 'rlbot_match.json'), dev: !!dev, beenden: (f) => app.on('will-quit', f), log,
+      matchDatei: path.join(app.getPath('userData'), 'rlbot_match.json'), beenden: (f) => app.on('will-quit', f), log,
     })],
     ['Team color', () => {
       if (!darfTeamfarbe(version, stand, erzwungen, !!dev)) throw new Error(version === stand.getestet ? 'waiting for the test match' : 'this hub version has not been tested yet');

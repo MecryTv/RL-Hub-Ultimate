@@ -1,7 +1,7 @@
 ({ werte: W, embleme: { emblem, offen }, auswertung: A, seiten: seitenBauen, bausteine: B }) => {
   // The training mode in the hub window (W-0023): a fourth tile on the start screen and the training's own menu with a rail
   // (Play, Performance, Ranks, Start rank), the week band and a test-match gate per even format. The tile only shows once the
-  // main process has sent the training's data, so never outside the dev app until the play test.
+  // main process has sent the training's data.
   const { t, h, svg, sprache, zahl } = B;
   const STUFE = ['I', 'II', 'III'];
   // The real Rocket League ranks as the game calls them in each language. Kept here, because "Champion" already

@@ -15,8 +15,7 @@ const FENSTER_MS = 30000; // the hub's kills follow its exit within about 20 sec
 const SPAET_MS = 60000; // and its late cleanup within about 30
 const TAKT_MS = 5000;
 
-function aktivieren({ rcon, cp, kurtine, boards, fs, path, bakkes, matchDatei, dev = false, beenden, log = () => {}, jetzt = Date.now, takt = setInterval, stopp = clearInterval }) {
-  if (!dev) throw new Error('only in the dev app until the play test');
+function aktivieren({ rcon, cp, kurtine, boards, fs, path, bakkes, matchDatei, beenden, log = () => {}, jetzt = Date.now, takt = setInterval, stopp = clearInterval }) {
   for (const [name, f] of Object.entries({ 'rcon.send': rcon && rcon.send, 'curtain.lower': kurtine && kurtine.lower })) {
     if (typeof f !== 'function') throw new Error(`${name} is missing in this hub version`);
   }
