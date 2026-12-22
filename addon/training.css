@@ -274,3 +274,19 @@
 .rlhu-t-tabs > .rlhu-t-tab { line-height: 1.2; min-height: 38px; }
 .rlhu-t-kurve svg { max-height: 100%; }
 .rlhu-t-nach > .rlhu-t-p > .rlhu-t-slots, .rlhu-t-nach > .rlhu-t-p > .rlhu-t-t { margin: 12px 0 16px; }
+/* The Play button stays in sight while the panel scrolls. */
+.rlhu-t-detail > .rlhu-t-knopf.rlhu-t-gross { position: sticky; bottom: 0; z-index: 1; flex: none; }
+/* Smaller windows: the content scrolls instead of squeezing, and Performance takes two columns. */
+@media (max-height: 900px), (max-width: 1500px) {
+  .rlhu-t-tm-k > .rlhu-t-tm-i { overflow-y: auto; }
+  .rlhu-t-tm-k > .rlhu-t-tm-i.rlhu-t-zwei { overflow: visible; }
+  .rlhu-t-leist-g { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; grid-template-areas: "rang kpi" "kurve kurve" "spiele spiele" "abz abz"; }
+  .rlhu-t-leist { grid-template-rows: auto auto; }
+  .rlhu-t-leist-g, .rlhu-t-leist-g > .rlhu-t-p, .rlhu-t-raenge > .rlhu-t-p, .rlhu-t-leiter { min-height: auto; }
+  .rlhu-t-leist-g > .rlhu-t-p, .rlhu-t-spiele, .rlhu-t-abz { overflow: visible; }
+  .rlhu-t-raenge { grid-template-rows: none; }
+  .rlhu-t-kurve svg { flex: none; height: 240px; }
+  .rlhu-t-kopf > svg.emb { width: 76px; height: 85px; }
+  .rlhu-t-kopf > div > b { font-size: 32px; }
+  .rlhu-t-raenge .rlhu-t-leiter { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
