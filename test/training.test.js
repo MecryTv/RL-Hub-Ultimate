@@ -9,7 +9,6 @@ const { aktivieren } = require('../addon/training.js');
 const { erstelle } = require('../addon/training-daten.js');
 const W = require('../addon/training-werte.js');
 const { BOTNAMEN, wappenId, TITEL, TITEL_ID } = require('../addon/training-teams.js');
-const pause = () => new Promise((f) => setTimeout(f, 20));
 const worte = require('../addon/sprachen.json');
 
 // The world Kick Off starts from: three clubs with three players each.
@@ -56,8 +55,7 @@ function engineStandIn() {
     },
   };
 }
-const BINDS = 'bind F2 "togglemenu settings"\nbind One "default_down; rlcareer_tactic up"\nbind XboxTypeS_DPad_Up "default_up; rlcareer_tactic up"\n';
-function aufbau(t, { rl = { '1v1': { rl: 3, stufe: 0 } }, rconFehler = false } = {}) {
+function aufbau(t, { rl = { '1v1': { rl: 3, stufe: 0 } } } = {}) {
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'rlhu-training-'));
   t.after(() => fs.rmSync(ordner, { recursive: true, force: true }));
   const daten = erstelle({ fs, path, datei: path.join(ordner, 'training.json'), jetzt: () => new Date('2026-12-21T18:00:00Z') });
@@ -65,14 +63,10 @@ function aufbau(t, { rl = { '1v1': { rl: 3, stufe: 0 } }, rconFehler = false } =
   const kickoff = kickoffStandIn(), engine = engineStandIn(), gesendet = [], logs = [];
   const orig = { createMatch: kickoff.createMatch, effRating: engine.effRating, botRating: engine.botRating, applyUserResult: engine.applyUserResult, matchTitleLines: engine.matchTitleLines, bestTitle: engine.bestTitle };
   const i18n = { sprache: 'de', getLanguage: () => i18n.sprache };
-  // The hub's RCON and BakkesMod's binds.cfg; the training keeps a copy of the career keys while it frees them.
-  const rconGesendet = [], rcon = { fehler: rconFehler, send: async (b) => { if (rcon.fehler) throw new Error('no game'); rconGesendet.push(b); return 'ok'; } };
-  const tasten = { datei: path.join(ordner, 'binds.cfg'), sicherung: path.join(ordner, 'training-tasten.json') };
-  fs.writeFileSync(tasten.datei, BINDS);
   // The hub's score line writes layout.json with one picture per bot tactic.
   const scorebug = { render: async (o) => { const lay = { matchId: String(o.spec.matchId), tactics: { w: 620, h: 84, gap: 10, files: { attacking: 'tactic-attacking.png' } } }; fs.writeFileSync(path.join(o.dir, 'layout.json'), JSON.stringify(lay)); return lay; } };
-  const t1 = aktivieren({ kickoff, engine, scorebug, titles: { keyOf: (n) => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '') }, i18n, worte, rcon, tasten: { datei: () => tasten.datei, sicherung: tasten.sicherung }, daten, fenster: { senden: (x) => gesendet.push(x) }, log: (m) => logs.push(m) });
-  return { kickoff, engine, scorebug, i18n, rcon, rconGesendet, tasten, ordner, daten, gesendet, logs, orig, kanal: t1, stand: () => daten.laden() };
+  const t1 = aktivieren({ kickoff, engine, scorebug, titles: { keyOf: (n) => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '') }, i18n, worte, daten, fenster: { senden: (x) => gesendet.push(x) }, log: (m) => logs.push(m) });
+  return { kickoff, engine, scorebug, i18n, ordner, daten, gesendet, logs, orig, kanal: t1, stand: () => daten.laden() };
 }
 const kickoffOpts = { home: 2, away: 3, lineups: { home: ['me', 21, 22], away: [31, 32, 33] }, me: { name: 'Ich', rating: 75 }, control: 'me', teamSize: 3, bestOf: 5 };
 
@@ -340,65 +334,4 @@ test('the goal banner shows our training title for training bots, the hub title 
   assert.equal(titel.display, titel.text);
   const echt = welt().players[0];
   assert.deepEqual(a.engine.bestTitle(echt), a.orig.bestTitle(echt), 'a world player keeps his title');
-});
-
-// Free keys in training matches.
-const ARM = (id) => ['rcon_refresh_allowed', 'rlcareer_set_bots "x"', `rlcareer_arm ${id} size=1`, `rlcareer_start_match ${id}`];
-
-test('a training match frees the career keys before it is armed and binds them back once it is booked', async (t) => {
-  const a = aufbau(t);
-  const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 1 }, 70), fx = r.state.fixtures[0];
-  await a.rcon.send(ARM(70));
-  assert.deepEqual(a.rconGesendet[0], ['rcon_refresh_allowed', 'rlcareer_set_bots "x"', 'bind One "default_down"', 'bind XboxTypeS_DPad_Up "default_up"', 'rlcareer_arm 70 size=1', 'rlcareer_start_match 70']);
-  assert.ok(fs.existsSync(a.tasten.sicherung), 'the career keys are kept until they are back');
-  await a.rcon.send(ARM(70));
-  assert.deepEqual(a.rconGesendet[1], ARM(70), 'the next game of a series is armed as it is');
-  a.engine.applyUserResult(r.state, fx, { teamGoals: 2, oppGoals: 0, players: [] });
-  await pause();
-  assert.deepEqual(a.rconGesendet.at(-1), ['bind One "default_down; rlcareer_tactic up"', 'bind XboxTypeS_DPad_Up "default_up; rlcareer_tactic up"']);
-  assert.ok(!fs.existsSync(a.tasten.sicherung));
-});
-
-test('a Kick Off or career match keeps its keys', async (t) => {
-  const a = aufbau(t);
-  a.kickoff.createMatch(welt(), kickoffOpts, 7);
-  await a.rcon.send(ARM(7));
-  assert.deepEqual(a.rconGesendet, [ARM(7)]);
-});
-
-test('keys that could not be bound back over RCON are put back into binds.cfg before the next match', async (t) => {
-  const a = aufbau(t);
-  const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 1 }, 71), fx = r.state.fixtures[0];
-  await a.rcon.send(ARM(71));
-  a.rcon.fehler = true; // the game was closed before the result
-  a.engine.applyUserResult(r.state, fx, { teamGoals: 2, oppGoals: 0, players: [] });
-  await pause();
-  // BakkesMod saved the freed keys when the game closed.
-  fs.writeFileSync(a.tasten.datei, BINDS.replace('"default_down; rlcareer_tactic up"', '"default_down"').replace('"default_up; rlcareer_tactic up"', '"default_up"'));
-  a.kickoff.createMatch(welt(), kickoffOpts, 8);
-  await pause();
-  assert.equal(fs.readFileSync(a.tasten.datei, 'utf8'), BINDS);
-  assert.ok(!fs.existsSync(a.tasten.sicherung));
-});
-
-test('audit: an abandoned training match with the game still open gets its career keys back over RCON', async (t) => {
-  const a = aufbau(t);
-  a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 1 }, 72);
-  await a.rcon.send(ARM(72));
-  a.kickoff.createMatch(welt(), kickoffOpts, 9); // no result: the player left, the next match starts
-  await pause();
-  assert.deepEqual(a.rconGesendet.at(-1), ['bind One "default_down; rlcareer_tactic up"', 'bind XboxTypeS_DPad_Up "default_up; rlcareer_tactic up"']);
-  assert.ok(!fs.existsSync(a.tasten.sicherung));
-});
-
-test('audit: an abandoned training match with the game closed puts the keys back into binds.cfg', async (t) => {
-  const a = aufbau(t);
-  a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 1 }, 73);
-  await a.rcon.send(ARM(73));
-  a.rcon.fehler = true;
-  fs.writeFileSync(a.tasten.datei, BINDS.replace('"default_down; rlcareer_tactic up"', '"default_down"').replace('"default_up; rlcareer_tactic up"', '"default_up"'));
-  a.kickoff.createMatch(welt(), kickoffOpts, 10);
-  await pause();
-  assert.equal(fs.readFileSync(a.tasten.datei, 'utf8'), BINDS);
-  assert.ok(!fs.existsSync(a.tasten.sicherung));
 });

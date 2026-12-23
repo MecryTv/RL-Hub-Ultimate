@@ -229,8 +229,7 @@ function start(ordner, log) {
       // Our crests where the hub keeps its own art, so it shows them like a club's ("custom:<id>").
       require('./training-teams.js').wappenAblegen({ fs, path, quelle: ordner, ziel: path.join(app.getPath('userData'), 'custom-art') });
       let senden = () => {};
-      const kanal = require('./training.js').aktivieren({ kickoff: hubModul('engine/kickoff.js'), engine: hubModul('engine/league.js'), scorebug: hubModul('setup/scorebug.js'), titles: hubModul('engine/titles.js'), i18n: hubModul('renderer/i18n.js'), worte: jsonLesen(path.join(ordner, 'sprachen.json')) || {},
-        rcon: hubModul('setup/rcon.js'), tasten: { datei: () => bakkes() && path.join(bakkes(), 'cfg', 'binds.cfg'), sicherung: path.join(app.getPath('userData'), 'rl-hub-ultimate', 'training-tasten.json') }, daten, fenster: { senden: (x) => senden(x) }, log });
+      const kanal = require('./training.js').aktivieren({ kickoff: hubModul('engine/kickoff.js'), engine: hubModul('engine/league.js'), scorebug: hubModul('setup/scorebug.js'), titles: hubModul('engine/titles.js'), i18n: hubModul('renderer/i18n.js'), worte: jsonLesen(path.join(ordner, 'sprachen.json')) || {}, daten, fenster: { senden: (x) => senden(x) }, log });
       mitHauptfenster((win) => {
         const wc = win.webContents;
         senden = (x) => { if (!wc.isDestroyed()) wc.executeJavaScript(`window.__rlhuTraining && window.__rlhuTraining(${JSON.stringify(x)})`).catch(() => {}); };
@@ -244,10 +243,10 @@ function start(ordner, log) {
     ['Saving memory', () => sparsamStarten(dev || exe, hubModul('engine/league.js'), { getestet: version === stand.getestet, messen: !!dev }, log)],
     ['Coach prices', () => require('./trainer.js').aktivieren({ engine: hubModul('engine/league.js') })],
     ['Titles', () => require('./titel.js').aktivieren({ engine: hubModul('engine/league.js'), titles: hubModul('engine/titles.js'), log })],
-    // Keeps Rocket League open after a series (W-0024).
-    ['Game stays open', () => require('./spiel-offen.js').aktivieren({
-      rcon: hubModul('setup/rcon.js'), cp: require('child_process'), kurtine: hubModul('setup/curtain.js'), boards: hubModul('boards.js') || hubModul('boards/index.js'), fs, path, bakkes,
-      matchDatei: path.join(app.getPath('userData'), 'rlbot_match.json'), beenden: (f) => app.on('will-quit', f), log,
+    // Closes Rocket League after a series when the hub leaves it open (W-0024).
+    ['Game closes', () => require('./spiel-schliessen.js').aktivieren({
+      engine: hubModul('engine/league.js'), rcon: hubModul('setup/rcon.js'), cp: require('child_process'), kurtine: hubModul('setup/curtain.js'), boards: hubModul('boards.js') || hubModul('boards/index.js'),
+      path, bakkes, beenden: (f) => app.on('will-quit', f), log,
     })],
     ['Team color', () => {
       if (!darfTeamfarbe(version, stand, erzwungen, !!dev)) throw new Error(version === stand.getestet ? 'waiting for the test match' : 'this hub version has not been tested yet');

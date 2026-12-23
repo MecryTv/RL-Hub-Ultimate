@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { einrichten, BEFEHLE, HUB_FEHLT, TRAINING } = require('../addon/plugin.js');
+const { einrichten, BEFEHLE, HUB_FEHLT } = require('../addon/plugin.js');
 
 function ordner(t) {
   const wurzel = fs.mkdtempSync(path.join(os.tmpdir(), 'rlhu-plugin-'));
@@ -18,9 +18,7 @@ function ordner(t) {
   const logs = [];
   return { wurzel, bakkes, dll, logs, log: (m) => logs.push(m), lies: (...p) => fs.readFileSync(path.join(bakkes, ...p), 'utf8') };
 }
-const alle = [...BEFEHLE, ...HUB_FEHLT, ...TRAINING];
-
-test('training matches may bind keys through RCON', () => assert.deepEqual(TRAINING, ['bind']));
+const alle = [...BEFEHLE, ...HUB_FEHLT];
 
 test('a fresh BakkesMod gets the plugin, the line to load it and the commands', (t) => {
   const o = ordner(t);
@@ -36,6 +34,13 @@ test('a fresh BakkesMod gets the plugin, the line to load it and the commands', 
   assert.deepEqual(o.lies('data', 'rcon_commands.cfg').trim().split('\n'), ['rlcareer_arm', 'rlcareer_locker', ...alle]);
   assert.deepEqual(hub.RCON_COMMANDS, ['rlcareer_arm', 'rlcareer_locker', ...alle], 'the same array, so the repair of the hub keeps them');
   assert.deepEqual(JSON.parse(fs.readFileSync(ziel, 'utf8')), { ordner: o.bakkes });
+});
+
+test('the "bind" that 0.7.0 allowed is taken back, one from somewhere else stays', (t) => {
+  const o = ordner(t), liste = path.join(o.bakkes, 'data', 'rcon_commands.cfg');
+  const lauf = (zeilen) => { fs.writeFileSync(liste, zeilen.join('\n')); einrichten({ fs, path, bakkes: o.bakkes, dll: o.dll, hub: { RCON_COMMANDS: [] }, log: o.log }); return o.lies('data', 'rcon_commands.cfg').trim().split('\n'); };
+  assert.deepEqual(lauf(['rlcareer_arm', ...alle, 'bind']), ['rlcareer_arm', ...alle]);
+  assert.deepEqual(lauf(['bind', 'rlcareer_arm', ...alle]), ['bind', 'rlcareer_arm', ...alle]);
 });
 
 test('a second run changes nothing', (t) => {

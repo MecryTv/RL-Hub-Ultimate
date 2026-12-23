@@ -6,10 +6,7 @@ const NAME = 'ultimatereplays';
 const BEFEHLE = ['ultimatereplays_arm', 'ultimatereplays_play', 'ultimatereplays_status', 'ultimatereplays_reel'];
 // Hub 0.2.0-beta.38 sends these, but forgets them in its list, so BakkesMod refuses them and no replay is ever kept.
 const HUB_FEHLT = ['rlcareer_save_replays', 'rlcareer_replay_name'];
-// Training matches free the career keys for the match and bind them back afterwards (W-0023). RCON only listens on this PC
-// and with its password, but "bind" lets it put any command on a key; kept to this one command.
-const TRAINING = ['bind'];
-const ALLE = [...BEFEHLE, ...HUB_FEHLT, ...TRAINING];
+const ALLE = [...BEFEHLE, ...HUB_FEHLT];
 const LADEN = new RegExp(`^\\s*plugin\\s+(load|unload)\\s+"?${NAME}"?\\s*(?://.*)?$`, 'i');
 
 // Only a missing file counts as empty. A file that is busy right now is left alone until the next round, not rewritten with our lines only.
@@ -47,9 +44,11 @@ function ladeZeile(fs, path, bakkes) {
 }
 
 function befehleFreigeben(fs, path, bakkes) {
-  const datei = path.join(bakkes, 'data', 'rcon_commands.cfg'), da = (zeilen(fs, datei) || []).map((z) => z.trim()).filter(Boolean);
+  const datei = path.join(bakkes, 'data', 'rcon_commands.cfg'), vorher = (zeilen(fs, datei) || []).map((z) => z.trim()).filter(Boolean);
+  // 0.7.0 also allowed "bind", always right behind our last command. Nothing uses it any more, so it goes again.
+  const da = vorher.filter((b, i) => !(b === 'bind' && vorher[i - 1] === ALLE.at(-1)));
   const fehlen = ALLE.filter((b) => !da.includes(b));
-  if (fehlen.length) schreiben(fs, path, datei, [...da, ...fehlen]);
+  if (fehlen.length || da.length < vorher.length) schreiben(fs, path, datei, [...da, ...fehlen]);
   return fehlen;
 }
 
@@ -82,4 +81,4 @@ function aktivieren({ fs, path, bakkes, dll, hub, ziel, log, alle = 10 * 60 * 10
   setInterval(pruefen, alle).unref();
 }
 
-module.exports = { TRAINING, einrichten, aktivieren, BEFEHLE, HUB_FEHLT, NAME };
+module.exports = { einrichten, aktivieren, BEFEHLE, HUB_FEHLT, NAME };
