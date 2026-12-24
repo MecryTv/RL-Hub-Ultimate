@@ -46,7 +46,7 @@ test('two emblems on one page never share a gradient', () => {
   assert.equal(a.filter((id) => b.includes(id)).length, 0);
 });
 
-test('the cup teams and the rival have crests of their own: the shield with their symbol and colours, no stages', () => {
+test('the cup teams have crests of their own: the shield with their symbol and colours, no stages', () => {
   const alle = Object.keys(TEAMS).map((k) => teamwappen(k, TEAMS[k].farbe, 40));
   assert.equal(new Set(alle.map((svg) => svg.replace(/rlhu-e\d+/g, ''))).size, 7);
   for (const [i, k] of Object.keys(TEAMS).entries()) {

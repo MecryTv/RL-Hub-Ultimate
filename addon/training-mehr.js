@@ -1,35 +1,20 @@
 'use strict';
-// The training's special matches (W-0025 to W-0028): the rival, the cup, the session, the weekly exam, the earlier self and
+// The training's special matches (W-0025 to W-0028): the cup, the session, the weekly exam, the earlier self and
 // the handicap match. Pure rules without require, so the hub window can load them too; A is training-auswertung.js.
-// d is the training's store. The parts kept here: d.rivale, d.cup, d.pokale, d.einheit.
+// d is the training's store. The parts kept here: d.cup, d.pokale, d.einheit.
 module.exports = (A) => {
-  const ARTEN = ['rivale', 'cup', 'einheit', 'pruefung', 'frueher', 'handicap'];
+  const ARTEN = ['cup', 'einheit', 'pruefung', 'frueher', 'handicap'];
   const ohneRang = (art) => art === 'pruefung' || art === 'frueher';
   const vorgabe = (art) => ({ bestOf: art === 'cup' ? 3 : 1, matchLength: art === 'pruefung' ? 'TenMinutes' : 'FiveMinutes', boost: 'NormalBoost' });
 
-  // ---- The rival. Invented names, none of them a real pro; the first training day picks one, so it never changes. ----
-  const NAMEN = ['Vexar', 'Ravok', 'Kaltor', 'Drexx', 'Nerro', 'Morvan'], PAUSE = 3;
-  function rivale(d) {
-    const tag = Object.keys(d.tage || {}).sort()[0] || '';
-    return { siege: 0, niederlagen: 0, serie: 0, ...d.rivale, name: NAMEN[[...tag].reduce((n, c) => n + c.charCodeAt(0), 0) % NAMEN.length] };
-  }
-  // Matches until he is back: three others after each duel.
-  function rivaleNoch(d) {
-    const i = A.gespielt(d).findIndex((e) => e.art === 'rivale');
-    return i < 0 ? 0 : Math.max(0, PAUSE - i);
-  }
-
   // ---- The cup: runden[0] are the eight teams, every next round the winners in the same order. The player is always first. ----
-  const TEAMS = ['kegel', 'boost', 'nacht', 'verlaengerung', 'latte', 'mitte'], CUP = [-0.5, 0.2, 0.8], RIVALE_SIEGT = 0.65;
+  const TEAMS = ['kegel', 'boost', 'nacht', 'verlaengerung', 'latte', 'mitte', 'wand'], CUP = [-0.5, 0.2, 0.8];
   function mischen(liste, zufall) {
     const rest = [...liste], raus = [];
     while (rest.length) raus.push(rest.splice(Math.floor(zufall() * rest.length), 1)[0]);
     return raus;
   }
-  function cupNeu(k, zufall = Math.random) {
-    const andere = mischen(TEAMS, zufall);
-    return { format: k, runden: [['ich', ...andere.slice(0, 3), ...mischen([...andere.slice(3), 'rivale'], zufall)]], ergebnisse: [], fertig: false, sieg: false };
-  }
+  const cupNeu = (k, zufall = Math.random) => ({ format: k, runden: [['ich', ...mischen(TEAMS, zufall)]], ergebnisse: [], fertig: false, sieg: false });
   const cupRunde = (cup) => cup.runden.length - 1;
   const cupGegner = (cup) => cup.runden.at(-1)[1];
   // Ends the round with the player's match; the others are drawn. After a loss the rest of the cup is drawn too.
@@ -38,7 +23,7 @@ module.exports = (A) => {
       const r = cup.runden.at(-1), erg = [], weiter = [];
       for (let i = 0; i < r.length; i += 2) {
         const [a, b] = [r[i], r[i + 1]], meins = a === 'ich';
-        const gewinnt = meins ? sieg : zufall() < (a === 'rivale' ? RIVALE_SIEGT : b === 'rivale' ? 1 - RIVALE_SIEGT : 0.5);
+        const gewinnt = meins ? sieg : zufall() < 0.5;
         const knapp = meins ? 0 : zufall() < 0.5 ? 1 : 0;
         erg.push(meins ? partien : gewinnt ? [2, knapp] : [knapp, 2]);
         weiter.push(gewinnt ? a : b);
@@ -74,7 +59,6 @@ module.exports = (A) => {
   function geht(d, k, art, jetzt) {
     const f = d.formate[k], laeuft = (x) => !!x && !x.fertig && x.format === k;
     if (!f || f.tests !== 0) return false;
-    if (art === 'rivale') return rivaleNoch(d) === 0;
     if (art === 'cup') return laeuft(d.cup);
     if (art === 'einheit') return laeuft(d.einheit);
     if (art === 'pruefung') return !pruefung(d, jetzt);
@@ -85,7 +69,6 @@ module.exports = (A) => {
   // The opponents' strength in steps; the caller keeps it inside the ladder.
   function stufe(d, k, art, jetzt) {
     const { s } = d.formate[k];
-    if (art === 'rivale') return s + 0.3 + 0.3 * Math.min(3, Math.max(-1, rivale(d).serie));
     if (art === 'cup') return s + CUP[cupRunde(d.cup)];
     if (art === 'einheit') return s + EINHEIT[d.einheit.spiele.length].plus;
     if (art === 'pruefung') return s + 3;
@@ -95,10 +78,7 @@ module.exports = (A) => {
 
   // What a booked match changes besides the rank. e: its entry, partien: games won and lost in the series.
   function nachMatch(d, e, { partien, zufall } = {}) {
-    if (e.art === 'rivale') {
-      const { siege, niederlagen, serie } = rivale(d);
-      d.rivale = e.sieg ? { siege: siege + 1, niederlagen, serie: Math.max(0, serie) + 1 } : { siege, niederlagen: niederlagen + 1, serie: Math.min(0, serie) - 1 };
-    } else if (e.art === 'cup' && d.cup && !d.cup.fertig) {
+    if (e.art === 'cup' && d.cup && !d.cup.fertig) {
       cupWeiter(d.cup, e.sieg, partien, zufall);
       if (d.cup.sieg) d.pokale = [{ zeit: e.zeit, format: e.format }, ...(d.pokale || [])];
     } else if (e.art === 'einheit' && d.einheit && !d.einheit.fertig) {
@@ -110,5 +90,5 @@ module.exports = (A) => {
     }
   }
 
-  return { ARTEN, ohneRang, vorgabe, rivale, rivaleNoch, cupNeu, cupRunde, cupGegner, EINHEIT, schwerpunkte, einheitZiel, einheitNeu, pruefung, geschafft, handicap, geht, stufe, nachMatch };
+  return { ARTEN, ohneRang, vorgabe, cupNeu, cupRunde, cupGegner, EINHEIT, schwerpunkte, einheitZiel, einheitNeu, pruefung, geschafft, handicap, geht, stufe, nachMatch };
 };

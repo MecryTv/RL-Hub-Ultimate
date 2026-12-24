@@ -65,7 +65,7 @@ function fensterTeile(ordner, daten, ultimate = true) {
       `(${lies('ui.js')})(${JSON.stringify(daten)})`,
       `(${lies('profil.js')})({ karriere: ${modul('karriere.js')}, bausteine: ${bausteine('rlhu-')} })`,
       // The training tile on the start screen (W-0023); it only shows once the main process sends the training's data.
-      `(${lies('training-fenster.js')})({ werte: ${modul('training-werte.js')}, embleme: ${modul('training-embleme.js')}, auswertung: ${modul('training-auswertung.js')}, seiten: ${lies('training-seiten.js')}, bausteine: ${bausteine('rlhu-t-')} })`,
+      `(${lies('training-fenster.js')})({ werte: ${modul('training-werte.js')}, embleme: ${modul('training-embleme.js')}, auswertung: ${modul('training-auswertung.js')}, mehr: ${modul('training-mehr.js')}, seiten: ${lies('training-seiten.js')}, mehrSeiten: ${lies('training-mehr-seiten.js')}, bausteine: ${bausteine('rlhu-t-')} })`,
       // Only together with their part in the main process.
       ...(ultimate ? [
         partie(false),
@@ -228,8 +228,10 @@ function start(ordner, log) {
       const daten = require('./training-daten.js').erstelle({ fs, path, datei: path.join(app.getPath('userData'), 'rl-hub-ultimate', 'training.json') });
       // Our crests where the hub keeps its own art, so it shows them like a club's ("custom:<id>").
       require('./training-teams.js').wappenAblegen({ fs, path, quelle: ordner, ziel: path.join(app.getPath('userData'), 'custom-art') });
+      // The hub loads this one only when the first match starts, so it may not be there yet.
+      const playerBots = { playerStrength: (...a) => (hubModul('setup/player-bots.js') || require(path.join(hubOrdner(), 'setup', 'player-bots.js'))).playerStrength(...a) };
       let senden = () => {};
-      const kanal = require('./training.js').aktivieren({ kickoff: hubModul('engine/kickoff.js'), engine: hubModul('engine/league.js'), scorebug: hubModul('setup/scorebug.js'), titles: hubModul('engine/titles.js'), i18n: hubModul('renderer/i18n.js'), worte: jsonLesen(path.join(ordner, 'sprachen.json')) || {}, daten, fenster: { senden: (x) => senden(x) }, log });
+      const kanal = require('./training.js').aktivieren({ kickoff: hubModul('engine/kickoff.js'), engine: hubModul('engine/league.js'), scorebug: hubModul('setup/scorebug.js'), titles: hubModul('engine/titles.js'), playerBots, i18n: hubModul('renderer/i18n.js'), worte: jsonLesen(path.join(ordner, 'sprachen.json')) || {}, daten, fenster: { senden: (x) => senden(x) }, log });
       mitHauptfenster((win) => {
         const wc = win.webContents;
         senden = (x) => { if (!wc.isDestroyed()) wc.executeJavaScript(`window.__rlhuTraining && window.__rlhuTraining(${JSON.stringify(x)})`).catch(() => {}); };

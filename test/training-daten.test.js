@@ -177,9 +177,9 @@ test('a match without the rank is listed with its kind and leaves the format as 
 
 test('broken optional parts are dropped, the rest of the store stays', (t) => {
   const { d, datei } = aufbau(t);
-  schreiben(datei, { v: 1, rl: {}, formate: { '1v1': PLATZIERT }, spiele: [], tage: [], rivale: 7, cup: { runden: 'x' }, pokale: {}, einheit: { format: '1v1' }, abzeichen: null });
+  schreiben(datei, { v: 1, rl: {}, formate: { '1v1': PLATZIERT }, spiele: [], tage: [], zuletzt: 'x', cup: { runden: 'x' }, pokale: {}, einheit: { format: '1v1' }, abzeichen: null });
   assert.deepEqual(d.laden(), { v: 1, rl: {}, formate: { '1v1': PLATZIERT }, spiele: [] });
-  const ganz = { v: 1, rl: {}, formate: { '1v1': PLATZIERT }, spiele: [], tage: { '2026-12-20': { n: 1, s: 1 } }, rivale: { siege: 1, niederlagen: 0, serie: 1 }, cup: { format: '1v1', runden: [['ich']], ergebnisse: [] }, pokale: [], einheit: { format: '1v1', schwerpunkt: 'abwehr', spiele: [] }, abzeichen: { zunull: 'x' } };
+  const ganz = { v: 1, rl: {}, formate: { '1v1': PLATZIERT }, spiele: [], tage: { '2026-12-20': { n: 1, s: 1 } }, zuletzt: { mates: ['Vapor'], gegner: ['Ember'] }, cup: { format: '1v1', runden: [['ich']], ergebnisse: [] }, pokale: [], einheit: { format: '1v1', schwerpunkt: 'abwehr', spiele: [] }, abzeichen: { zunull: 'x' } };
   schreiben(datei, ganz);
   assert.deepEqual(d.laden(), ganz);
 });

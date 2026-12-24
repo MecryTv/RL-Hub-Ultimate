@@ -33,7 +33,7 @@ function pruefeRL(x) {
   return rl;
 }
 
-function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten, fenster, log, fs = nodeFs, path = nodePath, jetzt = () => new Date(), zufall = Math.random }) {
+function aktivieren({ kickoff, engine, scorebug, titles, playerBots, i18n, worte = {}, daten, fenster, log, fs = nodeFs, path = nodePath, jetzt = () => new Date(), zufall = Math.random }) {
   for (const [teil, fn] of NOETIG) { const modul = ({ kickoff, engine })[teil]; if (!modul || typeof modul[fn] !== 'function') throw new Error(`training: this hub has no ${teil}.${fn}`); }
   const orig = { createMatch: kickoff.createMatch, effRating: engine.effRating, botRating: engine.botRating, applyUserResult: engine.applyUserResult };
   let d = daten.laden();
@@ -50,6 +50,12 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten
     try { daten.abgebrochen(d, { format: k, key: null }); } catch (e) { log(`Training: ${e.message}`); }
     log(`Training: ${k} ended without a result`);
   }
+
+  // Which of the hub's bots plays a name at this strength; above its limit the hub sends its stand-in instead.
+  const botBei = (staerke) => (name) => {
+    if (!playerBots || typeof playerBots.playerStrength !== 'function') return name;
+    try { return (playerBots.playerStrength({ name }, staerke) || {}).id; } catch { return name; }
+  };
 
   // The players: the user on a custom club with team mates, opponents on a real club. Any players of the world will do,
   // their strength comes from the assessor.
@@ -82,20 +88,22 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten
       for (const pid of team(fx.awayId).lineup) spieler(pid)[ZIEL] = W.rating(b);
       for (const pid of team(fx.homeId).lineup) if (pid !== st.userPlayerId) spieler(pid)[ZIEL] = W.rating(ft.s);
       // Own teams, crests and bot names on the match's copies: no real club and no real pro in a training match.
-      // A cup match is against the drawn team, the rival (also in the cup) brings his own.
-      const heim = team(fx.homeId), gast = team(fx.awayId), eigen = art === 'rivale' ? art : art === 'cup' ? M.cupGegner(d.cup) : null;
-      const rivale = eigen === 'rivale' ? M.rivale(d).name : null;
-      const g = eigen ? { ...T.team(eigen), ...(rivale && { name: `Team ${rivale}` }) } : T.GEGNER[W.rangVon(b).t];
+      // A cup match is against the drawn team.
+      const heim = team(fx.homeId), gast = team(fx.awayId), eigen = art === 'cup' ? M.cupGegner(d.cup) : null;
+      const g = eigen ? T.team(eigen) : T.GEGNER[W.rangVon(b).t];
       Object.assign(heim, { name: T.HEIM.name, abbrev: T.HEIM.abbrev, logo: `custom:${T.wappenId(T.HEIM.k)}`, colors: T.HEIM.colors.slice() });
       Object.assign(gast, { name: g.name, abbrev: g.abbrev, logo: `custom:${T.wappenId(g.k)}`, colors: g.colors.slice() });
-      const bots = [...heim.lineup, ...gast.lineup].filter((pid) => pid !== st.userPlayerId), namen = T.botNamen(bots.length, fx.id);
-      bots.forEach((pid, i) => { spieler(pid).name = namen[i]; });
-      if (rivale) spieler(gast.lineup[0]).name = rivale;
+      // Other team mates and other opponents in every match, also after one without a result (the save below keeps them).
+      const mates = heim.lineup.filter((pid) => pid !== st.userPlayerId), bots = [...mates, ...gast.lineup], war = d.zuletzt || { mates: [], gegner: [] };
+      const mit = T.botNamen(mates.length, { zuletzt: war.mates, bot: botBei(W.rating(ft.s)), zufall });
+      const gegen = T.botNamen(gast.lineup.length, { zuletzt: war.gegner, vergeben: mit, bot: botBei(W.rating(b)), zufall });
+      bots.forEach((pid, i) => { spieler(pid).name = [...mit, ...gegen][i]; });
+      d.zuletzt = { mates: [...mit, ...war.mates].slice(0, 6), gegner: [...gegen, ...war.gegner].slice(0, 6) };
       // Each bot's title follows the tier it plays at.
       const titel = {};
-      bots.forEach((pid, i) => { const r = W.rangVon(gast.lineup.includes(pid) ? b : ft.s).t; titel[pid] = { t: r, text: rivale && pid === gast.lineup[0] ? 'Your rival' : T.botTitel(r, fx.id, i) }; });
+      bots.forEach((pid, i) => { const r = W.rangVon(gast.lineup.includes(pid) ? b : ft.s).t; titel[pid] = { t: r, text: T.botTitel(r, fx.id, i) }; });
       daten.speichern(d);
-      aktuell = { fixtureId: fx.id, format: tr.format, art, b, tore: [0, 0], titel }; // only once the store has it
+      aktuell = { fixtureId: fx.id, format: tr.format, art, gegner: eigen, b, tore: [0, 0], titel }; // only once the store has it
       log(`Training: ${tr.format}${art ? ` (${art})` : ''}, bots at ${W.rating(b)}, team mates at ${W.rating(ft.s)}`);
       return r;
     } catch (e) {
@@ -137,7 +145,7 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten
         const siege = Number.isFinite(fx.homeWins) && Number.isFinite(fx.awayWins) ? [fx.homeWins, fx.awayWins] : undefined;
         const sieg = siege ? siege[0] > siege[1] : a.tore[0] > a.tore[1];
         const b = daten.buchen(d, { format: a.format, b: a.b, tore: a.tore, sieg, bestOf: fx.bestOf || 1, spieler: res.players || [], key: null, fx: a.fixtureId, siege,
-          ...(a.art && { art: a.art, ohneRang: M.ohneRang(a.art) || undefined }),
+          ...(a.art && { art: a.art, ohneRang: M.ohneRang(a.art), gegner: a.gegner }),
           serie: { ich: a.ich, partien: a.partien, besteTore: a.besteTore, meisteTore: a.meisteTore } });
         log(`Training: ${a.format} ${a.tore.join(':')}, estimate ${b.vorher.toFixed(2)} -> ${b.nachher.toFixed(2)}`);
         sichern();

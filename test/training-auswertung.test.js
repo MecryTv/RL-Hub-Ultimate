@@ -49,7 +49,7 @@ test('the win streak goes over abandoned matches and ends at a loss; a series co
 
 test('badges: earned by the state of the store, each only once', () => {
   const t = (n) => new Date(2026, 11, 22, n).toISOString();
-  assert.deepEqual(A.ABZEICHEN, ['eingestuft', 'aufsteiger', 'zunull', 'hattrick', 'serie5', 'kapitaen', 'allrounder', 'torfest', 'knapp', 'hundert', 'pruefung', 'pokal', 'rivale', 'einheit', 'unterzahl', 'gegenalle']);
+  assert.deepEqual(A.ABZEICHEN, ['eingestuft', 'aufsteiger', 'zunull', 'hattrick', 'serie5', 'kapitaen', 'allrounder', 'torfest', 'knapp', 'hundert', 'pruefung', 'pokal', 'handicap', 'einheit', 'unterzahl', 'gegenalle']);
   assert.deepEqual(A.abzeichenNeu(stand([spiel(t(1), '1v1', [1, 2], { einstufung: true })], { '1v1': { ...platziert, aufstiege: 0 } })), ['eingestuft']);
   assert.deepEqual(A.abzeichenNeu(stand([spiel(t(1), '1v1', [3, 0], { me: { goals: 3 } })], { '1v1': { ...platziert, aufstiege: 0 } })), ['zunull', 'hattrick']);
   const knapp = (n) => stand(Array.from({ length: n }, (_, i) => spiel(t(i), '1v1', [3, 2])), { '1v1': { ...platziert, aufstiege: 0 } });
@@ -153,10 +153,10 @@ test('matches that leave the rank alone stay out of streak, figures and curve, b
   assert.equal(A.woche(d, new Date(2026, 11, 23)).spiele, 3);
 });
 
-test('four more badges: exam passed, cup won, rival beaten, session finished', () => {
+test('four more badges: exam passed, cup won, session finished, handicap won by two', () => {
   const t = new Date(2026, 11, 22).toISOString();
-  const leer = A.abzeichenNeu(stand([spiel(t, '1v1', [0, 4], { art: 'pruefung', ohneRang: true }), spiel(t, '1v1', [0, 4], { art: 'rivale' })]));
-  for (const k of ['pruefung', 'pokal', 'rivale', 'einheit']) assert.ok(!leer.includes(k), k);
-  const d = { ...stand([spiel(t, '1v1', [4, 1], { art: 'pruefung', ohneRang: true }), spiel(t, '1v1', [4, 1], { art: 'rivale' })]), pokale: [{ zeit: t, format: '1v1' }], tage: { '2026-12-22': { n: 4, s: 2, e: 1 } } };
-  for (const k of ['pruefung', 'pokal', 'rivale', 'einheit']) assert.ok(A.abzeichenNeu(d).includes(k), k);
+  const leer = A.abzeichenNeu(stand([spiel(t, '1v1', [0, 4], { art: 'pruefung', ohneRang: true }), spiel(t, '1v1', [3, 2], { art: 'handicap' })]));
+  for (const k of ['pruefung', 'pokal', 'einheit', 'handicap']) assert.ok(!leer.includes(k), k);
+  const d = { ...stand([spiel(t, '1v1', [4, 1], { art: 'pruefung', ohneRang: true }), spiel(t, '1v1', [3, 1], { art: 'handicap' })]), pokale: [{ zeit: t, format: '1v1' }], tage: { '2026-12-22': { n: 4, s: 2, e: 1 } } };
+  for (const k of ['pruefung', 'pokal', 'einheit', 'handicap']) assert.ok(A.abzeichenNeu(d).includes(k), k);
 });

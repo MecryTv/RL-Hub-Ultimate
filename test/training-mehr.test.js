@@ -1,5 +1,5 @@
 'use strict';
-// The rules of the special training matches (W-0025 to W-0028): rival, cup, session, weekly exam, earlier self, handicap.
+// The rules of the special training matches (W-0025 to W-0028): cup, session, weekly exam, earlier self, handicap.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const A = require('../addon/training-auswertung.js');
@@ -17,37 +17,17 @@ test('nothing opens before the placement in the format', () => {
   assert.equal(M.geht(stand(), '1v1', 'quatsch', JETZT), false);
 });
 
-test('the rival: one name for good, stronger with every loss, back after three other matches', () => {
-  const d = stand({ tage: { '2026-12-20': { n: 1, s: 1 }, '2026-12-22': { n: 1, s: 1 } } });
-  const r = M.rivale(d);
-  assert.ok(r.name && r.siege === 0 && r.niederlagen === 0 && r.serie === 0);
-  assert.equal(M.rivale({ ...d, tage: { ...d.tage, '2027-02-01': { n: 1, s: 0 } }, rivale: { siege: 4, niederlagen: 2, serie: 1 } }).name, r.name);
-  const mit = (serie) => M.stufe(stand({ rivale: { siege: 0, niederlagen: 0, serie } }), '1v1', 'rivale', JETZT);
-  assert.deepEqual([-5, -1, 0, 1, 3, 9].map((n) => Math.round(mit(n) * 10) / 10), [10, 10, 10.3, 10.6, 11.2, 11.2]);
-  assert.equal(M.rivaleNoch(stand()), 0, 'there from the start');
-  const nach = (n) => stand({ spiele: [...Array.from({ length: n }, () => spiel(am(24), [1, 0])), spiel(am(23), [1, 0], { art: 'rivale' })] });
-  assert.deepEqual([0, 1, 3, 8].map((n) => M.rivaleNoch(nach(n))), [3, 2, 0, 0]);
-  assert.equal(M.geht(nach(1), '1v1', 'rivale', JETZT), false);
-  assert.equal(M.geht(nach(3), '1v1', 'rivale', JETZT), true);
+test('no opponent comes back on purpose: there is no rival', () => {
+  assert.deepEqual(M.ARTEN, ['cup', 'einheit', 'pruefung', 'frueher', 'handicap']);
+  assert.equal(M.geht(stand(), '1v1', 'rivale', JETZT), false);
 });
 
-test('the rival record: wins and losses, the streak turns with each change', () => {
-  const d = stand();
-  const los = (tore) => { M.nachMatch(d, spiel(am(24), tore, { art: 'rivale' }), {}); return [d.rivale.siege, d.rivale.niederlagen, d.rivale.serie]; };
-  assert.deepEqual(los([2, 1]), [1, 0, 1]);
-  assert.deepEqual(los([3, 1]), [2, 0, 2]);
-  assert.deepEqual(los([0, 1]), [2, 1, -1]);
-  assert.deepEqual(los([0, 1]), [2, 2, -2]);
-  assert.deepEqual(los([1, 0]), [3, 2, 1]);
-});
-
-test('a new cup: eight different teams, the player first, the rival in the other half', () => {
+test('a new cup: eight different teams, the player first', () => {
   for (const x of [0, 0.3, 0.99]) {
     const c = M.cupNeu('1v1', () => x);
     assert.equal(c.runden[0].length, 8);
     assert.equal(new Set(c.runden[0]).size, 8);
     assert.equal(c.runden[0][0], 'ich');
-    assert.ok(c.runden[0].indexOf('rivale') >= 4);
     assert.equal(M.cupGegner(c), c.runden[0][1]);
   }
 });

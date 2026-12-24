@@ -55,7 +55,7 @@ function engineStandIn() {
     },
   };
 }
-function aufbau(t, { rl = { '1v1': { rl: 3, stufe: 0 } } } = {}) {
+function aufbau(t, { rl = { '1v1': { rl: 3, stufe: 0 } }, playerBots, zufall = () => 0.4 } = {}) {
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'rlhu-training-'));
   t.after(() => fs.rmSync(ordner, { recursive: true, force: true }));
   const daten = erstelle({ fs, path, datei: path.join(ordner, 'training.json'), jetzt: () => new Date('2026-12-21T18:00:00Z'), zufall: () => 0.4 });
@@ -65,7 +65,7 @@ function aufbau(t, { rl = { '1v1': { rl: 3, stufe: 0 } } } = {}) {
   const i18n = { sprache: 'de', getLanguage: () => i18n.sprache };
   // The hub's score line writes layout.json with one picture per bot tactic.
   const scorebug = { render: async (o) => { const lay = { matchId: String(o.spec.matchId), tactics: { w: 620, h: 84, gap: 10, files: { attacking: 'tactic-attacking.png' } } }; fs.writeFileSync(path.join(o.dir, 'layout.json'), JSON.stringify(lay)); return lay; } };
-  const t1 = aktivieren({ kickoff, engine, scorebug, titles: { keyOf: (n) => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '') }, i18n, worte, daten, fenster: { senden: (x) => gesendet.push(x) }, log: (m) => logs.push(m), jetzt: () => new Date('2026-12-21T18:00:00Z'), zufall: () => 0.4 });
+  const t1 = aktivieren({ kickoff, engine, scorebug, titles: { keyOf: (n) => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '') }, i18n, worte, daten, fenster: { senden: (x) => gesendet.push(x) }, playerBots, log: (m) => logs.push(m), jetzt: () => new Date('2026-12-21T18:00:00Z'), zufall });
   return { kickoff, engine, scorebug, i18n, ordner, daten, gesendet, logs, orig, kanal: t1, stand: () => daten.laden() };
 }
 const kickoffOpts = { home: 2, away: 3, lineups: { home: ['me', 21, 22], away: [31, 32, 33] }, me: { name: 'Ich', rating: 75 }, control: 'me', teamSize: 3, bestOf: 5 };
@@ -338,8 +338,8 @@ test('the goal banner shows our training title for training bots, the hub title 
 
 // ---- Special matches (W-0025 to W-0028) ----
 // A store with a placed 1v1 and 2v2 at 10; the window sends its requests as text.
-function mehr(t, dazu = {}) {
-  const a = aufbau(t, { rl: { '1v1': { rl: 3, stufe: 0 }, '2v2': { rl: 3, stufe: 0 }, '3v3': null } });
+function mehr(t, dazu = {}, mit) {
+  const a = aufbau(t, { ...mit, rl: { '1v1': { rl: 3, stufe: 0 }, '2v2': { rl: 3, stufe: 0 }, '3v3': null } });
   const d = a.daten.laden();
   for (const k of ['1v1', '2v2']) Object.assign(a.daten.format(d, k), { s: 10, u: 1, tests: 0, testErg: [true, false, true], spiele: 3 });
   Object.assign(d, dazu);
@@ -357,22 +357,45 @@ function mehr(t, dazu = {}) {
 }
 const step = (s) => W.rating(s);
 
-test('the rival plays with his own name, team and strength, and the duel goes into the record', (t) => {
-  const a = mehr(t), r = a.start('2v2', 'rivale'), M = require('../addon/training-mehr.js')(require('../addon/training-auswertung.js'));
-  const { name } = M.rivale(a.stand());
-  assert.equal(r.bots[0].name, name);
-  assert.ok(BOTNAMEN.includes(r.bots[1].name), 'his team mate is one of the usual bots');
-  assert.deepEqual([r.gast.name, r.gast.abbrev, r.gast.logo], [`Team ${name}`, 'RIV', `custom:${wappenId('rivale')}`]);
-  assert.equal(r.staerke, step(10.3));
-  assert.deepEqual(r.fx.rlhuTraining, { format: '2v2', art: 'rivale' });
-  const zeile = a.engine.matchTitleLines(r.st, r.gast.lineup).find((z) => z.startsWith(name.toLowerCase()));
-  assert.ok(zeile.endsWith('\tDein Rivale'), zeile);
-  r.ende([3, 1]);
-  const d = a.stand();
-  assert.deepEqual(d.rivale, { siege: 1, niederlagen: 0, serie: 1 });
-  assert.equal(d.spiele[0].art, 'rivale');
-  assert.ok(d.formate['2v2'].s > 10, 'the rank moves');
-  assert.equal(a.start('2v2', 'rivale').ok, false, 'he comes back after three other matches');
+// As in the hub: the name decides which bot plays, unless it cannot reach the strength. Here ten bots share all names.
+const botVon = ({ name }) => `bot${BOTNAMEN.indexOf(name) % 10}`;
+const BOTS = { playerStrength: (p, staerke) => (staerke > 100 ? null : { id: botVon(p) }) };
+const seiten = (r) => [r.fx.homeId, r.fx.awayId].map((tid) => r.st.teams.find((x) => x.id === tid).lineup.filter((x) => x !== r.st.userPlayerId).map((x) => r.st.players.find((p) => p.id === x)));
+
+test('other team mates and other opponents in every match: nobody from the last matches, nor the bot behind him', (t) => {
+  for (const [format, davor] of [['1v1', 6], ['2v2', 3], ['3v3', 2]]) {
+    let x = 7;
+    const zufall = () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 2 ** 32; };
+    const a = mehr(t, {}, { playerBots: BOTS, zufall }), war = [[], []], alle = [new Set(), new Set()];
+    for (let i = 0; i < 24; i++) {
+      const r = a.start(format, format !== '3v3' && i % 5 === 4 ? 'handicap' : undefined), zwei = seiten(r);
+      assert.equal(new Set(zwei.flat().map((p) => p.name)).size, zwei.flat().length, 'no name twice in a match');
+      zwei.forEach((bots, s) => {
+        const jetzt = bots.map(botVon), letzte = war[s].slice(-davor).flat();
+        assert.ok(bots.every((p) => BOTNAMEN.includes(p.name)));
+        assert.equal(new Set(jetzt).size, jetzt.length);
+        assert.ok(!jetzt.some((x) => letzte.includes(x)), `${format} ${i}: ${jetzt} after ${letzte}`);
+        war[s].push(jetzt);
+        jetzt.forEach((x) => alle[s].add(x));
+      });
+      if (i % 3) r.ende([2, 1]); // every third match ends without a result
+    }
+    assert.deepEqual(alle.map((x) => x.size), [format === '1v1' ? 0 : 10, 10], `${format}: all of them take their turn`);
+    assert.ok(Object.values(a.stand().zuletzt).every((x) => x.length <= 6));
+  }
+});
+
+test('without the hub list of bots the names alone change', (t) => {
+  for (const playerBots of [null, { playerStrength: () => null }, { playerStrength: () => { throw new Error('broken'); } }]) {
+    const a = mehr(t, {}, { playerBots });
+    let davor = [[], []];
+    for (let i = 0; i < 8; i++) {
+      const namen = seiten(a.start('2v2')).map((bots) => bots.map((p) => p.name));
+      assert.equal(new Set(namen.flat()).size, 3);
+      namen.forEach((x, s) => assert.ok(!x.some((n) => davor[s].includes(n))));
+      davor = namen;
+    }
+  }
 });
 
 test('a cup from the window: a Bo3 against the drawn team, the next round after a win, the same round again after no result', (t) => {
@@ -391,6 +414,7 @@ test('a cup from the window: a Bo3 against the drawn team, the next round after 
   const d = a.stand();
   assert.equal(d.cup.runden.length, 2);
   assert.deepEqual(d.cup.ergebnisse[0][0], [2, 1], 'games, not goals');
+  assert.equal(d.spiele[0].gegner, gegner, 'the list knows the team');
   assert.equal(a.start('1v1', 'cup').staerke, step(d.formate['1v1'].s + 0.2));
 });
 

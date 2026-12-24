@@ -26,7 +26,7 @@ const SYMBOL = [
   // Icon: a crown
   '<path d="M12 36 L32 54 L50 22 L68 54 L88 36 L79 76 L21 76 Z"/><rect x="21" y="80" width="58" height="10" rx="2"/><circle cx="12" cy="31" r="6.5"/><circle cx="50" cy="16" r="6.5"/><circle cx="88" cy="31" r="6.5"/>',
 ];
-// The symbols of the cup teams and the rival (keys of TEAMS in training-werte.js).
+// The symbols of the cup teams (keys of TEAMS in training-werte.js).
 const TEAM = {
   kegel: `<path d="M44 12 L56 12 L74 72 L26 72 Z"/><rect x="12" y="72" width="76" height="13" rx="3"/><path d="M58 6 L43 34 L56 42 L40 74" fill="none" stroke="${D}" stroke-width="6" stroke-linejoin="round"/>`,
   boost: `<path d="M52 4 C58 26 82 38 78 66 C75 85 62 95 50 95 C38 95 25 85 22 66 C20 48 32 42 34 26 C43 32 46 40 45 48 C54 38 56 22 52 4 Z"/><path d="M51 56 C55 66 63 70 62 80 C61 88 55 91 50 91 C45 91 39 88 38 80 C37 71 47 68 51 56 Z" fill="${D}" opacity=".7"/>`,
@@ -34,7 +34,7 @@ const TEAM = {
   verlaengerung: `<path d="M20 8 L80 8 L80 20 C80 38 59 43 59 50 C59 57 80 62 80 80 L80 92 L20 92 L20 80 C20 62 41 57 41 50 C41 43 20 38 20 20 Z"/><path d="M33 22 L67 22 C65 32 54 36 50 42 C46 36 35 32 33 22 Z M50 62 C56 68 66 72 67 82 L33 82 C34 72 44 68 50 62 Z" fill="${D}" opacity=".7"/>`,
   latte: `<path d="M8 86 L8 26 L92 26 L92 86 L80 86 L80 38 L20 38 L20 86 Z"/><path d="M34 40 V84 M50 40 V84 M66 40 V84 M22 54 H78 M22 70 H78" ${LINIE} stroke-width="3" opacity=".6"/><circle cx="60" cy="20" r="17" fill="${D}"/><circle cx="60" cy="20" r="13"/>`,
   mitte: `<circle cx="50" cy="50" r="31" ${LINIE} stroke-width="9"/><path d="M50 4 V96" ${LINIE} stroke-width="8"/><circle cx="50" cy="50" r="12"/>`,
-  rivale: '<path d="M60 2 L16 57 L43 57 L34 98 L84 38 L55 38 Z"/>',
+  wand: '<path d="M8 12 H47 V34 H8 Z M53 12 H92 V34 H53 Z M8 39 H26 V61 H8 Z M32 39 H68 V61 H32 Z M74 39 H92 V61 H74 Z M8 66 H47 V88 H8 Z M53 66 H92 V88 H53 Z"/>',
 };
 const SCHILD = 'M50 1 L91 11 L91 52 C91 76 71 91 50 99 C29 91 9 76 9 52 L9 11 Z';
 const CHEVRON = (i) => `M${33 + i * 12.5} 112 l5 -6 l5 6 l0 5 l-5 -6 l-5 6 z`;
@@ -63,7 +63,7 @@ function emblem(t, s, farbe, groesse = 64) {
     + (t === 7 ? '' : [0, 1, 2].map((i) => `<path data-teil="stufe" d="${CHEVRON(i)}" ${i <= s ? `fill="${rand}"` : 'fill="#8b94a1" opacity=".45"'}/>`).join(''));
   return wappen(farbe, groesse, SYMBOL[t], hinten, vorn);
 }
-// A cup team or the rival: the same shield without stages.
+// A cup team: the same shield without stages.
 const teamwappen = (k, farbe, groesse = 64) => wappen(farbe, groesse, TEAM[k]);
 
 // Not placed yet: the shield as a dashed outline with a question mark, in the text colour.

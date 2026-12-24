@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const { RAENGE, TEAMS } = require('./training-werte.js');
 
 const GEGNER = RAENGE.map((r) => ({ k: r.k, name: r.team, abbrev: r.kurz, colors: [r.farbe[0], r.farbe[1]] }));
-const team = (k) => ({ k, name: TEAMS[k].name, abbrev: TEAMS[k].kurz, colors: TEAMS[k].farbe }); // a cup team or the rival's
+const team = (k) => ({ k, name: TEAMS[k].name, abbrev: TEAMS[k].kurz, colors: TEAMS[k].farbe }); // a cup team
 const HEIM = { k: 'heim', name: 'Ultimate Training', abbrev: 'UTR', colors: ['#2d3540', '#e8343f'] };
 
 // The bots' titles in the game, three per rank. The game picks a title's look by its id, so each rank borrows the id of a
@@ -16,18 +16,26 @@ const TITEL_ID = ['RLCS_2026_Challenger', 'RLCS_2026_Challenger', 'RLCS_2026_Cha
 // The i-th bot of a match at tier t; three bots of one tier get three different titles.
 const botTitel = (t, seed, i) => TITEL[t][((Math.abs(Number(seed)) || 0) + i) % 3];
 
-// Invented player names for the bots, none of them a real pro.
+// Invented player names for the bots, none of them a real pro. The hub picks the bot that plays a player by his name, and
+// it has ten with a way of playing of their own: these are three names for each of them (hub 0.2.0-beta.38).
 const BOTNAMEN = ['Blitzrad', 'Nimbus', 'Torque', 'Vapor', 'Kestrel', 'Ember', 'Glider', 'Ripcord', 'Zephyr', 'Quillon', 'Rallye',
-  'Sprocket', 'Haloed', 'Dunerun', 'Cobalt', 'Wraithe', 'Pinwheel', 'Lumen', 'Brisk', 'Tarmac'];
+  'Sprocket', 'Haloed', 'Cobalt', 'Wraithe', 'Pinwheel', 'Lumen', 'Brisk', 'Tarmac', 'Pebble', 'Fennel', 'Onyx', 'Tundra',
+  'Heron', 'Thistle', 'Quartz', 'Umber', 'Bramble', 'Rook', 'Drift'];
 
-// The same match always gets the same names (seed: the fixture id); a small LCG is plenty for picking names.
-function botNamen(n, seed) {
-  const liste = [...BOTNAMEN];
-  let x = (Number(seed) || 1) >>> 0;
-  const raus = [];
-  for (let i = 0; i < n && liste.length; i++) {
-    x = (Math.imul(x, 1664525) + 1013904223) >>> 0;
-    raus.push(liste.splice(x % liste.length, 1)[0]);
+// Names for one side of a match, so that the player has to adjust every time: each comes from the bot that has not
+// played for the longest time. zuletzt: the side's last names, newest first; vergeben: names already in this match;
+// bot: which bot plays a name.
+function botNamen(n, { zuletzt = [], vergeben = [], bot = (name) => name, zufall = Math.random } = {}) {
+  const war = [...zuletzt], raus = [];
+  const aelteste = (liste, was) => {
+    const her = (x) => { const i = war.findIndex((y) => was(y) === was(x)); return i < 0 ? Infinity : i; };
+    const max = Math.max(...liste.map(her));
+    return liste.filter((x) => her(x) === max);
+  };
+  for (let i = 0; i < n; i++) {
+    const frei = aelteste(aelteste(BOTNAMEN.filter((x) => !vergeben.includes(x) && !raus.includes(x)), bot), (x) => x);
+    raus.push(frei[Math.floor(zufall() * frei.length)]);
+    war.unshift(raus.at(-1));
   }
   return raus;
 }

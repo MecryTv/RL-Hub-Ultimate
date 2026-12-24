@@ -15,13 +15,23 @@ test('one opponent team per rank, with its own name, short name and the rank col
   assert.deepEqual({ name: HEIM.name, abbrev: HEIM.abbrev }, { name: 'Ultimate Training', abbrev: 'UTR' });
 });
 
-test('bot names: invented, unique, picked the same way for the same match', () => {
-  assert.ok(BOTNAMEN.length >= 12);
-  assert.equal(new Set(BOTNAMEN).size, BOTNAMEN.length);
-  const a = botNamen(5, 42);
-  assert.equal(a.length, 5); assert.equal(new Set(a).size, 5);
-  assert.deepEqual(botNamen(5, 42), a);
+test('bot names: invented, unique, none of the last ones and none already in the match', () => {
+  assert.equal(BOTNAMEN.length, 30);
+  assert.equal(new Set(BOTNAMEN).size, 30);
+  const a = botNamen(5), b = botNamen(3, { zuletzt: BOTNAMEN.slice(0, 6), vergeben: BOTNAMEN.slice(6, 9) });
+  assert.equal(new Set(a).size, 5);
   assert.ok(a.every((n) => BOTNAMEN.includes(n)));
+  assert.ok(b.every((n) => BOTNAMEN.indexOf(n) >= 9));
+});
+
+test('bot names: the bot that has not played for the longest time comes next', () => {
+  const bot = (n) => BOTNAMEN.indexOf(n) % 3, [x, y, z, x2] = BOTNAMEN;
+  for (let i = 0; i < 20; i++) {
+    assert.equal(bot(botNamen(1, { zuletzt: [y, x], bot })[0]), 2, 'one that has not played yet');
+    assert.equal(bot(botNamen(1, { zuletzt: [y, x2, z, x], bot })[0]), 2, 'x played again, so z is the oldest');
+    assert.deepEqual(botNamen(3, { zuletzt: [z, y, x], bot }).map(bot), [0, 1, 2], 'three different ones in a side');
+    assert.ok(!BOTNAMEN.slice(0, 6).includes(botNamen(1, { zuletzt: BOTNAMEN.slice(0, 6), bot: () => 'same' })[0]), 'one bot for all: the names still change');
+  }
 });
 
 test('crest ids are what the hub accepts for its own art: 20 hex digits, one per crest', () => {
@@ -59,12 +69,11 @@ test('bot titles: three per rank, short, translated, the same for the same match
   assert.equal(new Set([0, 1, 2].map((i) => botTitel(2, 7, i))).size, 3, 'three bots of a tier get three titles');
 });
 
-test('the cup teams and the rival: own names, short names and crests, the rival never shares a name with a bot', () => {
+test('the cup teams: own names, short names and crests, all of them play in every cup', () => {
   const alle = [HEIM, ...GEGNER, ...Object.values(TEAMS)], M = require('../addon/training-mehr.js')(require('../addon/training-auswertung.js'));
   assert.equal(Object.keys(TEAMS).length, 7);
   assert.equal(new Set(alle.map((x) => x.abbrev || x.kurz)).size, 16);
   assert.equal(new Set(alle.map((x) => x.name)).size, 16);
   assert.equal(new Set(['heim', ...GEGNER.map((g) => g.k), ...Object.keys(TEAMS)].map(wappenId)).size, 16);
-  assert.deepEqual(M.cupNeu('1v1').runden[0].slice().sort(), ['ich', ...Object.keys(TEAMS)].sort());
-  for (let i = 0; i < 40; i++) assert.ok(!BOTNAMEN.includes(M.rivale({ tage: { [`2026-12-${10 + (i % 20)}`]: { n: 1 } } }).name));
+  assert.deepEqual(M.cupNeu('2v2').runden[0].slice().sort(), ['ich', ...Object.keys(TEAMS)].sort());
 });

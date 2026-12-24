@@ -1,8 +1,8 @@
 ({ h, t, zahl, svg, W, A, emblem, hilfe }) => {
   // The training menu's Performance and Ranks pages (W-0023). The menu (training-fenster.js) hands over its drawing helpers.
-  const { wappen, grafik, fragezeichen, rangName, bis, balken, ikon, iso, ABZ, testmatch, platziert, ART, rlNamen } = hilfe;
+  const { wappen, grafik, fragezeichen, rangName, bis, balken, ikon, iso, ABZ, testmatch, platziert, ART, rlNamen, gegnerVon, artName } = hilfe;
   const GLEICH = ['1v1', '2v2', '3v3'], STUFE = ['I', 'II', 'III'];
-  const ZEICHEN = { eingestuft: '✓', aufsteiger: '↑', zunull: '0', hattrick: '3', serie5: '5', kapitaen: '★', allrounder: '3×', torfest: '10', knapp: '1', hundert: '100', pruefung: '10′', pokal: '♛', rivale: 'VS', einheit: '4/4', unterzahl: '1:2', gegenalle: '1:3' };
+  const ZEICHEN = { eingestuft: '✓', aufsteiger: '↑', zunull: '0', hattrick: '3', serie5: '5', kapitaen: '★', allrounder: '3×', torfest: '10', knapp: '1', hundert: '100', pruefung: '10′', pokal: '♛', handicap: '+2', einheit: '4/4', unterzahl: '1:2', gegenalle: '1:3' };
   const gespielt = (daten, tab) => A.gespielt(daten).filter((e) => tab === 'alle' || e.format === tab);
   const prozent = (x) => (x == null ? '–' : `${zahl(Math.round(x * 100))} %`);
   const eins = (x) => (x == null ? '–' : zahl(Math.round(x * 10) / 10));
@@ -61,10 +61,10 @@
   function spiele(daten, tab) {
     const liste = gespielt(daten, tab).slice(0, 8);
     const zeile = (e) => {
-      const sieg = A.gewonnen(e), r = W.rangVon(e.b), ich = (e.spieler || []).find((p) => p && p.me) || {}, diff = Math.round((e.nachher - e.vorher) * 100);
-      return h('tr', null, h('td', null, h('b', null, e.format)), h(`td.${sieg ? 'gut' : 'schlecht'}`, null, h('b', null, `${zahl(e.tore[0])} : ${zahl(e.tore[1])}`)),
-        h('td', null, h('span.mini', null, wappen(e.b, 24)), `${W.RAENGE[r.t].team} · ${rangName(e.b)}`),
-        e.test ? h('td', null, '–') : h(`td.${diff >= 0 ? 'gut' : 'schlecht'}`, null, h('b', null, diff >= 0 ? `+${zahl(diff)}` : `−${zahl(-diff)}`)),
+      const sieg = A.gewonnen(e), g = gegnerVon(e, 24), ich = (e.spieler || []).find((p) => p && p.me) || {}, diff = Math.round((e.nachher - e.vorher) * 100);
+      return h('tr', null, h('td', null, h('b', null, e.format), artName(e)), h(`td.${sieg ? 'gut' : 'schlecht'}`, null, h('b', null, `${zahl(e.tore[0])} : ${zahl(e.tore[1])}`)),
+        h('td', null, h('span.mini', null, g.bild), `${g.name} · ${rangName(e.b)}`),
+        e.test || e.ohneRang ? h('td', null, '–') : h(`td.${diff >= 0 ? 'gut' : 'schlecht'}`, null, h('b', null, diff >= 0 ? `+${zahl(diff)}` : `−${zahl(-diff)}`)),
         h('td', null, zahl(ich.goals || 0)), h('td', null, zahl(ich.saves || 0)));
     };
     return h('div.p.spiele', null, h('div.h2', null, t('Last matches')), liste.length ? h('table', null,

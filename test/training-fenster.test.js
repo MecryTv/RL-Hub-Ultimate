@@ -318,3 +318,144 @@ test('final #11: a broken entry never breaks the hub\'s render, the error is log
   assert.doesNotThrow(() => x.w.render());
   assert.equal(fehler.length, 1);
 });
+
+// ---- Challenges and calendar (W-0025 to W-0029) ----
+const W_ = require('../addon/training-werte.js'), A_ = require('../addon/training-auswertung.js'), M_ = require('../addon/training-mehr.js')(A_);
+const heute = new Date(), vorTagen = (n) => new Date(heute.getFullYear(), heute.getMonth(), heute.getDate() - n, 12);
+const eintrag = (rest) => ({ zeit: new Date().toISOString(), format: '1v1', tore: [3, 1], sieg: true, bestOf: 1, b: 11.7, vorher: 11.39, nachher: 11.78, test: false, spieler: ich(3), key: null, ...rest });
+const inMehr = (daten = STAND, o) => { const x = imMenue(daten, o); x.knopf('Herausforderungen').klick(); return x; };
+const karte_ = (x, k) => x.app.alle().find((e) => e.className.includes(`rlhu-t-mk-${k}`));
+const inKarte = (el, text) => el.alle().find((e) => e.tag === 'button' && e.textContent.trim() === text);
+const gleich = (a, b) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b);
+
+test('challenges: five cards for a placed format, the others cannot be chosen; without a placement a way to the test matches', () => {
+  const x = inMehr();
+  assert.equal(x.klasse('mk').length, 5);
+  assert.ok(x.knopf('1v1', 'tab') && !x.knopf('2v2', 'tab'), 'only the placed format is a button');
+  const leer = inMehr({ ...STAND, formate: { ...STAND.formate, '1v1': offen(12) } });
+  assert.equal(leer.klasse('mk').length, 0);
+  assert.match(leer.app.textContent, /Testmatches/);
+  leer.knopf('Zu den Testmatches').klick();
+  assert.equal(leer.klasse('detail').length, 1);
+});
+
+test('the cup: starting one asks the main process, the bracket shows eight teams and plays the round, giving up asks first', async () => {
+  const x = inMehr();
+  inKarte(karte_(x, 'cup'), 'Cup starten').klick();
+  gleich(x.gesendet().at(-1), { art: 'cup', format: '1v1' });
+  const cup = M_.cupNeu('1v1', () => 0.4), d = { ...STAND, cup, pokale: [{ zeit: '2026-12-20T18:00:00Z', format: '1v1' }] };
+  x.w.__rlhuTraining(d);
+  assert.equal(x.klasse('bt').filter((e) => !e.className.includes('rlhu-t-frei')).length, 8);
+  assert.match(x.app.textContent, new RegExp(W_.TEAMS[M_.cupGegner(cup)].name));
+  x.knopf('Viertelfinale spielen').klick();
+  await pause();
+  assert.equal(x.gestartet[0].rlhuTraining.art, 'cup');
+  const y = inMehr(d);
+  inKarte(karte_(y, 'cup'), 'Zum Turnierbaum').klick();
+  const n = y.gesendet().length;
+  y.knopf('Cup aufgeben').klick();
+  assert.equal(y.gesendet().length, n);
+  y.knopf('Ja, aufgeben').klick();
+  gleich(y.gesendet().at(-1), { art: 'cupEnde' });
+});
+
+test('Esc on the cup page goes back to the challenges first', () => {
+  const x = inMehr({ ...STAND, cup: M_.cupNeu('1v1', () => 0.4) });
+  inKarte(karte_(x, 'cup'), 'Zum Turnierbaum').klick();
+  assert.equal(x.klasse('mk').length, 0);
+  x.taste('Escape');
+  assert.equal(x.klasse('mk').length, 5);
+});
+
+test('a session: choose the focus, play the four steps, read the evaluation', async () => {
+  const x = inMehr();
+  inKarte(karte_(x, 'einheit'), 'Einheit planen').klick();
+  assert.equal(x.klasse('schritt').length, 4);
+  assert.ok(!x.knoepfe().some((b) => /Zusammenspiel/.test(b.textContent)), 'no teamplay in 1v1');
+  x.knoepfe().find((b) => /Abschluss/.test(b.textContent)).klick();
+  x.knopf('Einheit starten').klick();
+  gleich(x.gesendet().at(-1), { art: 'einheit', format: '1v1', schwerpunkt: 'abschluss' });
+  const s = (rest) => ({ tore: [3, 1], sieg: true, vorher: 11, nachher: 11.2, tor: 3, paraden: 1, ...rest });
+  x.w.__rlhuTraining({ ...STAND, einheit: { format: '1v1', schwerpunkt: 'abschluss', spiele: [s(), s({ ziel: true })], fertig: false } });
+  x.knopf('Match 3 spielen').klick();
+  await pause();
+  assert.equal(x.gestartet[0].rlhuTraining.art, 'einheit');
+  const y = inMehr({ ...STAND, einheit: { format: '1v1', schwerpunkt: 'abschluss', spiele: [s(), s({ ziel: true }), s({ ziel: false, tore: [1, 2], sieg: false, vorher: 11.2, nachher: 11.1 }), s({ vorher: 11.1, nachher: 11.3 })], fertig: true } });
+  inKarte(karte_(y, 'einheit'), 'Zur Auswertung').klick();
+  const text = y.app.textContent;
+  assert.match(text, /1 von 2/);
+  assert.match(text, /\+30/, 'from 11 to 11.3');
+  y.knopf('Nächste Einheit planen').klick();
+  assert.ok(y.knopf('Einheit starten'));
+});
+
+test('exam, earlier self and handicap: open or closed with the reason', async () => {
+  const zeit = heute.toISOString();
+  const x = inMehr({ ...STAND, spiele: [eintrag({ zeit, art: 'pruefung', ohneRang: true, nachher: 11.39 }), ...STAND.spiele], tage: { [A_.tag(vorTagen(2))]: { n: 1, s: 1, r: { '1v1': 11 } } } });
+  assert.match(karte_(x, 'pruefung').textContent, /bestanden/);
+  assert.equal(karte_(x, 'pruefung').alle().filter((e) => e.tag === 'button').length, 0);
+  assert.match(karte_(x, 'frueher').textContent, /Ab /);
+  inKarte(karte_(x, 'handicap'), 'Match spielen').klick();
+  await pause();
+  assert.equal(x.gestartet[0].rlhuTraining.art, 'handicap');
+  const y = inMehr({ ...STAND, spiele: [], tage: { [A_.tag(vorTagen(9))]: { n: 1, s: 1, r: { '1v1': 8.5 } } } });
+  assert.match(karte_(y, 'frueher').textContent, /vor 9 Tagen/);
+  assert.match(karte_(y, 'frueher').textContent, /Talent III/);
+  inKarte(karte_(y, 'pruefung'), 'Prüfung spielen').klick();
+  await pause();
+  assert.equal(y.gestartet[0].rlhuTraining.art, 'pruefung');
+});
+
+test('after a special match: its own result and the next step', async () => {
+  const nach = (rest, dazu) => nachMatch(mitFx({ ...STAND, spiele: [eintrag(rest), ...STAND.spiele], ...dazu }), { id: 77, kickoff: true, rlhuTraining: { format: '1v1', art: rest.art }, played: true });
+  const cup = M_.cupNeu('1v1', () => 0.4), davor = M_.cupGegner(cup), d = { cup, formate: {}, spiele: [] };
+  M_.nachMatch(d, eintrag({ art: 'cup' }), { zufall: () => 0.4 });
+  const c = nach({ art: 'cup', gegner: davor, bestOf: 3 }, { cup });
+  assert.match(c.klasse('ergebnis')[0].textContent, new RegExp(W_.TEAMS[davor].name));
+  c.knopf('Halbfinale spielen').klick();
+  await pause();
+  assert.equal(c.gestartet[0].rlhuTraining.art, 'cup');
+  const p = nach({ art: 'pruefung', ohneRang: true, tore: [1, 4], sieg: false, nachher: 11.39 }, {});
+  assert.match(p.app.textContent, /Prüfung nicht bestanden/);
+  assert.match(p.app.textContent, /Dein Rang bleibt/);
+  assert.ok(!/[+−]\d/.test(p.klasse('p')[0].textContent), 'no points');
+  const h = nach({ art: 'handicap', tore: [2, 1] }, {});
+  assert.match(h.app.textContent, /Handicap verpasst/);
+  h.knopf('Zu den Herausforderungen').klick();
+  await pause();
+  assert.equal(h.klasse('mk').length, 5);
+});
+
+test('the lists name the kind of a match and show no points where the rank stayed', () => {
+  const x = imMenue({ ...STAND, spiele: [eintrag({ art: 'pruefung', ohneRang: true, nachher: 11.39 }), ...STAND.spiele] });
+  const zeile = x.klasse('lm')[0].alle().filter((e) => e.tag === 'tr')[1];
+  assert.match(zeile.textContent, /Wochenprüfung/);
+  assert.ok(!/Stammspieler III/.test(zeile.kinder.at(-1).textContent));
+});
+
+test('the calendar: this month with its training days, streak and review; back to the first month, not into the future', () => {
+  const tage = { [A_.tag(vorTagen(0))]: { n: 2, s: 1, r: { '1v1': 11.4 }, e: 1 }, [A_.tag(vorTagen(1))]: { n: 1, s: 1, r: { '1v1': 11 } }, [A_.tag(new Date(heute.getFullYear(), heute.getMonth() - 1, 1))]: { n: 5, s: 5, r: { '1v1': 10 } } };
+  const x = imMenue({ ...STAND, tage });
+  x.knopf('Kalender').klick();
+  const n = new Date(heute.getFullYear(), heute.getMonth() + 1, 0).getDate();
+  assert.equal(x.klasse('tag').length, n);
+  assert.equal(x.klasse('heute').length, 1);
+  assert.match(x.klasse('tagserie')[0].textContent, /2/);
+  const pfeil = (richtung) => x.app.alle().find((e) => e.attr['data-monat'] === richtung);
+  assert.equal(pfeil('vor').attr.disabled, '');
+  pfeil('zurueck').klick();
+  assert.match(x.klasse('kal-r')[0].textContent, /5/);
+  assert.equal(pfeil('zurueck').attr.disabled, '', 'nothing before the first month');
+  pfeil('vor').klick();
+  assert.equal(x.klasse('heute').length, 1);
+});
+
+test('the new pages open in every language without an error', () => {
+  for (const sprache of ['en', 'es', 'pt', 'fr', 'ar']) {
+    const x = imMenue({ ...STAND, cup: M_.cupNeu('1v1'), einheit: M_.einheitNeu('1v1', 'abwehr') }, { sprache }), rail = () => x.klasse('ri');
+    rail()[1].klick();
+    assert.equal(x.klasse('mk').length, 5, sprache);
+    rail()[3].klick();
+    assert.ok(x.klasse('tag').length >= 28, sprache);
+  }
+});

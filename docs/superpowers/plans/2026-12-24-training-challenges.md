@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
+> **Changed on 2026-12-24, after Task 4:** the user dropped the rival. Every match brings other team mates and opponents instead, see the spec. What this plan says about the rival (`rivale`, `rivaleNoch`, the badge, the seventh crest) no longer holds; the badge is now `handicap`, the crest `wand` (Wall Riders).
+
 **Goal:** Rival, cup, session, weekly exam, earlier self, handicap and a calendar in the training mode (W-0025 to W-0029).
 
 **Architecture:** One new pure module holds the rules of all six kinds; the main process asks it for the opponents' strength when a match is made and hands it the result when one is booked. The window draws from the same store and module. No new way into the hub: every match still goes through `kickoffStart({ rlhuTraining })`.

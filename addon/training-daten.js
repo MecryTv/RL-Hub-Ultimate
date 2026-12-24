@@ -8,7 +8,7 @@ const LEER = () => ({ v: 1, rl: {}, formate: {}, spiele: [] });
 const MAX_SPIELE = 100, MAX_AUFNAHMEN = 20;
 const objekt = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 // The parts that came after the first version. One of the wrong shape is dropped, the rest of the store stays.
-const TEILE = { tage: objekt, rivale: objekt, abzeichen: objekt, pokale: Array.isArray, cup: (x) => objekt(x) && Array.isArray(x.runden) && x.runden.every(Array.isArray), einheit: (x) => objekt(x) && Array.isArray(x.spiele) };
+const TEILE = { tage: objekt, zuletzt: (x) => objekt(x) && ['mates', 'gegner'].every((s) => Array.isArray(x[s])), abzeichen: objekt, pokale: Array.isArray, cup: (x) => objekt(x) && Array.isArray(x.runden) && x.runden.every(Array.isArray), einheit: (x) => objekt(x) && Array.isArray(x.spiele) };
 
 function erstelle({ fs, path, datei, jetzt = () => new Date(), zufall = Math.random }) {
   function laden() {
@@ -63,13 +63,14 @@ function erstelle({ fs, path, datei, jetzt = () => new Date(), zufall = Math.ran
   const eintragen = (d, eintrag) => { d.spiele = [eintrag, ...d.spiele].slice(0, MAX_SPIELE); };
 
   // sieg: whether the player won the series (by games); without it, the goals of a single game decide.
-  // art: the kind of match (training-mehr.js), ohneRang: the format stays as it is, siege: games won and lost in the series.
-  function buchen(d, { format: k, b, tore, sieg = tore[0] > tore[1], bestOf = 1, spieler, key, fx, serie, art, ohneRang, siege }) {
+  // art: the kind of match (training-mehr.js), ohneRang: the format stays as it is, gegner: a team of its own
+  // (cup), siege: games won and lost in the series.
+  function buchen(d, { format: k, b, tore, sieg = tore[0] > tore[1], bestOf = 1, spieler, key, fx, serie, art, ohneRang, gegner, siege }) {
     const f = format(d, k);
     const { auf, ab, ...n } = ohneRang ? f : W.lernen(f, { b, sieg, tordiff: tore[0] - tore[1] });
     const einstufung = f.tests > 0 && n.tests === 0, zeit = jetzt().toISOString();
     if (!ohneRang) d.formate[k] = { ...n, spiele: f.spiele + 1, siege: f.siege + (sieg ? 1 : 0), letzte: [sieg, ...f.letzte].slice(0, 5), best: Math.max(f.best, n.s), aufstiege: f.aufstiege + (auf ? 1 : 0) };
-    const e = { zeit, format: k, tore, sieg, bestOf, b, vorher: f.s, nachher: n.s, test: f.tests > 0, einstufung, spieler, key, ...(art && { art }), ...(ohneRang && { ohneRang }), ...(fx != null && { fx }), ...(serie && serie.ich && serie) };
+    const e = { zeit, format: k, tore, sieg, bestOf, b, vorher: f.s, nachher: n.s, test: f.tests > 0, einstufung, spieler, key, ...(art && { art }), ...(ohneRang && { ohneRang }), ...(gegner && { gegner }), ...(fx != null && { fx }), ...(serie && serie.ich && serie) };
     eintragen(d, e);
     A.tagDazu(d.tage ||= {}, e);
     M.nachMatch(d, e, { partien: siege, zufall });

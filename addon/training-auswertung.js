@@ -104,7 +104,7 @@ function wochenziele(d, jetzt) {
 }
 
 // Sixteen badges, each earned by the state of the store; the last two wait for the uneven formats.
-const ABZEICHEN = ['eingestuft', 'aufsteiger', 'zunull', 'hattrick', 'serie5', 'kapitaen', 'allrounder', 'torfest', 'knapp', 'hundert', 'pruefung', 'pokal', 'rivale', 'einheit', 'unterzahl', 'gegenalle'];
+const ABZEICHEN = ['eingestuft', 'aufsteiger', 'zunull', 'hattrick', 'serie5', 'kapitaen', 'allrounder', 'torfest', 'knapp', 'hundert', 'pruefung', 'pokal', 'handicap', 'einheit', 'unterzahl', 'gegenalle'];
 const formate = (d) => Object.values(d.formate || {});
 const BEDINGUNG = {
   eingestuft: (d, g) => g.some((e) => e.einstufung),
@@ -119,7 +119,7 @@ const BEDINGUNG = {
   hundert: (d) => formate(d).reduce((n, f) => n + (f.spiele || 0), 0) >= 100,
   pruefung: (d, g) => g.some((e) => e.art === 'pruefung' && gewonnen(e)),
   pokal: (d) => (d.pokale || []).length > 0,
-  rivale: (d, g) => g.some((e) => e.art === 'rivale' && gewonnen(e)),
+  handicap: (d, g) => g.some((e) => e.art === 'handicap' && e.tore[0] - e.tore[1] >= 2),
   einheit: (d) => Object.values(d.tage || {}).some((x) => x.e),
   unterzahl: (d, g) => g.some((e) => e.format === '1v2' && gewonnen(e)),
   gegenalle: (d, g) => g.some((e) => e.format === '1v3' && gewonnen(e)),

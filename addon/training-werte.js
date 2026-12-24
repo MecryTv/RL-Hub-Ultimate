@@ -14,12 +14,12 @@ const RAENGE = [
   { k: 'pro', name: 'Professional', farbe: ['#ff6fb2', '#9c1258'], team: 'Pro Circuit', kurz: 'PRO', titel: ['Head Coach', 'Sparring Pro', 'Benchmark'] },
   { k: 'icon', name: 'Icon', farbe: ['#ffe28a', '#b07a08'], team: 'Icon Society', kurz: 'ICN', titel: ['Final Exam', 'Training Legend', 'The Last Drill'] },
 ];
-// The teams of the training cup and the rival's (W-0025, W-0026). The rival's team carries his own name in a match.
+// The teams of the training cup (W-0026).
 const TEAMS = {
   kegel: { name: 'Cone Crushers', kurz: 'CCR', farbe: ['#ffb84d', '#a34a00'] }, boost: { name: 'Boost Bandits', kurz: 'BBA', farbe: ['#ffe14f', '#b98300'] },
   nacht: { name: 'Night Shift', kurz: 'NSH', farbe: ['#9aa5ff', '#2b2f8f'] }, verlaengerung: { name: 'Overtime Club', kurz: 'OTC', farbe: ['#4fd8ff', '#0b5f86'] },
   latte: { name: 'Crossbar Crew', kurz: 'CBC', farbe: ['#f2f5f8', '#66707e'] }, mitte: { name: 'Halfway Heroes', kurz: 'HWH', farbe: ['#ff9db0', '#a1284c'] },
-  rivale: { name: 'Rival', kurz: 'RIV', farbe: ['#d4ff4a', '#4f7300'] },
+  wand: { name: 'Wall Riders', kurz: 'WLR', farbe: ['#d4ff4a', '#4f7300'] },
 };
 const OBEN = 21.99; // Icon is a single step, the estimate never passes it
 const TALENT_I = 6; // the start when the player does not know his rank
