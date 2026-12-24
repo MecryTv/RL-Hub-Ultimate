@@ -266,7 +266,7 @@ test('performance: tabs per format with the uneven ones locked, six figures, the
   assert.ok(!x.knopf('Unterzahl', 'tab') && /Unterzahl/.test(x.klasse('tabs')[0].textContent), 'outnumbered shows, locked');
   assert.equal(x.klasse('kpi').length, 6);
   assert.match(x.klasse('kpis')[0].textContent, /33 %/);
-  assert.equal(x.klasse('ab').length, 12);
+  assert.equal(x.klasse('ab').length, 16);
   assert.equal(x.klasse('ab').filter((e) => !e.className.includes('rlhu-t-aus')).length, 2);
   assert.match(x.klasse('kurve')[0].textContent, /Format/, 'all formats: a hint instead of a curve');
   x.knopf('1v1', 'tab').klick();

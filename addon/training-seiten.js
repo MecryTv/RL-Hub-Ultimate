@@ -2,7 +2,7 @@
   // The training menu's Performance and Ranks pages (W-0023). The menu (training-fenster.js) hands over its drawing helpers.
   const { wappen, grafik, fragezeichen, rangName, bis, balken, ikon, iso, ABZ, testmatch, platziert, ART, rlNamen } = hilfe;
   const GLEICH = ['1v1', '2v2', '3v3'], STUFE = ['I', 'II', 'III'];
-  const ZEICHEN = { eingestuft: '✓', aufsteiger: '↑', zunull: '0', hattrick: '3', serie5: '5', kapitaen: '★', allrounder: '3×', torfest: '10', knapp: '1', hundert: '100', unterzahl: '1:2', gegenalle: '1:3' };
+  const ZEICHEN = { eingestuft: '✓', aufsteiger: '↑', zunull: '0', hattrick: '3', serie5: '5', kapitaen: '★', allrounder: '3×', torfest: '10', knapp: '1', hundert: '100', pruefung: '10′', pokal: '♛', rivale: 'VS', einheit: '4/4', unterzahl: '1:2', gegenalle: '1:3' };
   const gespielt = (daten, tab) => A.gespielt(daten).filter((e) => tab === 'alle' || e.format === tab);
   const prozent = (x) => (x == null ? '–' : `${zahl(Math.round(x * 100))} %`);
   const eins = (x) => (x == null ? '–' : zahl(Math.round(x * 10) / 10));
@@ -14,7 +14,7 @@
       const zahlAbz = Object.keys(daten.abzeichen || {}).length;
       return h('div.p.rangbox', null, h('div', null, h('small', null, t('All formats')),
         GLEICH.map((k) => h('div.rbz', null, h('span', null, k), h('b', null, platziert(k) ? rangName(daten.formate[k].s) : testmatch(k)))),
-        h('div.rbz', null, h('span', null, t('Badges')), h('b', null, t('{n} of {m}', { n: zahl(zahlAbz), m: zahl(12) })))));
+        h('div.rbz', null, h('span', null, t('Badges')), h('b', null, t('{n} of {m}', { n: zahl(zahlAbz), m: zahl(A.ABZEICHEN.length) })))));
     }
     const f = daten.formate[tab];
     if (!platziert(tab)) return h('div.p.rangbox', null, fragezeichen(96), h('div', null, h('small', null, `${tab} · ${ART[tab]()}`), h('b', null, t('Placement')), h('span', null, testmatch(tab))));
@@ -73,7 +73,7 @@
 
   function abzeichen(daten) {
     const da = daten.abzeichen || {}, n = A.ABZEICHEN.filter((k) => da[k]).length;
-    return h('div.p.abz', null, h('div.h2', null, t('Badges'), h('small', null, t('{n} of {m}', { n: zahl(n), m: zahl(12) }))),
+    return h('div.p.abz', null, h('div.h2', null, t('Badges'), h('small', null, t('{n} of {m}', { n: zahl(n), m: zahl(A.ABZEICHEN.length) }))),
       h('div.abliste', null, A.ABZEICHEN.map((k) => h(`div.ab${da[k] ? '' : '.aus'}`, null, h('span', null, ZEICHEN[k]), h('b', null, ABZ[k]())))));
   }
 

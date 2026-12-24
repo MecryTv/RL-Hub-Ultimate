@@ -4,6 +4,8 @@
 
 const GLEICH = ['1v1', '2v2', '3v3'];
 const gespielt = (d) => (d.spiele || []).filter((e) => !e.abgebrochen && Array.isArray(e.tore));
+// Matches far off the player's level on purpose (weekly exam, earlier self) leave the rank alone, and with it streak, figures and curve.
+const gewertet = (d) => gespielt(d).filter((e) => !e.ohneRang);
 // A series counts by the games won (stored as sieg); entries from part 1 only have the goals of their single game.
 const gewonnen = (e) => (e.sieg != null ? e.sieg : e.tore[0] > e.tore[1]);
 const ich = (e) => (e.spieler || []).find((p) => p && p.me) || {};
@@ -27,8 +29,53 @@ const woche = (d, jetzt) => { const w = dieseWoche(d, jetzt); return { spiele: w
 // Wins in a row, newest first, over abandoned matches.
 function serie(d) {
   let n = 0;
-  for (const e of gespielt(d)) { if (!gewonnen(e)) break; n++; }
+  for (const e of gewertet(d)) { if (!gewonnen(e)) break; n++; }
   return n;
+}
+
+// ---- Training days (W-0029): d.tage = { '2026-12-24': { n, s, r: { '1v1': 11.4 }, e } }, by local date. The match list ends
+// after 100 matches, the days stay. n matches, s wins, r the estimate of each placed format that day, e finished sessions.
+const zwei = (n) => String(n).padStart(2, '0');
+const tag = (z) => `${z.getFullYear()}-${zwei(z.getMonth() + 1)}-${zwei(z.getDate())}`;
+const datum = (t) => { const [j, m, x] = t.split('-').map(Number); return new Date(j, m - 1, x); };
+const vor = (z, tage) => new Date(z.getFullYear(), z.getMonth(), z.getDate() - tage);
+
+function tagDazu(tage, e) {
+  const x = (tage[tag(new Date(e.zeit))] ||= { n: 0, s: 0 });
+  x.n++;
+  if (gewonnen(e)) x.s++;
+  if ((!e.test || e.einstufung) && Number.isFinite(e.nachher)) x.r = { ...x.r, [e.format]: e.nachher };
+}
+
+// Training days in a row up to today; a day without a match yet does not end the streak.
+function tagesserie(d, jetzt) {
+  const da = (z) => !!((d.tage || {})[tag(z)] || {}).n;
+  let n = 0;
+  for (let i = da(jetzt) ? 0 : 1; da(vor(jetzt, i)); i++) n++;
+  return n;
+}
+
+// A month (0 to 11) for the calendar: every day, the sums, and the steps each format moved since the last day before it.
+function monat(d, jahr, m) {
+  const alle = d.tage || {}, tage = Array.from({ length: new Date(jahr, m + 1, 0).getDate() }, (_, i) => {
+    const t = tag(new Date(jahr, m, i + 1)), x = alle[t] || {};
+    return { tag: t, n: x.n || 0, s: x.s || 0, e: x.e || 0 };
+  });
+  const summe_ = (k) => tage.reduce((n, x) => n + x[k], 0), punkte = {};
+  for (const k of GLEICH) {
+    const mit = Object.keys(alle).filter((t) => alle[t].r && Number.isFinite(alle[t].r[k])).sort(), drin = mit.filter((t) => t >= tage[0].tag && t <= tage.at(-1).tag);
+    if (drin.length) punkte[k] = alle[drin.at(-1)].r[k] - alle[mit.filter((t) => t < tage[0].tag).at(-1) || drin[0]].r[k];
+  }
+  return { tage, spiele: summe_('n'), siege: summe_('s'), trainiert: tage.filter((x) => x.n).length, einheiten: summe_('e'), punkte };
+}
+
+// The player's earlier self in a format: the estimate of the last day at least four weeks back, until there is one the oldest
+// day from a week on. { ab } says when that will be, null: no placed day yet.
+function frueher(d, k, jetzt) {
+  const alle = d.tage || {}, mit = Object.keys(alle).filter((t) => alle[t].r && Number.isFinite(alle[t].r[k])).sort();
+  if (!mit.length) return null;
+  const t = mit.filter((x) => x <= tag(vor(jetzt, 28))).at(-1) || (mit[0] <= tag(vor(jetzt, 7)) ? mit[0] : null);
+  return t ? { s: alle[t].r[k], tag: t, tage: Math.round((vor(jetzt, 0) - datum(t)) / 864e5) } : { ab: vor(datum(mit[0]), -7) };
 }
 
 // The pool of weekly goals. geht: whether it can be played at all; zaehlt: progress from this week's matches.
@@ -56,8 +103,8 @@ function wochenziele(d, jetzt) {
   return raus.map((z) => ({ k: z.k, text: z.text, werte: { n: z.ziel, ...z.werte }, ziel: z.ziel, stand: Math.min(z.ziel, z.zaehlt(w)) }));
 }
 
-// Twelve badges, each earned by the state of the store; the last two wait for the uneven formats.
-const ABZEICHEN = ['eingestuft', 'aufsteiger', 'zunull', 'hattrick', 'serie5', 'kapitaen', 'allrounder', 'torfest', 'knapp', 'hundert', 'unterzahl', 'gegenalle'];
+// Sixteen badges, each earned by the state of the store; the last two wait for the uneven formats.
+const ABZEICHEN = ['eingestuft', 'aufsteiger', 'zunull', 'hattrick', 'serie5', 'kapitaen', 'allrounder', 'torfest', 'knapp', 'hundert', 'pruefung', 'pokal', 'rivale', 'einheit', 'unterzahl', 'gegenalle'];
 const formate = (d) => Object.values(d.formate || {});
 const BEDINGUNG = {
   eingestuft: (d, g) => g.some((e) => e.einstufung),
@@ -70,6 +117,10 @@ const BEDINGUNG = {
   torfest: (d, g) => g.some((e) => meisteTore(e) >= 10),
   knapp: (d, g) => g.filter((e) => gewonnen(e) && e.tore[0] - e.tore[1] === 1).length >= 3,
   hundert: (d) => formate(d).reduce((n, f) => n + (f.spiele || 0), 0) >= 100,
+  pruefung: (d, g) => g.some((e) => e.art === 'pruefung' && gewonnen(e)),
+  pokal: (d) => (d.pokale || []).length > 0,
+  rivale: (d, g) => g.some((e) => e.art === 'rivale' && gewonnen(e)),
+  einheit: (d) => Object.values(d.tage || {}).some((x) => x.e),
   unterzahl: (d, g) => g.some((e) => e.format === '1v2' && gewonnen(e)),
   gegenalle: (d, g) => g.some((e) => e.format === '1v3' && gewonnen(e)),
 };
@@ -89,13 +140,13 @@ function werte(liste) {
   };
 }
 function leistung(d, tab) {
-  const g = gespielt(d).filter((e) => tab === 'alle' || e.format === tab), jetzt = werte(g.slice(0, 30)), davor = werte(g.slice(30, 60));
+  const g = gewertet(d).filter((e) => tab === 'alle' || e.format === tab), jetzt = werte(g.slice(0, 30)), davor = werte(g.slice(30, 60));
   const trend = jetzt && davor ? Object.fromEntries(Object.keys(jetzt).map((k) => [k, jetzt[k] == null || davor[k] == null ? null : jetzt[k] - davor[k]])) : null;
   return { n: Math.min(30, g.length), ...(jetzt || { quote: null, tore: null, treffer: null, paraden: null, vorlagen: null, punkte: null }), trend };
 }
 
 // The estimate after each game of a format, oldest first, with promotions and wins marked.
-const kurve = (d, k) => gespielt(d).filter((e) => e.format === k && Number.isFinite(e.nachher)).reverse()
+const kurve = (d, k) => gewertet(d).filter((e) => e.format === k && Number.isFinite(e.nachher)).reverse()
   .map((e) => ({ s: e.nachher, auf: Math.floor(e.nachher) > Math.floor(e.vorher), sieg: gewonnen(e) }));
 
-module.exports = { GLEICH, gespielt, gewonnen, summe, partien, montag, woche, serie, ZIELE, wochenziele, ABZEICHEN, abzeichenNeu, leistung, kurve };
+module.exports = { GLEICH, gespielt, gewertet, gewonnen, summe, partien, montag, woche, serie, tag, datum, tagDazu, tagesserie, monat, frueher, ZIELE, wochenziele, ABZEICHEN, abzeichenNeu, leistung, kurve };

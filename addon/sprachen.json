@@ -1544,5 +1544,9 @@
   "Your game": {"de": "Dein Spiel", "es": "Tu partido", "pt": "Sua partida", "fr": "Votre match", "ar": "مباراتك"},
   "against your average in {format}": {"de": "im Vergleich zu deinem Schnitt im {format}", "es": "frente a tu media en {format}", "pt": "comparado com sua média no {format}", "fr": "par rapport à votre moyenne en {format}", "ar": "مقارنة بمعدلك في {format}"},
   "Shots": {"de": "Schüsse", "es": "Tiros", "pt": "Chutes", "fr": "Tirs", "ar": "التسديدات"},
-  "The match could not be started.": {"de": "Das Match konnte nicht gestartet werden.", "es": "No se pudo iniciar el partido.", "pt": "Não foi possível iniciar a partida.", "fr": "Le match n’a pas pu être lancé.", "ar": "تعذّر بدء المباراة."}
+  "The match could not be started.": {"de": "Das Match konnte nicht gestartet werden.", "es": "No se pudo iniciar el partido.", "pt": "Não foi possível iniciar a partida.", "fr": "Le match n’a pas pu être lancé.", "ar": "تعذّر بدء المباراة."},
+  "Exam passed": {"de": "Prüfung bestanden", "es": "Examen aprobado", "pt": "Prova aprovada", "fr": "Examen réussi", "ar": "اجتزت الاختبار"},
+  "Cup winner": {"de": "Pokalsieger", "es": "Campeón de copa", "pt": "Campeão da copa", "fr": "Vainqueur de coupe", "ar": "بطل الكأس"},
+  "Rival beaten": {"de": "Rivale besiegt", "es": "Rival vencido", "pt": "Rival vencido", "fr": "Rival battu", "ar": "هزمت الغريم"},
+  "Full session": {"de": "Ganze Einheit", "es": "Sesión completa", "pt": "Sessão completa", "fr": "Séance complète", "ar": "حصة كاملة"}
 }

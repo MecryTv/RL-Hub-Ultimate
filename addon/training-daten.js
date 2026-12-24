@@ -5,6 +5,9 @@ const A = require('./training-auswertung.js');
 
 const LEER = () => ({ v: 1, rl: {}, formate: {}, spiele: [] });
 const MAX_SPIELE = 100, MAX_AUFNAHMEN = 20;
+const objekt = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+// The parts that came after the first version. One of the wrong shape is dropped, the rest of the store stays.
+const TEILE = { tage: objekt, rivale: objekt, abzeichen: objekt, pokale: Array.isArray, cup: (x) => objekt(x) && Array.isArray(x.runden) && x.runden.every(Array.isArray), einheit: (x) => objekt(x) && Array.isArray(x.spiele) };
 
 function erstelle({ fs, path, datei, jetzt = () => new Date() }) {
   function laden() {
@@ -12,7 +15,6 @@ function erstelle({ fs, path, datei, jetzt = () => new Date() }) {
     // Only a missing file means a fresh start. A file that cannot be read right now (antivirus, EBUSY) must not be
     // taken for one, or the next save would overwrite the real progress.
     try { text = fs.readFileSync(datei, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return LEER(); throw e; }
-    const objekt = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
     try {
       const d = JSON.parse(text);
       if (d && d.v === 1 && objekt(d.formate) && Array.isArray(d.spiele) && (d.rl == null || objekt(d.rl))) return markieren({ ...d, rl: d.rl || {} });
@@ -24,12 +26,15 @@ function erstelle({ fs, path, datei, jetzt = () => new Date() }) {
   }
 
   // Stores from part 1 have no placement mark: the newest test match of a placed format is the one that placed it.
+  // Stores up to 0.7 have no training days: the matches still listed give them.
   function markieren(d) {
+    for (const [k, passt] of Object.entries(TEILE)) if (k in d && !passt(d[k])) delete d[k];
     for (const [k, f] of Object.entries(d.formate)) {
       if (!f || f.tests !== 0 || !(f.testErg || []).length || d.spiele.some((e) => e.format === k && e.einstufung)) continue;
       const e = d.spiele.find((x) => x.format === k && x.test && !x.abgebrochen);
       if (e) e.einstufung = true;
     }
+    if (!d.tage && A.gespielt(d).length) { d.tage = {}; for (const e of A.gespielt(d).reverse()) A.tagDazu(d.tage, e); }
     return d;
   }
 
@@ -57,12 +62,15 @@ function erstelle({ fs, path, datei, jetzt = () => new Date() }) {
   const eintragen = (d, eintrag) => { d.spiele = [eintrag, ...d.spiele].slice(0, MAX_SPIELE); };
 
   // sieg: whether the player won the series (by games); without it, the goals of a single game decide.
-  function buchen(d, { format: k, b, tore, sieg = tore[0] > tore[1], bestOf = 1, spieler, key, fx, serie }) {
+  // art: the kind of match (training-mehr.js), ohneRang: the format stays as it is.
+  function buchen(d, { format: k, b, tore, sieg = tore[0] > tore[1], bestOf = 1, spieler, key, fx, serie, art, ohneRang }) {
     const f = format(d, k);
-    const { auf, ab, ...n } = W.lernen(f, { b, sieg, tordiff: tore[0] - tore[1] });
+    const { auf, ab, ...n } = ohneRang ? f : W.lernen(f, { b, sieg, tordiff: tore[0] - tore[1] });
     const einstufung = f.tests > 0 && n.tests === 0, zeit = jetzt().toISOString();
-    d.formate[k] = { ...n, spiele: f.spiele + 1, siege: f.siege + (sieg ? 1 : 0), letzte: [sieg, ...f.letzte].slice(0, 5), best: Math.max(f.best, n.s), aufstiege: f.aufstiege + (auf ? 1 : 0) };
-    eintragen(d, { zeit, format: k, tore, sieg, bestOf, b, vorher: f.s, nachher: n.s, test: f.tests > 0, einstufung, spieler, key, ...(fx != null && { fx }), ...(serie && serie.ich && serie) });
+    if (!ohneRang) d.formate[k] = { ...n, spiele: f.spiele + 1, siege: f.siege + (sieg ? 1 : 0), letzte: [sieg, ...f.letzte].slice(0, 5), best: Math.max(f.best, n.s), aufstiege: f.aufstiege + (auf ? 1 : 0) };
+    const e = { zeit, format: k, tore, sieg, bestOf, b, vorher: f.s, nachher: n.s, test: f.tests > 0, einstufung, spieler, key, ...(art && { art }), ...(ohneRang && { ohneRang }), ...(fx != null && { fx }), ...(serie && serie.ich && serie) };
+    eintragen(d, e);
+    A.tagDazu(d.tage ||= {}, e);
     const neu = A.abzeichenNeu(d);
     if (neu.length) d.abzeichen = { ...d.abzeichen, ...Object.fromEntries(neu.map((a) => [a, zeit])) };
     return { vorher: f.s, nachher: n.s, auf, ab, einstufung, neu };
@@ -73,6 +81,7 @@ function erstelle({ fs, path, datei, jetzt = () => new Date() }) {
     const f = W.formatVon(k);
     if (!f || f.wir !== f.sie) return false;
     d.formate[k] = neu(W.start(k, d.rl[k] || {}));
+    for (const teil of ['cup', 'einheit']) if (d[teil] && d[teil].format === k) delete d[teil];
     return true;
   }
 

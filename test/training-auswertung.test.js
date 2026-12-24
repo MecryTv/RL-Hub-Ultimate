@@ -49,7 +49,7 @@ test('the win streak goes over abandoned matches and ends at a loss; a series co
 
 test('badges: earned by the state of the store, each only once', () => {
   const t = (n) => new Date(2026, 11, 22, n).toISOString();
-  assert.deepEqual(A.ABZEICHEN, ['eingestuft', 'aufsteiger', 'zunull', 'hattrick', 'serie5', 'kapitaen', 'allrounder', 'torfest', 'knapp', 'hundert', 'unterzahl', 'gegenalle']);
+  assert.deepEqual(A.ABZEICHEN, ['eingestuft', 'aufsteiger', 'zunull', 'hattrick', 'serie5', 'kapitaen', 'allrounder', 'torfest', 'knapp', 'hundert', 'pruefung', 'pokal', 'rivale', 'einheit', 'unterzahl', 'gegenalle']);
   assert.deepEqual(A.abzeichenNeu(stand([spiel(t(1), '1v1', [1, 2], { einstufung: true })], { '1v1': { ...platziert, aufstiege: 0 } })), ['eingestuft']);
   assert.deepEqual(A.abzeichenNeu(stand([spiel(t(1), '1v1', [3, 0], { me: { goals: 3 } })], { '1v1': { ...platziert, aufstiege: 0 } })), ['zunull', 'hattrick']);
   const knapp = (n) => stand(Array.from({ length: n }, (_, i) => spiel(t(i), '1v1', [3, 2])), { '1v1': { ...platziert, aufstiege: 0 } });
@@ -93,4 +93,70 @@ test('final #5: a series counts per game: figures per game, hat-trick and goal f
 
 test('final #9: the Captain badge needs a placed format, not just a high start', () => {
   assert.ok(!A.abzeichenNeu(stand([], { '2v2': { ...platziert, s: 17, tests: 2 } })).includes('kapitaen'));
+});
+
+// Training days (W-0029).
+const amTag = (j, m, t, h = 12, min = 0) => new Date(j, m - 1, t, h, min);
+const mitTagen = (tage) => ({ ...stand(), tage });
+
+test('a day is the local date, also shortly before and after midnight', () => {
+  assert.equal(A.tag(amTag(2026, 12, 31, 23, 59)), '2026-12-31');
+  assert.equal(A.tag(amTag(2027, 1, 1, 0, 1)), '2027-01-01');
+});
+
+test('a match adds to its day: matches, wins, and the estimate only of a placed format', () => {
+  const tage = {};
+  A.tagDazu(tage, spiel(amTag(2026, 12, 24), '1v1', [3, 1], { nachher: 12.4 }));
+  A.tagDazu(tage, spiel(amTag(2026, 12, 24, 20), '1v1', [0, 1], { nachher: 12.1 }));
+  A.tagDazu(tage, spiel(amTag(2026, 12, 24, 21), '2v2', [0, 1], { nachher: 9, test: true }));
+  assert.deepEqual(tage, { '2026-12-24': { n: 3, s: 1, r: { '1v1': 12.1 } } });
+  A.tagDazu(tage, spiel(amTag(2026, 12, 25), '2v2', [1, 0], { nachher: 9.5, test: true, einstufung: true }));
+  assert.deepEqual(tage['2026-12-25'], { n: 1, s: 1, r: { '2v2': 9.5 } });
+});
+
+test('the day streak runs over month and year, and today may still be empty', () => {
+  const d = mitTagen({ '2026-12-30': { n: 1, s: 0 }, '2026-12-31': { n: 2, s: 1 }, '2027-01-01': { n: 1, s: 1 }, '2026-12-28': { n: 1, s: 1 } });
+  assert.equal(A.tagesserie(d, amTag(2027, 1, 1, 23)), 3);
+  assert.equal(A.tagesserie(d, amTag(2027, 1, 2, 8)), 3, 'yesterday was a training day, today can still become one');
+  assert.equal(A.tagesserie(d, amTag(2027, 1, 3)), 0);
+  assert.equal(A.tagesserie(stand(), amTag(2027, 1, 3)), 0);
+});
+
+test('a month: one entry per day, its sums, and how far each format moved', () => {
+  const d = mitTagen({ '2026-11-30': { n: 1, s: 1, r: { '1v1': 11 } }, '2026-12-01': { n: 2, s: 1, r: { '1v1': 11.5 } }, '2026-12-31': { n: 3, s: 3, r: { '1v1': 12.25, '2v2': 7 }, e: 1 }, '2027-01-01': { n: 9, s: 9, r: { '1v1': 20 } } });
+  const m = A.monat(d, 2026, 11);
+  assert.equal(m.tage.length, 31);
+  assert.deepEqual(m.tage[0], { tag: '2026-12-01', n: 2, s: 1, e: 0 });
+  assert.deepEqual(m.tage[1], { tag: '2026-12-02', n: 0, s: 0, e: 0 });
+  assert.deepEqual([m.spiele, m.siege, m.trainiert, m.einheiten], [5, 4, 2, 1]);
+  assert.deepEqual(m.punkte, { '1v1': 1.25, '2v2': 0 }, 'from the last day before the month, or the first one in it');
+  assert.equal(A.monat(d, 2027, 1).tage.length, 28);
+});
+
+test('the earlier self: the last day at least four weeks back, until then the oldest from a week on', () => {
+  const jetzt = amTag(2027, 1, 30);
+  const alt = mitTagen({ '2026-12-20': { n: 1, s: 1, r: { '1v1': 8 } }, '2027-01-02': { n: 1, s: 1, r: { '1v1': 9 } }, '2027-01-03': { n: 1, s: 1, r: { '1v1': 10 } }, '2027-01-29': { n: 1, s: 1, r: { '1v1': 12 } } });
+  assert.deepEqual(A.frueher(alt, '1v1', jetzt), { s: 9, tag: '2027-01-02', tage: 28 });
+  assert.deepEqual(A.frueher(alt, '1v1', amTag(2026, 12, 30)), { s: 8, tag: '2026-12-20', tage: 10 });
+  const zuFrueh = A.frueher(alt, '1v1', amTag(2026, 12, 24));
+  assert.equal(zuFrueh.s, undefined);
+  assert.equal(A.tag(zuFrueh.ab), '2026-12-27');
+  assert.equal(A.frueher(alt, '2v2', jetzt), null);
+});
+
+test('matches that leave the rank alone stay out of streak, figures and curve, but count for the week', () => {
+  const t = (n) => new Date(2026, 11, 22, n).toISOString();
+  const d = stand([spiel(t(3), '1v1', [0, 4], { art: 'pruefung', ohneRang: true }), spiel(t(2), '1v1', [3, 1], { me: { goals: 3, shots: 4 } }), spiel(t(1), '1v1', [2, 1], { me: { goals: 1, shots: 4 } })]);
+  assert.equal(A.serie(d), 2);
+  assert.equal(A.leistung(d, '1v1').n, 2);
+  assert.equal(A.kurve(d, '1v1').length, 2);
+  assert.equal(A.woche(d, new Date(2026, 11, 23)).spiele, 3);
+});
+
+test('four more badges: exam passed, cup won, rival beaten, session finished', () => {
+  const t = new Date(2026, 11, 22).toISOString();
+  const leer = A.abzeichenNeu(stand([spiel(t, '1v1', [0, 4], { art: 'pruefung', ohneRang: true }), spiel(t, '1v1', [0, 4], { art: 'rivale' })]));
+  for (const k of ['pruefung', 'pokal', 'rivale', 'einheit']) assert.ok(!leer.includes(k), k);
+  const d = { ...stand([spiel(t, '1v1', [4, 1], { art: 'pruefung', ohneRang: true }), spiel(t, '1v1', [4, 1], { art: 'rivale' })]), pokale: [{ zeit: t, format: '1v1' }], tage: { '2026-12-22': { n: 4, s: 2, e: 1 } } };
+  for (const k of ['pruefung', 'pokal', 'rivale', 'einheit']) assert.ok(A.abzeichenNeu(d).includes(k), k);
 });

@@ -260,6 +260,7 @@
   // ---- After a training match: our screen instead of Kick Off's result ----
   const ABZ = { eingestuft: () => t('Placed'), aufsteiger: () => t('Climber'), zunull: () => t('Clean sheet'), hattrick: () => t('Hat-trick'), serie5: () => t('Streak'),
     kapitaen: () => t('Captain'), allrounder: () => t('All-rounder'), torfest: () => t('Goal fest'), knapp: () => t('Narrow win'), hundert: () => t('Hundred'),
+    pruefung: () => t('Exam passed'), pokal: () => t('Cup winner'), rivale: () => t('Rival beaten'), einheit: () => t('Full session'),
     unterzahl: () => t('Outnumbered'), gegenalle: () => t('Against all') };
   // The Kick Off match the hub shows, through its own C().
   const kickoffFx = () => { try { const c = typeof C === 'function' ? C() : null; return c && c.kickoff && Array.isArray(c.fixtures) ? c.fixtures[0] || null : null; } catch { return null; } };
