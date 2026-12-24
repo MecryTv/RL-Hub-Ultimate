@@ -149,4 +149,56 @@ function leistung(d, tab) {
 const kurve = (d, k) => gewertet(d).filter((e) => e.format === k && Number.isFinite(e.nachher)).reverse()
   .map((e) => ({ s: e.nachher, auf: Math.floor(e.nachher) > Math.floor(e.vorher), sieg: gewonnen(e) }));
 
-module.exports = { GLEICH, gespielt, gewertet, gewonnen, summe, partien, montag, woche, serie, tag, datum, tagDazu, tagesserie, monat, frueher, ZIELE, wochenziele, ABZEICHEN, abzeichenNeu, leistung, kurve };
+// ---- Play profile (W-0030): the player against the bots of the same games, which play at his level ----
+// From a recording: the player's figures and the average of the bots. null if the player is not in it.
+function spielwerte(kurz) {
+  const ich = kurz.spieler[kurz.ich], bots = kurz.spieler.filter((s) => s !== ich);
+  if (!ich || !bots.length) return null;
+  const zeile = (f) => ({ vorn: f((s) => s.zonen[2]), ball: f((s) => s.beruehrungen), boost: f((s) => s.boostMin), luft: f((s) => s.luft) });
+  return { ich: zeile((g) => g(ich)), bots: zeile((g) => Math.round((10 * bots.reduce((n, s) => n + g(s), 0)) / bots.length) / 10) };
+}
+// From the hub's result: sums over the games of a match. fuer and gegen are the goals of the team and against it.
+function linienDazu(alt, { players, teamGoals, oppGoals }) {
+  const ich_ = (players || []).find((p) => p && p.me);
+  if (!ich_) return alt;
+  const neu = alt ? { ich: { ...alt.ich }, bots: { ...alt.bots } } : {};
+  for (const p of players) {
+    if (!p) continue;
+    const bei = p.team === ich_.team, x = { tore: zahl(p.goals), schuesse: zahl(p.shots), paraden: zahl(p.saves), vorlagen: zahl(p.assists), fuer: zahl(bei ? teamGoals : oppGoals), gegen: zahl(bei ? oppGoals : teamGoals) };
+    const z = (neu[p.me ? 'ich' : 'bots'] ||= {});
+    for (const k of Object.keys(x)) z[k] = (z[k] || 0) + x[k];
+  }
+  return neu;
+}
+
+const PROFIL_AB = 5, PROFIL_SPIELE = 20;
+// Six axes from 0 to 100 over the last 20 recorded games: 50 is as good as the bots, 100 twice as good or more.
+function profil(d, tab) {
+  const l = [];
+  let n = 0;
+  for (const e of gewertet(d)) {
+    if ((tab !== 'alle' && e.format !== tab) || !e.werte || !e.linien || !e.linien.bots) continue;
+    l.push(e);
+    n += Object.keys(e.werte).length;
+    if (n >= PROFIL_SPIELE) break;
+  }
+  if (n < PROFIL_AB) return { n, ab: PROFIL_AB };
+  const achse = (f) => {
+    const [a, b] = ['ich', 'bots'].map(f);
+    if (a == null || b == null || (!a && !b)) return 50;
+    return b ? Math.round(Math.min(100, (50 * a) / b)) : 100;
+  };
+  const aufnahme = (k) => achse((wer) => l.reduce((s, e) => s + Object.values(e.werte).reduce((x, w) => x + zahl(w[wer][k]), 0), 0));
+  const quote = (liste, oben, unten) => achse((wer) => {
+    const s = (k) => liste.reduce((x, e) => x + zahl(e.linien[wer][k]), 0), u = unten.reduce((x, k) => x + s(k), 0);
+    return u ? s(oben) / u : null;
+  });
+  // A duel has no assists: there the ball counts instead.
+  const team = l.filter((e) => e.format !== '1v1');
+  const achsen = { angriff: aufnahme('vorn'), abschluss: quote(l, 'tore', ['schuesse']), abwehr: quote(l, 'paraden', ['paraden', 'gegen']),
+    ...(team.length ? { team: quote(team, 'vorlagen', ['fuer']) } : { ball: aufnahme('ball') }), boost: aufnahme('boost'), luft: aufnahme('luft') };
+  const namen = Object.keys(achsen).sort((a, b) => achsen[b] - achsen[a]);
+  return { n, achsen, stark: namen[0], schwach: namen.at(-1) };
+}
+
+module.exports = { GLEICH, gespielt, gewertet, gewonnen, summe, partien, montag, woche, serie, tag, datum, tagDazu, tagesserie, monat, frueher, ZIELE, wochenziele, ABZEICHEN, abzeichenNeu, leistung, kurve, spielwerte, linienDazu, profil };

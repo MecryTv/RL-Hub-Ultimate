@@ -55,7 +55,7 @@ function engineStandIn() {
     },
   };
 }
-function aufbau(t, { rl = { '1v1': { rl: 3, stufe: 0 } }, playerBots, zufall = () => 0.4 } = {}) {
+function aufbau(t, { rl = { '1v1': { rl: 3, stufe: 0 } }, playerBots, extra, zufall = () => 0.4 } = {}) {
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'rlhu-training-'));
   t.after(() => fs.rmSync(ordner, { recursive: true, force: true }));
   const daten = erstelle({ fs, path, datei: path.join(ordner, 'training.json'), jetzt: () => new Date('2026-12-21T18:00:00Z'), zufall: () => 0.4 });
@@ -65,7 +65,7 @@ function aufbau(t, { rl = { '1v1': { rl: 3, stufe: 0 } }, playerBots, zufall = (
   const i18n = { sprache: 'de', getLanguage: () => i18n.sprache };
   // The hub's score line writes layout.json with one picture per bot tactic.
   const scorebug = { render: async (o) => { const lay = { matchId: String(o.spec.matchId), tactics: { w: 620, h: 84, gap: 10, files: { attacking: 'tactic-attacking.png' } } }; fs.writeFileSync(path.join(o.dir, 'layout.json'), JSON.stringify(lay)); return lay; } };
-  const t1 = aktivieren({ kickoff, engine, scorebug, titles: { keyOf: (n) => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '') }, i18n, worte, daten, fenster: { senden: (x) => gesendet.push(x) }, playerBots, log: (m) => logs.push(m), jetzt: () => new Date('2026-12-21T18:00:00Z'), zufall });
+  const t1 = aktivieren({ kickoff, engine, scorebug, titles: { keyOf: (n) => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '') }, i18n, worte, daten, fenster: { senden: (x) => gesendet.push(x) }, playerBots, ...extra, log: (m) => logs.push(m), jetzt: () => new Date('2026-12-21T18:00:00Z'), zufall });
   return { kickoff, engine, scorebug, i18n, ordner, daten, gesendet, logs, orig, kanal: t1, stand: () => daten.laden() };
 }
 const kickoffOpts = { home: 2, away: 3, lineups: { home: ['me', 21, 22], away: [31, 32, 33] }, me: { name: 'Ich', rating: 75 }, control: 'me', teamSize: 3, bestOf: 5 };
@@ -475,4 +475,72 @@ test('the strength never leaves the ladder', (t) => {
   d.formate['1v1'].s = 21.5; d.formate['2v2'].s = 0.2; a.daten.speichern(d); a.sag({ art: 'laden' });
   assert.equal(a.start('1v1', 'pruefung').staerke, step(21.99));
   assert.equal(a.start('2v2', 'handicap').staerke, step(0));
+});
+
+// ---- Recordings (W-0030) ----
+function mitAufnahmen(t) {
+  const gesendet = [], uhren = [], gezeigt = [], gesammelt = [];
+  let antwort = { ok: true, startet: false };
+  const rcon = { send: async (b) => { gesendet.push(b); return 'ok'; } };
+  const aufnahmen = {
+    befehle: (liste, lauf) => [...liste, `lauf ${lauf ? `${lauf.fixtureId} ${lauf.key} ${lauf.partien || 0}` : '-'}`],
+    einsammeln: (d, lauf, letzte) => { gesammelt.push([lauf, letzte && letzte.key]); const e = d.spiele.find((x) => letzte && x.key === letzte.key); if (!e || e.aufnahmen) return false; e.aufnahmen = [{ n: 1, kurz: { v: 1 }, replay: letzte.fx.games.length ? 'Kick Off/A.replay' : null }]; return true; },
+  };
+  const a = aufbau(t, { extra: { rcon, aufnahmen, zeigen: (...x) => { gezeigt.push(x); return antwort; }, takt: (f, ms) => { uhren.push([f, ms]); return { unref() {} }; } } });
+  return { ...a, fensterDaten: () => a.gesendet, rcon, gesendet, uhren, gezeigt, gesammelt, antworte: (x) => { antwort = x; } };
+}
+test('a training match gets a key of its own, the plugin is armed with it, and its recording lands in the match', async (t) => {
+  const a = mitAufnahmen(t);
+  const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 3 }, 2000050), fx = r.state.fixtures[0], key = Date.parse('2026-12-21T18:00:00Z').toString(36);
+  assert.equal(await a.rcon.send(['rlcareer_arm 2000050'], 5), 'ok');
+  assert.deepEqual(a.gesendet[0], ['rlcareer_arm 2000050', `lauf 2000050 ${key} 0`]);
+  assert.equal(a.uhren[0][1], 10000);
+  const res = { teamGoals: 3, oppGoals: 1, players: [{ me: true, team: 0, goals: 3, shots: 5, saves: 1, assists: 0, score: 500 }, { bot: true, team: 1, goals: 1, shots: 4, saves: 2, assists: 0 }] };
+  a.engine.applyUserResult(r.state, fx, res);
+  await a.rcon.send(['rlcareer_arm 2000050']);
+  assert.equal(a.gesendet[1][1], `lauf 2000050 ${key} 1`, 'the second game');
+  assert.equal(a.uhren.length, 1, 'one clock');
+  a.uhren[0][0]();
+  assert.deepEqual(a.gesammelt.at(-1), [key, null], 'the running match is left alone');
+  a.engine.applyUserResult(r.state, fx, res);
+  const vorher = a.gesendet.length;
+  a.uhren[0][0]();
+  assert.deepEqual(a.gesammelt.at(-1), [null, key]);
+  const e = a.stand().spiele[0];
+  assert.equal(e.key, key);
+  assert.deepEqual(e.linien.ich, { tore: 6, schuesse: 10, paraden: 2, vorlagen: 0, fuer: 6, gegen: 2 });
+  assert.equal(e.aufnahmen[0].replay, 'Kick Off/A.replay', 'saved');
+  assert.equal(vorher, a.gesendet.length);
+});
+
+test('watch in game: the window names match, game and moment, the answer comes back as a message once', (t) => {
+  const a = mitAufnahmen(t), r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 1 }, 2000051), fx = r.state.fixtures[0];
+  a.rcon.send(['rlcareer_arm 2000051']);
+  a.engine.applyUserResult(r.state, fx, { teamGoals: 1, oppGoals: 0, players: [] });
+  a.uhren[0][0]();
+  const { key } = a.stand().spiele[0], sag = (x) => a.kanal.empfangen(`rlhu-training:${JSON.stringify(x)}`);
+  assert.equal(sag({ art: 'zeigen', key, n: 1, t: 31.5 }), true);
+  assert.deepEqual(a.gezeigt, [['Kick Off/A.replay', { kurz: { v: 1 } }, 31.5]]);
+  assert.equal('meldung' in a.stand(), false, 'never stored');
+  assert.equal(sag({ art: 'zeigen', key, n: 2, t: 0 }), false);
+  assert.equal(sag({ art: 'zeigen', key: 'x', n: 1, t: 0 }), false);
+  a.antworte({ ok: false, error: 'BakkesMod was not found.' });
+  sag({ art: 'zeigen', key, n: 1, t: 0 });
+  assert.deepEqual(a.fensterDaten().map((x) => x.meldung).filter(Boolean), [{ text: 'The replay opens in Rocket League.' }, { text: 'BakkesMod was not found.', fehler: true }]);
+});
+
+test('an abandoned training match keeps its key, so its recording can go', (t) => {
+  const a = mitAufnahmen(t);
+  a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 1 }, 2000052);
+  a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 1 }, 2000053);
+  assert.equal(a.stand().spiele[0].key, Date.parse('2026-12-21T18:00:00Z').toString(36));
+});
+
+test('an error while collecting or arming never stops the hub', async (t) => {
+  const rcon = { send: async (b) => b }, wirf = () => { throw new Error('nein'); };
+  const uhren = [], a = aufbau(t, { extra: { rcon, aufnahmen: { befehle: wirf, einsammeln: wirf }, takt: (f) => { uhren.push(f); return null; } } });
+  a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 1 }, 2000054);
+  assert.deepEqual(await rcon.send(['rlcareer_arm 2000054']), ['rlcareer_arm 2000054']);
+  assert.equal(a.kanal.empfangen('rlhu-training:{"art":"laden"}'), true);
+  assert.match(a.logs.join(), /recordings: nein/);
 });

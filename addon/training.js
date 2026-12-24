@@ -13,9 +13,11 @@ const nodeFs = require('fs');
 const nodePath = require('path');
 const W = require('./training-werte.js');
 const T = require('./training-teams.js');
-const M = require('./training-mehr.js')(require('./training-auswertung.js'));
+const A = require('./training-auswertung.js');
+const M = require('./training-mehr.js')(A);
 
 const VORSILBE = 'rlhu-training:';
+const SCHAUEN = 10 * 1000, WARTEN = 30 * 60 * 1000; // looking for recordings, after the last game was armed
 const NOETIG = [['kickoff', 'createMatch'], ['engine', 'effRating'], ['engine', 'botRating'], ['engine', 'applyUserResult']];
 const ZIEL = 'rlhuZiel'; // a training bot's target rating, on the match's own player object
 
@@ -33,22 +35,45 @@ function pruefeRL(x) {
   return rl;
 }
 
-function aktivieren({ kickoff, engine, scorebug, titles, playerBots, i18n, worte = {}, daten, fenster, log, fs = nodeFs, path = nodePath, jetzt = () => new Date(), zufall = Math.random }) {
+function aktivieren({ kickoff, engine, scorebug, titles, playerBots, i18n, worte = {}, daten, fenster, rcon, aufnahmen, zeigen, log, fs = nodeFs, path = nodePath, jetzt = () => new Date(), zufall = Math.random, takt = setInterval }) {
   for (const [teil, fn] of NOETIG) { const modul = ({ kickoff, engine })[teil]; if (!modul || typeof modul[fn] !== 'function') throw new Error(`training: this hub has no ${teil}.${fn}`); }
   const orig = { createMatch: kickoff.createMatch, effRating: engine.effRating, botRating: engine.botRating, applyUserResult: engine.applyUserResult };
   let d = daten.laden();
-  // The training match running now: its fixture, format, the bots' target ratings and the goals of its games so far.
-  let aktuell = null;
+  // The training match running now: its key, fixture, format, the bots' target ratings and the goals of its games so far.
+  // letzte: key and fixture of the last booked one, the hub adds the paths of its replays a moment later.
+  let aktuell = null, letzte = null;
   const senden = () => fenster.senden(d);
   // Errors of our own store are logged, never passed on to the hub.
   const sichern = () => { try { daten.speichern(d); } catch (e) { log(`Training: could not save: ${e.message}`); } senden(); };
 
   function abbrechen() {
     if (!aktuell) return;
-    const k = aktuell.format;
+    const { format: k, key } = aktuell;
     aktuell = null;
-    try { daten.abgebrochen(d, { format: k, key: null }); } catch (e) { log(`Training: ${e.message}`); }
+    try { daten.abgebrochen(d, { format: k, key }); } catch (e) { log(`Training: ${e.message}`); }
     log(`Training: ${k} ended without a result`);
+  }
+
+  // ---- Recordings (W-0030) ----
+  function sammeln() {
+    if (!aufnahmen) return;
+    try { if (aufnahmen.einsammeln(d, aktuell && aktuell.key, letzte)) sichern(); } catch (e) { log(`Training, recordings: ${e.message}`); }
+  }
+  let uhr = null, bis = 0;
+  function beobachten() {
+    bis = jetzt().getTime() + WARTEN;
+    if (uhr) return;
+    uhr = takt(() => { sammeln(); if (jetzt().getTime() > bis) { clearInterval(uhr); uhr = null; } }, SCHAUEN);
+    if (uhr && uhr.unref) uhr.unref();
+  }
+  // Everything the hub sends to BakkesMod comes through here; for a training match our plugin is armed along with it.
+  if (aufnahmen && rcon && typeof rcon.send === 'function') {
+    const { send } = rcon;
+    rcon.send = function (befehle, ...rest) {
+      let raus = befehle;
+      try { raus = aufnahmen.befehle(befehle, aktuell); if (aktuell) beobachten(); } catch (e) { log(`Training, recordings: ${e.message}`); }
+      return send.call(this, raus, ...rest);
+    };
   }
 
   // Which of the hub's bots plays a name at this strength; above its limit the hub sends its stand-in instead.
@@ -103,7 +128,7 @@ function aktivieren({ kickoff, engine, scorebug, titles, playerBots, i18n, worte
       const titel = {};
       bots.forEach((pid, i) => { const r = W.rangVon(gast.lineup.includes(pid) ? b : ft.s).t; titel[pid] = { t: r, text: T.botTitel(r, fx.id, i) }; });
       daten.speichern(d);
-      aktuell = { fixtureId: fx.id, format: tr.format, art, gegner: eigen, b, tore: [0, 0], titel }; // only once the store has it
+      aktuell = { key: jetzt().getTime().toString(36), fixtureId: fx.id, format: tr.format, art, gegner: eigen, b, tore: [0, 0], titel }; // only once the store has it
       log(`Training: ${tr.format}${art ? ` (${art})` : ''}, bots at ${W.rating(b)}, team mates at ${W.rating(ft.s)}`);
       return r;
     } catch (e) {
@@ -135,18 +160,20 @@ function aktivieren({ kickoff, engine, scorebug, titles, playerBots, i18n, worte
       // The player's own numbers over all games of the series, and the best single game.
       const ich = (res.players || []).find((p) => p && p.me) || {}, zahl = (x) => (Number.isFinite(x) ? x : 0);
       aktuell.ich = Object.fromEntries(['goals', 'shots', 'saves', 'assists', 'score'].map((k) => [k, zahl((aktuell.ich || {})[k]) + zahl(ich[k])]));
+      aktuell.linien = A.linienDazu(aktuell.linien, res);
       aktuell.partien = (aktuell.partien || 0) + 1;
       aktuell.besteTore = Math.max(aktuell.besteTore || 0, zahl(ich.goals));
       aktuell.meisteTore = Math.max(aktuell.meisteTore || 0, zahl(res.teamGoals) + zahl(res.oppGoals));
       if (fx.played) {
         const a = aktuell;
         aktuell = null;
+        letzte = { key: a.key, fx };
         // The player is always the home side; the series is won by games, the goals only when the hub keeps no wins.
         const siege = Number.isFinite(fx.homeWins) && Number.isFinite(fx.awayWins) ? [fx.homeWins, fx.awayWins] : undefined;
         const sieg = siege ? siege[0] > siege[1] : a.tore[0] > a.tore[1];
-        const b = daten.buchen(d, { format: a.format, b: a.b, tore: a.tore, sieg, bestOf: fx.bestOf || 1, spieler: res.players || [], key: null, fx: a.fixtureId, siege,
+        const b = daten.buchen(d, { format: a.format, b: a.b, tore: a.tore, sieg, bestOf: fx.bestOf || 1, spieler: res.players || [], key: a.key, fx: a.fixtureId, siege,
           ...(a.art && { art: a.art, ohneRang: M.ohneRang(a.art), gegner: a.gegner }),
-          serie: { ich: a.ich, partien: a.partien, besteTore: a.besteTore, meisteTore: a.meisteTore } });
+          serie: { ich: a.ich, partien: a.partien, besteTore: a.besteTore, meisteTore: a.meisteTore, ...(a.linien && { linien: a.linien }) } });
         log(`Training: ${a.format} ${a.tore.join(':')}, estimate ${b.vorher.toFixed(2)} -> ${b.nachher.toFixed(2)}`);
         sichern();
       }
@@ -211,7 +238,16 @@ function aktivieren({ kickoff, engine, scorebug, titles, playerBots, i18n, worte
     try { x = JSON.parse(text.slice(VORSILBE.length)); } catch { return false; }
     if (x && x.art === 'laden') {
       try { d = daten.laden(); } catch (e) { log(`Training: could not read the store: ${e.message}`); }
+      sammeln();
       senden();
+      return true;
+    }
+    // Watch in game: a moment of a recorded game. The answer goes along with the data once, it is not stored.
+    if (x && x.art === 'zeigen') {
+      const e = x.key && d.spiele.find((y) => y.key === x.key), a = e && (e.aufnahmen || []).find((y) => y.n === x.n);
+      if (!a || !zeigen) return false;
+      const r = zeigen(a.replay, { kurz: a.kurz }, x.t);
+      fenster.senden({ ...d, meldung: r.ok ? { text: r.startet ? 'Rocket League is starting without anticheat. Press NO at its prompt, the replay then opens by itself.' : 'The replay opens in Rocket League.' } : { text: r.error, fehler: true } });
       return true;
     }
     // Start rank: an even format starts again from its real rank, with test matches.

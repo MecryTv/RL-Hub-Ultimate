@@ -231,7 +231,8 @@ function start(ordner, log) {
       // The hub loads this one only when the first match starts, so it may not be there yet.
       const playerBots = { playerStrength: (...a) => (hubModul('setup/player-bots.js') || require(path.join(hubOrdner(), 'setup', 'player-bots.js'))).playerStrength(...a) };
       let senden = () => {};
-      const kanal = require('./training.js').aktivieren({ kickoff: hubModul('engine/kickoff.js'), engine: hubModul('engine/league.js'), scorebug: hubModul('setup/scorebug.js'), titles: hubModul('engine/titles.js'), playerBots, i18n: hubModul('renderer/i18n.js'), worte: jsonLesen(path.join(ordner, 'sprachen.json')) || {}, daten, fenster: { senden: (x) => senden(x) }, log });
+      const kanal = require('./training.js').aktivieren({ kickoff: hubModul('engine/kickoff.js'), engine: hubModul('engine/league.js'), scorebug: hubModul('setup/scorebug.js'), titles: hubModul('engine/titles.js'), playerBots, i18n: hubModul('renderer/i18n.js'), worte: jsonLesen(path.join(ordner, 'sprachen.json')) || {}, daten, fenster: { senden: (x) => senden(x) },
+        rcon: hubModul('setup/rcon.js'), aufnahmen: require('./training-aufnahmen.js').erstelle({ fs, path, bakkes, auswerten: require('./replays.js').auswerten, log }), zeigen: replays.zeigen, log });
       mitHauptfenster((win) => {
         const wc = win.webContents;
         senden = (x) => { if (!wc.isDestroyed()) wc.executeJavaScript(`window.__rlhuTraining && window.__rlhuTraining(${JSON.stringify(x)})`).catch(() => {}); };

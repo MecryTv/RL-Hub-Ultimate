@@ -5,7 +5,7 @@ const A = require('./training-auswertung.js');
 const M = require('./training-mehr.js')(A);
 
 const LEER = () => ({ v: 1, rl: {}, formate: {}, spiele: [] });
-const MAX_SPIELE = 100, MAX_AUFNAHMEN = 20;
+const MAX_SPIELE = 100;
 const objekt = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 // The parts that came after the first version. One of the wrong shape is dropped, the rest of the store stays.
 const TEILE = { tage: objekt, zuletzt: (x) => objekt(x) && ['mates', 'gegner'].every((s) => Array.isArray(x[s])), abzeichen: objekt, pokale: Array.isArray, cup: (x) => objekt(x) && Array.isArray(x.runden) && x.runden.every(Array.isArray), einheit: (x) => objekt(x) && Array.isArray(x.spiele) };
@@ -91,10 +91,7 @@ function erstelle({ fs, path, datei, jetzt = () => new Date(), zufall = Math.ran
   // No result arrived (quit, crash): listed, but the estimate stays.
   const abgebrochen = (d, { format: k, key }) => eintragen(d, { zeit: jetzt().toISOString(), format: k, abgebrochen: true, key });
 
-  // Recordings of matches older than the last 20 are deleted; their evaluation stays in the list.
-  const alteAufnahmen = (d) => d.spiele.slice(MAX_AUFNAHMEN).map((e) => e.key).filter(Boolean);
-
-  return { laden, speichern, einrichten, format, buchen, zuruecksetzen, abgebrochen, alteAufnahmen };
+  return { laden, speichern, einrichten, format, buchen, zuruecksetzen, abgebrochen };
 }
 
 module.exports = { erstelle };

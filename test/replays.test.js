@@ -340,3 +340,11 @@ test('watch in game when the game is closed: it is started, the command waits fo
   assert.deepEqual([laeuft.gesendet.length, laeuft.s.rlhu.replays.startet], [1, false]);
 });
 
+test('the training opens its own replays the same way, without a career', (t) => {
+  const u = umgebung(t), datei = 'Karriere\\2028-02-22 A vs B - Game 1.replay';
+  assert.deepEqual(u.r.zeigen(datei, null, 43.2), { ok: true, startet: false });
+  assert.deepEqual(u.gesendet[0][0], ['rcon_refresh_allowed', `ultimatereplays_play "${path.join(u.root, datei.replace('\\', path.sep)).replace(/\\/g, '/')}" 38.2`]);
+  assert.deepEqual(u.r.zeigen('..\\..\\x.replay', null, 1), { ok: false, error: 'There is no replay of this game.' });
+  assert.deepEqual(u.r.zeigen(undefined, null, 1), { ok: false, error: 'There is no replay of this game.' });
+  assert.deepEqual(u.r.zeigen('Karriere\\weg.replay', null, 1), { ok: false, error: 'The replay file is no longer there.' });
+});

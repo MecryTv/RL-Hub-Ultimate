@@ -160,3 +160,44 @@ test('four more badges: exam passed, cup won, session finished, handicap won by 
   const d = { ...stand([spiel(t, '1v1', [4, 1], { art: 'pruefung', ohneRang: true }), spiel(t, '1v1', [3, 1], { art: 'handicap' })]), pokale: [{ zeit: t, format: '1v1' }], tage: { '2026-12-22': { n: 4, s: 2, e: 1 } } };
   for (const k of ['pruefung', 'pokal', 'einheit', 'handicap']) assert.ok(A.abzeichenNeu(d).includes(k), k);
 });
+
+// ---- Play profile (W-0030) ----
+const linie = (me, team, goals, shots, saves, assists) => ({ me, bot: !me, team, goals, shots, saves, assists });
+test('the lines of the hub become sums for the player and the bots, with the goals of their team and against it', () => {
+  const eins = A.linienDazu(null, { teamGoals: 3, oppGoals: 1, players: [linie(true, 1, 2, 4, 1, 1), linie(false, 1, 1, 2, 0, 2), linie(false, 0, 1, 3, 2, 0), linie(false, 0, 0, 1, 1, 1)] });
+  assert.deepEqual(eins, { ich: { tore: 2, schuesse: 4, paraden: 1, vorlagen: 1, fuer: 3, gegen: 1 }, bots: { tore: 2, schuesse: 6, paraden: 3, vorlagen: 3, fuer: 5, gegen: 7 } });
+  const zwei = A.linienDazu(eins, { teamGoals: 0, oppGoals: 2, players: [linie(true, 1, 0, 1, 0, 0), linie(false, 0, 2, 2, 0, 0)] });
+  assert.deepEqual(zwei.ich, { tore: 2, schuesse: 5, paraden: 1, vorlagen: 1, fuer: 3, gegen: 3 });
+  assert.deepEqual(zwei.bots, { tore: 4, schuesse: 8, paraden: 3, vorlagen: 3, fuer: 7, gegen: 7 });
+  assert.equal(A.linienDazu(eins, { teamGoals: 1, oppGoals: 0 }), eins, 'a result without lines changes nothing');
+});
+
+const WERTE = { ich: { vorn: 30, ball: 60, boost: 300, luft: 0 }, bots: { vorn: 20, ball: 40, boost: 400, luft: 0 } };
+const LINIEN = { ich: { tore: 3, schuesse: 6, paraden: 2, vorlagen: 0, fuer: 3, gegen: 2 }, bots: { tore: 2, schuesse: 8, paraden: 1, vorlagen: 0, fuer: 2, gegen: 3 } };
+const auf = (rest) => ({ zeit: '2026-12-24T12:00:00Z', format: '1v1', tore: [3, 2], sieg: true, werte: { 1: WERTE }, linien: LINIEN, ...rest });
+test('the play profile compares the player with the bots of the same games, from five recorded games on', () => {
+  assert.deepEqual(A.profil({ spiele: [auf(), auf()] }, '1v1'), { n: 2, ab: 5 });
+  const p = A.profil({ spiele: Array.from({ length: 5 }, () => auf()) }, '1v1');
+  assert.equal(p.n, 5);
+  assert.deepEqual(p.achsen, { angriff: 75, abschluss: 100, abwehr: 100, ball: 75, boost: 38, luft: 50 }, 'twice as good is the end, nothing on both sides the middle');
+  assert.equal(p.schwach, 'boost');
+  assert.equal(p.stark, 'abschluss');
+});
+
+test('in a team the profile has teamplay instead of the ball, and leaves out other formats, exams and matches without a recording', () => {
+  const zwei = auf({ format: '2v2', linien: { ich: { ...LINIEN.ich, vorlagen: 1, fuer: 4 }, bots: { ...LINIEN.bots, vorlagen: 2, fuer: 8 } } });
+  const spiele = [...Array.from({ length: 5 }, () => zwei), auf({ format: '2v2', ohneRang: true }), auf({ format: '2v2', werte: undefined }), auf({ format: '2v2', abgebrochen: true }), auf()];
+  const p = A.profil({ spiele }, '2v2');
+  assert.equal(p.n, 5);
+  assert.equal(p.achsen.team, 50);
+  assert.equal('ball' in p.achsen, false);
+  assert.equal(A.profil({ spiele }, 'alle').n, 6);
+  assert.equal(A.profil({ spiele }, 'alle').achsen.team, 50, 'a duel has no assists and does not count for teamplay');
+});
+
+test('the profile looks at the last 20 recorded games, a series counts with all of its games', () => {
+  const schwach = { ich: { ...WERTE.ich, boost: 0 }, bots: WERTE.bots };
+  const p = A.profil({ spiele: [...Array.from({ length: 7 }, () => auf({ werte: { 1: WERTE, 2: WERTE, 3: WERTE } })), auf({ werte: { 1: schwach } })] }, '1v1');
+  assert.equal(p.n, 21);
+  assert.equal(p.achsen.boost, 38);
+});

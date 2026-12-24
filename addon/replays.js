@@ -227,16 +227,27 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, spiel = null, takt 
   function abspielen(state, { fx, spiel, t }) {
     const f = (state.fixtures || []).find((x) => x.id === fx), g = f && Number.isInteger(spiel) && (f.games || [])[spiel - 1];
     const r = eigene(state), e = r && r.spiele[`${fx}-${spiel}`], pfad = g && typeof g.replay === 'string' ? g.replay : e && !e.weg && e.spiel && e.spiel.replay;
+    if (pfad && state.career && state.career.pendingMatch != null) return nein('Possible after your match');
+    return gemerkt(r, zeigen(pfad, e, t));
+  }
+  // Tells the page of this career whether the game had to be started first.
+  function gemerkt(r, a) {
+    if (!a.ok) return a;
+    if (r) r.startet = a.startet;
+    return { ok: true };
+  }
+
+  // Opens one of the hub's replay files at a moment. e: the recording of that game, for its clock. Also used by the training (W-0030).
+  function zeigen(pfad, e, t) {
     if (!pfad || typeof pfad !== 'string' || !/\.replay$/i.test(pfad)) return nein('There is no replay of this game.');
     const datei = path.resolve(root, pfad), innen = path.relative(root, datei);
     // A semicolon would end the command in the BakkesMod console.
     if (!innen || innen.startsWith('..') || path.isAbsolute(innen) || datei.includes(';') || datei.includes('"')) return nein('There is no replay of this game.');
-    if (state.career && state.career.pendingMatch != null) return nein('Possible after your match');
     if (!fs.existsSync(datei)) return nein('The replay file is no longer there.');
     const b = bakkes();
     if (!b) return nein('BakkesMod was not found.');
     const sek = Number(t), { ab, uhr } = start(sek, uhrVon(e, sek));
-    return oeffnen(state, ['rcon_refresh_allowed', `ultimatereplays_play "${datei.replace(/\\/g, '/')}" ${ab}${uhr != null ? ` ${uhr}` : ''}`], b);
+    return oeffnen(['rcon_refresh_allowed', `ultimatereplays_play "${datei.replace(/\\/g, '/')}" ${ab}${uhr != null ? ` ${uhr}` : ''}`], b);
   }
 
   // The game clock (seconds left) at a moment of a recording, from its goals and scenes. null if unknown, at the start or in overtime.
@@ -256,20 +267,17 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, spiel = null, takt 
   }
 
   // Rocket League has to run with BakkesMod. If it does not, it is started the way the hub starts it for its menu, and the
-  // commands wait for BakkesMod to answer. startet tells the page which hint to show.
+  // commands wait for BakkesMod to answer. startet in the answer tells the page which hint to show.
   const START_PAUSE = 20000, START_FRIST = 150000, NOCHMAL = 3000;
-  function oeffnen(state, befehle, b) {
-    const r = eigene(state);
+  function oeffnen(befehle, b) {
     if (spiel && !spiel.laeuft()) {
       const grund = spiel.starten();
       if (grund) return nein(grund);
-      r.startet = true;
       warte(() => senden(befehle, b, START_FRIST), START_PAUSE);
-      return { ok: true };
+      return { ok: true, startet: true };
     }
-    r.startet = false;
     senden(befehle, b, 15000);
-    return { ok: true };
+    return { ok: true, startet: false };
   }
   // Again every few seconds while the game is not ready yet. A newer click replaces an older one that still waits.
   let auftrag = 0;
@@ -303,7 +311,7 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, spiel = null, takt 
     const reel = { v: 1, szenen: liste.map((x, i) => ({ datei: x.datei, ab: x.ab, bis: x.bis, ...(x.uhr != null && { uhr: x.uhr }), zeile1: `HIGHLIGHTS SEASON ${state.season}  ${i + 1}/${liste.length}`, zeile2: ascii(x.text) })) };
     fs.mkdirSync(q, { recursive: true });
     fs.writeFileSync(path.join(q, 'reel.json'), JSON.stringify(reel));
-    const a = oeffnen(state, ['rcon_refresh_allowed', 'ultimatereplays_reel'], b);
+    const a = gemerkt(r, oeffnen(['rcon_refresh_allowed', 'ultimatereplays_reel'], b));
     return a.ok ? { ok: true, n: liste.length } : a;
   }
 
@@ -356,7 +364,7 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, spiel = null, takt 
     return neu;
   }
 
-  return { befehle, einsammeln, abspielen, highlights, beobachten, festhalten, stern, regeln, aufraeumen, saisonwechsel, wegDamit: (state) => wegDamit(state, eigene(state)) };
+  return { befehle, einsammeln, abspielen, zeigen, highlights, beobachten, festhalten, stern, regeln, aufraeumen, saisonwechsel, wegDamit: (state) => wegDamit(state, eigene(state)) };
 }
 
 module.exports = { erstelle, auswerten };
