@@ -28,7 +28,7 @@ function hub({ exitWirkt = true, rconFehler = false } = {}) {
     execFileSync: (datei, args) => { h.getoetet.push([datei, ...args].join(' ')); if (args.includes('RocketLeague.exe')) h.rl = false; },
     execFile: (_datei, args, _o, fertig) => fertig(null, h.rl && args.join(' ').includes('RocketLeague.exe') ? 'RocketLeague.exe  1234 Console' : 'INFO: No tasks'),
   };
-  aktivieren({
+  h.ablauf = aktivieren({
     engine: h.engine, rcon: h.rcon, cp: h.cp, path, bakkes: () => 'C:/bm', log: (m) => h.logs.push(m),
     kurtine: { lower: (d) => h.gesenkt.push(d) }, boards: { cleanup: (g) => h.geraeumt.push(g) },
     beenden: (f) => { h.ende = f; }, warte: () => new Promise((f) => h.weiter.push(f)),
@@ -128,4 +128,17 @@ test('closing the hub right after the series closes the game too, otherwise not'
 
 test('a hub without the functions it needs is refused', () => {
   assert.throws(() => aktivieren({ engine: {}, rcon: {}, cp: {}, path, bakkes: () => null }), /missing in this hub version/);
+});
+
+test('it says while a game is being closed, so that nothing is opened in it', async () => {
+  const h = hub();
+  assert.equal(h.ablauf.schliesst(), false);
+  h.serieAus();
+  assert.equal(h.ablauf.schliesst(), true);
+  await h.schritt(5);
+  assert.equal(h.ablauf.schliesst(), false, 'gone');
+  h.rl = true;
+  h.serieAus();
+  h.neuesMatch();
+  assert.equal(h.ablauf.schliesst(), false, 'a new match has the game now');
 });

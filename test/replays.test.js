@@ -348,3 +348,38 @@ test('the training opens its own replays the same way, without a career', (t) =>
   assert.deepEqual(u.r.zeigen(undefined, null, 1), { ok: false, error: 'There is no replay of this game.' });
   assert.deepEqual(u.r.zeigen('Karriere\\weg.replay', null, 1), { ok: false, error: 'The replay file is no longer there.' });
 });
+
+test('a ten minute game: a moment of its first five minutes opens there, not at five minutes left', (t) => {
+  const u = umgebung(t), datei = 'Karriere\\2028-02-22 A vs B - Game 1.replay';
+  const zeit = (sek, uhr) => { u.gesendet.length = 0; u.r.zeigen(datei, { kurz: { tore: [{ t: sek, uhr }], szenen: [] } }, sek); return u.gesendet[0][0][1].split(' ').slice(-2).map(Number); };
+  assert.deepEqual(zeit(52, 550), [45, 555]);
+  assert.deepEqual(zeit(2, 599), [0, 600], 'never before the kickoff');
+  assert.deepEqual(zeit(500, 110), [185, 115], 'later on it starts early and the clock leads the way');
+});
+
+test('watch in game while the game is being closed after a series: it waits until it is gone, then starts it anew', async (t) => {
+  const spaeter = [], gestartet = [];
+  let zu = true, da = true;
+  const u = umgebung(t, { spiel: { schliesst: () => zu, laeuft: () => da, starten: () => { gestartet.push(1); return null; } }, warte: (f, ms) => spaeter.push([f, ms]) }), datei = 'Karriere\\2028-02-22 A vs B - Game 1.replay';
+  assert.deepEqual(u.r.zeigen(datei, null, 43.2), { ok: true, startet: true }, 'the page says that the game starts');
+  assert.deepEqual([u.gesendet.length, gestartet.length, spaeter.length], [0, 0, 1], 'nothing goes into the closing game');
+  spaeter.shift()[0]();
+  assert.deepEqual([u.gesendet.length, gestartet.length, spaeter.length], [0, 0, 1], 'still closing');
+  assert.deepEqual(u.r.zeigen(datei, null, 10), { ok: true, startet: true });
+  zu = da = false;
+  spaeter.splice(0).forEach(([f]) => f());
+  assert.equal(gestartet.length, 1, 'two clicks start it once');
+  assert.equal(spaeter[0][1], 20000);
+  spaeter.shift()[0]();
+  assert.match(u.gesendet[0][0][1], / 5$/, 'the newer click counts');
+});
+
+test('the game cannot be started after waiting: the log says why', (t) => {
+  const spaeter = [];
+  let zu = true;
+  const u = umgebung(t, { spiel: { schliesst: () => zu, laeuft: () => false, starten: () => 'Start Steam first.' }, warte: (f) => spaeter.push(f) });
+  u.r.zeigen('Karriere\\2028-02-22 A vs B - Game 1.replay', null, 1);
+  zu = false;
+  spaeter.shift()();
+  assert.match(u.logs.join(), /Start Steam first/);
+});

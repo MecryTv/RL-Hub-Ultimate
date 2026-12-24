@@ -65,7 +65,7 @@ function aufbau(t, { rl = { '1v1': { rl: 3, stufe: 0 } }, playerBots, extra, zuf
   const i18n = { sprache: 'de', getLanguage: () => i18n.sprache };
   // The hub's score line writes layout.json with one picture per bot tactic.
   const scorebug = { render: async (o) => { const lay = { matchId: String(o.spec.matchId), tactics: { w: 620, h: 84, gap: 10, files: { attacking: 'tactic-attacking.png' } } }; fs.writeFileSync(path.join(o.dir, 'layout.json'), JSON.stringify(lay)); return lay; } };
-  const t1 = aktivieren({ kickoff, engine, scorebug, titles: { keyOf: (n) => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '') }, i18n, worte, daten, fenster: { senden: (x) => gesendet.push(x) }, playerBots, ...extra, log: (m) => logs.push(m), jetzt: () => new Date('2026-12-21T18:00:00Z'), zufall });
+  const t1 = aktivieren({ kickoff, engine, scorebug, titles: { keyOf: (n) => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '') }, i18n, worte, daten, fenster: { senden: (x) => gesendet.push(x) }, playerBots, log: (m) => logs.push(m), jetzt: () => new Date('2026-12-21T18:00:00Z'), zufall, ...extra });
   return { kickoff, engine, scorebug, i18n, ordner, daten, gesendet, logs, orig, kanal: t1, stand: () => daten.laden() };
 }
 const kickoffOpts = { home: 2, away: 3, lineups: { home: ['me', 21, 22], away: [31, 32, 33] }, me: { name: 'Ich', rating: 75 }, control: 'me', teamSize: 3, bestOf: 5 };
@@ -479,7 +479,7 @@ test('the strength never leaves the ladder', (t) => {
 });
 
 // ---- Recordings (W-0030) ----
-function mitAufnahmen(t) {
+function mitAufnahmen(t, dazu) {
   const gesendet = [], uhren = [], gezeigt = [], gesammelt = [];
   let antwort = { ok: true, startet: false };
   const rcon = { send: async (b) => { gesendet.push(b); return 'ok'; } };
@@ -487,7 +487,7 @@ function mitAufnahmen(t) {
     befehle: (liste, lauf) => [...liste, `lauf ${lauf ? `${lauf.fixtureId} ${lauf.key} ${lauf.partien || 0}` : '-'}`],
     einsammeln: (d, lauf, letzte) => { gesammelt.push([lauf, letzte && letzte.key]); const e = d.spiele.find((x) => letzte && x.key === letzte.key); if (!e || e.aufnahmen) return false; e.aufnahmen = [{ n: 1, kurz: { v: 1 }, replay: letzte.fx.games.length ? 'Kick Off/A.replay' : null }]; return true; },
   };
-  const a = aufbau(t, { extra: { rcon, aufnahmen, zeigen: (...x) => { gezeigt.push(x); return antwort; }, takt: (f, ms) => { uhren.push([f, ms]); return { unref() {} }; } } });
+  const a = aufbau(t, { extra: { rcon, aufnahmen, zeigen: (...x) => { gezeigt.push(x); return antwort; }, takt: (f, ms) => { uhren.push([f, ms]); return { unref() {} }; }, ...dazu } });
   return { ...a, fensterDaten: () => a.gesendet, rcon, gesendet, uhren, gezeigt, gesammelt, antworte: (x) => { antwort = x; } };
 }
 test('a training match gets a key of its own, the plugin is armed with it, and its recording lands in the match', async (t) => {
@@ -544,4 +544,16 @@ test('an error while collecting or arming never stops the hub', async (t) => {
   assert.deepEqual(await rcon.send(['rlcareer_arm 2000054']), ['rlcareer_arm 2000054']);
   assert.equal(a.kanal.empfangen('rlhu-training:{"art":"laden"}'), true);
   assert.match(a.logs.join(), /recordings: nein/);
+});
+
+test('after a pause longer than the clock, the end of the match looks for its recording again', (t) => {
+  let zeit = Date.parse('2026-12-21T18:00:00Z');
+  const a = mitAufnahmen(t, { jetzt: () => new Date(zeit) }), r = a.kickoff.createMatch(welt(), { rlhuTraining: { format: '1v1' }, bestOf: 1 }, 2000055);
+  a.rcon.send(['rlcareer_arm 2000055']);
+  zeit += 31 * 60 * 1000;
+  a.uhren[0][0]();
+  a.engine.applyUserResult(r.state, r.state.fixtures[0], { teamGoals: 1, oppGoals: 0, players: [] });
+  assert.equal(a.uhren.length, 2, 'a new clock');
+  a.uhren[1][0]();
+  assert.equal(a.stand().spiele[0].aufnahmen.length, 1);
 });

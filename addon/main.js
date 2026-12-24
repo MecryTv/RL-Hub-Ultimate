@@ -209,7 +209,8 @@ function start(ordner, log) {
   log(`Hub ${version}, tested with ${stand.getestet}`);
   let ultimate = false;
   const bakkes = () => { try { return hubModul('setup/discover.js').bakkesModDir() || null; } catch { return null; } };
-  const replays = require('./replays.js').erstelle({ fs, path, bakkes, ziel: path.join(app.getPath('userData'), 'rl-hub-ultimate', 'replays'), root: path.join(app.getPath('documents'), 'RL Career Replays'), rcon: hubModul('setup/rcon.js'), log, spiel: spielStarter(app, log) });
+  let ende = null; // closing the game after a series, once it is switched on below
+  const replays = require('./replays.js').erstelle({ fs, path, bakkes, ziel: path.join(app.getPath('userData'), 'rl-hub-ultimate', 'replays'), root: path.join(app.getPath('documents'), 'RL Career Replays'), rcon: hubModul('setup/rcon.js'), log, spiel: { ...spielStarter(app, log), schliesst: () => !!ende && ende.schliesst() } });
   funktionen([
     ['Ultimate tab', () => {
       const hub = hubOrdner(), bilder = hub && require('./spielerbilder.js').erstelle({ fs, fotos: path.join(hub, 'renderer', 'players'), ziel: path.join(app.getPath('temp'), 'rl-hub-ultimate', 'cards'), engine: hubModul('engine/league.js') });
@@ -247,10 +248,10 @@ function start(ordner, log) {
     ['Coach prices', () => require('./trainer.js').aktivieren({ engine: hubModul('engine/league.js') })],
     ['Titles', () => require('./titel.js').aktivieren({ engine: hubModul('engine/league.js'), titles: hubModul('engine/titles.js'), log })],
     // Closes Rocket League after a series when the hub leaves it open (W-0024).
-    ['Game closes', () => require('./spiel-schliessen.js').aktivieren({
+    ['Game closes', () => { ende = require('./spiel-schliessen.js').aktivieren({
       engine: hubModul('engine/league.js'), rcon: hubModul('setup/rcon.js'), cp: require('child_process'), kurtine: hubModul('setup/curtain.js'), boards: hubModul('boards.js') || hubModul('boards/index.js'),
       path, bakkes, beenden: (f) => app.on('will-quit', f), log,
-    })],
+    }); }],
     ['Team color', () => {
       if (!darfTeamfarbe(version, stand, erzwungen, !!dev)) throw new Error(version === stand.getestet ? 'waiting for the test match' : 'this hub version has not been tested yet');
       const bakkes = hubModul('setup/discover.js').bakkesModDir();

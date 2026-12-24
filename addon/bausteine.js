@@ -80,7 +80,7 @@
   // The goals of a game (k) on its time, each with a button that plays it from there, and the pressure below. ohne: no replay to open.
   function torleiste(k, { klick, ohne }) {
     const ich = k.ich != null ? k.spieler[k.ich].team : 0, dauer = Math.max(k.dauer || 0, 60), stand = [0, 0];
-    let zuletzt = -8;
+    let zuletzt = -5; // a name in the first six percent would be cut off at the edge
     const marken = k.tore.map((g) => {
       const wo = Math.min(100, Math.max(0, ((g.t - k.start) / dauer) * 100)), eng = wo - zuletzt < 11;
       zuletzt = eng ? zuletzt : wo;

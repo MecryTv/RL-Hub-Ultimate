@@ -26,7 +26,7 @@ Every recorded game holds all players, and the bots play at the player's level, 
 | Boost | boost used per minute |
 | In the air | share of the time in the air |
 
-Exams and matches against the earlier self stay out, their bots are not at the player's level. Where both have nothing, the axis is 50; where only the bots have nothing, it is 100.
+Exams and matches against the earlier self stay out, their bots are not at the player's level. Where both have nothing, the axis is 50; where only the bots have nothing, it is 100. If one side has no shot at all, finishing and defence have nothing to compare and stay at 50.
 
 ## Data
 
@@ -38,6 +38,6 @@ Exams and matches against the earlier self stay out, their bots are not at the p
 
 ## Limits
 
-- Opening a replay needs Rocket League; if it is not running it is started the way the career does it.
+- Opening a replay needs Rocket League; if it is not running it is started the way the career does it. Right after a series the game is being closed: the replay then waits until it is gone and starts it anew.
 - An abandoned match has no result, so its recording is deleted.
 - Recordings of matches before this version do not exist; the profile starts empty.

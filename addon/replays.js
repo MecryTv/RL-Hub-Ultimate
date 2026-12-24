@@ -262,7 +262,8 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, spiel = null, takt 
   // Where the plugin opens the replay: VORHER seconds before the moment on the game clock if it is known. The replay time is at least
   // the time played, so the plugin starts there and moves forward by the clock. Without a clock the recorded time has to do.
   function start(t, uhr) {
-    if (uhr != null) { const ziel = Math.min(300, uhr + VORHER); return { ab: Math.max(0, 300 - ziel), uhr: ziel }; }
+    // Training also has games of ten minutes; only there the clock can show more than five.
+    if (uhr != null) { const voll = uhr > 300 ? 600 : 300, ziel = Math.min(voll, uhr + VORHER); return { ab: Math.max(0, voll - ziel), uhr: ziel }; }
     return { ab: Number.isFinite(t) ? Math.min(7200, Math.max(0, Math.round((t - VORHER) * 10) / 10)) : 0, uhr: null };
   }
 
@@ -270,6 +271,17 @@ function erstelle({ fs, path, bakkes, ziel, root, rcon, log, spiel = null, takt 
   // commands wait for BakkesMod to answer. startet in the answer tells the page which hint to show.
   const START_PAUSE = 20000, START_FRIST = 150000, NOCHMAL = 3000;
   function oeffnen(befehle, b) {
+    // After a series the game is being closed (W-0024). Whatever is opened now would go with it, so it waits for the end.
+    if (spiel && spiel.schliesst && spiel.schliesst()) {
+      const nr = ++auftrag, dann = () => {
+        if (nr !== auftrag) return;
+        if (spiel.schliesst()) { warte(dann, NOCHMAL); return; }
+        const r = oeffnen(befehle, b);
+        if (!r.ok) log(`Replays, watch in game: ${r.error}`);
+      };
+      warte(dann, NOCHMAL);
+      return { ok: true, startet: true };
+    }
     if (spiel && !spiel.laeuft()) {
       const grund = spiel.starten();
       if (grund) return nein(grund);

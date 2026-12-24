@@ -575,3 +575,12 @@ test('the answer to "watch in game" is a toast, once', () => {
   x.knopf('Leistung').klick();
   assert.equal(x.aufrufe.length, 1);
 });
+
+test('the answer to "watch in game" leaves the open report as it is, so it does not jump to its top', () => {
+  const x = inLeistung({ ...STAND, spiele: [mitBericht(), ...STAND.spiele] });
+  x.knopf('Bericht').klick();
+  const tor = x.klasse('tor')[0];
+  x.w.__rlhuTraining({ ...STAND, spiele: [mitBericht(), ...STAND.spiele], meldung: { text: 'The replay opens in Rocket League.' } });
+  assert.equal(x.aufrufe.at(-1)[0], 'toast');
+  assert.equal(x.klasse('tor')[0], tor, 'the same page');
+});

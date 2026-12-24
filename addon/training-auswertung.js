@@ -172,10 +172,10 @@ function linienDazu(alt, { players, teamGoals, oppGoals }) {
 const PROFIL_AB = 5, PROFIL_SPIELE = 20;
 // Six axes from 0 to 100 over the last 20 recorded games: 50 is as good as the bots, 100 twice as good or more.
 function profil(d, tab) {
-  const l = [];
+  const l = [], beide = (x) => x && x.ich && x.bots;
   let n = 0;
   for (const e of gewertet(d)) {
-    if ((tab !== 'alle' && e.format !== tab) || !e.werte || !e.linien || !e.linien.bots) continue;
+    if ((tab !== 'alle' && e.format !== tab) || !e.werte || !beide(e.linien) || !Object.values(e.werte).every(beide)) continue;
     l.push(e);
     n += Object.keys(e.werte).length;
     if (n >= PROFIL_SPIELE) break;

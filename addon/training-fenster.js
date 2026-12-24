@@ -449,6 +449,7 @@
     const erst = !daten, { meldung, ...d } = neu || {};
     if (meldung && window.showToast) window.showToast(t(meldung.text), meldung.fehler ? 'error' : undefined); // the answer to "watch in game"
     daten = neu && d;
+    if (meldung && !erst) return; // nothing else has changed, and drawing again would scroll the page to its top
     if (erst) for (const k of GLEICH) { const r = d && d.rl && d.rl[k]; if (r) wahl[k] = { rl: r.rl, stufe: r.stufe }; weiss[k] = !!(d && d.rl && k in d.rl && !r); }
     if (offenIst) seite(); else if (nachFx != null) nachSeite(); else if (erst && window.render) window.render();
   };

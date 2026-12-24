@@ -77,6 +77,7 @@ function aktivieren({ engine, rcon, cp, kurtine, boards, path, bakkes, beenden, 
   };
 
   if (typeof beenden === 'function') beenden(() => { if (offen) { spielToeten(); botsToeten(); } });
+  return { schliesst: () => offen };
 }
 
 module.exports = { aktivieren };

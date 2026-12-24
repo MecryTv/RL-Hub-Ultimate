@@ -176,6 +176,7 @@ function aktivieren({ kickoff, engine, scorebug, titles, playerBots, i18n, worte
           serie: { ich: a.ich, partien: a.partien, besteTore: a.besteTore, meisteTore: a.meisteTore, ...(a.linien && { linien: a.linien }) } });
         log(`Training: ${a.format} ${a.tore.join(':')}, estimate ${b.vorher.toFixed(2)} -> ${b.nachher.toFixed(2)}`);
         sichern();
+        if (aufnahmen) beobachten(); // the clock may have run out in a long pause
       }
     } catch (e) { aktuell = null; log(`Training: the result could not be booked: ${e.message}`); }
     return back;

@@ -201,3 +201,8 @@ test('the profile looks at the last 20 recorded games, a series counts with all 
   assert.equal(p.n, 21);
   assert.equal(p.achsen.boost, 38);
 });
+
+test('a damaged entry is left out of the profile, the page still opens', () => {
+  const heil = Array.from({ length: 5 }, () => auf());
+  for (const rest of [{ werte: { 1: null } }, { werte: 'x' }, { werte: { 1: { ich: WERTE.ich } } }, { linien: { bots: LINIEN.bots } }]) assert.equal(A.profil({ spiele: [auf(rest), ...heil] }, '1v1').n, 5, JSON.stringify(rest));
+});
