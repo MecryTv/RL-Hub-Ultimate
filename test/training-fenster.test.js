@@ -380,13 +380,45 @@ test('a session: choose the focus, play the four steps, read the evaluation', as
   x.knopf('Match 3 spielen').klick();
   await pause();
   assert.equal(x.gestartet[0].rlhuTraining.art, 'einheit');
-  const y = inMehr({ ...STAND, einheit: { format: '1v1', schwerpunkt: 'abschluss', spiele: [s(), s({ ziel: true }), s({ ziel: false, tore: [1, 2], sieg: false, vorher: 11.2, nachher: 11.1 }), s({ vorher: 11.1, nachher: 11.3 })], fertig: true } });
+  const y = inMehr({ ...STAND, einheit: { format: '1v1', schwerpunkt: 'abschluss', spiele: [s(), s({ ziel: true, vorher: 11.2 }), s({ ziel: false, tore: [1, 2], sieg: false, vorher: 11.2, nachher: 11.1 }), s({ vorher: 11.1, nachher: 11.3 })], fertig: true } });
   inKarte(karte_(y, 'einheit'), 'Zur Auswertung').klick();
   const text = y.app.textContent;
   assert.match(text, /1 von 2/);
   assert.match(text, /\+30/, 'from 11 to 11.3');
   y.knopf('Nächste Einheit planen').klick();
   assert.ok(y.knopf('Einheit starten'));
+});
+
+test('0.8.0 review: the points of a session are those of its own matches, others in between do not count', () => {
+  const s = (vorher, nachher) => ({ tore: [3, 1], sieg: true, vorher, nachher, tor: 3, paraden: 1 });
+  const x = inMehr({ ...STAND, einheit: { format: '1v1', schwerpunkt: 'abschluss', spiele: [s(11, 11.2), s(9, 9.2), s(9.2, 9.4), s(9.4, 9.6)], fertig: true } });
+  inKarte(karte_(x, 'einheit'), 'Zur Auswertung').klick();
+  assert.match(x.app.textContent, /\+80/);
+});
+
+test('0.8.0 review: a new cup from the page of the last one has its format', () => {
+  const d = { ...STAND, formate: { ...STAND.formate, '2v2': platziert }, cup: M_.cupNeu('2v2', () => 0.4) };
+  M_.nachMatch(d, { art: 'cup', format: '2v2', sieg: false, zeit: '2026-12-24T12:00:00Z' }, { partien: [0, 2], zufall: () => 0.4 });
+  const x = inMehr(d);
+  inKarte(karte_(x, 'cup'), 'Letzter Cup').klick();
+  x.knopf('Neuen Cup starten').klick();
+  gleich(x.gesendet().at(-1), { art: 'cup', format: '2v2' });
+});
+
+test('0.8.0 review: a double click does not give up a cup, and the question is gone after a match', async () => {
+  const x = inMehr({ ...STAND, cup: M_.cupNeu('1v1', () => 0.4) });
+  inKarte(karte_(x, 'cup'), 'Zum Turnierbaum').klick();
+  x.knopf('Cup aufgeben').klick();
+  const n = x.gesendet().length;
+  for (const f of x.knopf('Ja, aufgeben').hoert.click) f({ detail: 2 });
+  assert.equal(x.gesendet().length, n);
+  x.knopf('Viertelfinale spielen').klick();
+  await pause();
+  x.w.__rlhuTraining({ ...STAND, cup: M_.cupNeu('1v1', () => 0.4) });
+  x.klick();
+  x.knopf('Herausforderungen').klick();
+  inKarte(karte_(x, 'cup'), 'Zum Turnierbaum').klick();
+  assert.ok(x.knopf('Cup aufgeben'), 'asks again');
 });
 
 test('exam, earlier self and handicap: open or closed with the reason', async () => {

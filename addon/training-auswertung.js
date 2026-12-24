@@ -33,8 +33,8 @@ function serie(d) {
   return n;
 }
 
-// ---- Training days (W-0029): d.tage = { '2026-12-24': { n, s, r: { '1v1': 11.4 }, e } }, by local date. The match list ends
-// after 100 matches, the days stay. n matches, s wins, r the estimate of each placed format that day, e finished sessions.
+// ---- Training days (W-0029): d.tage = { '2026-12-24': { n, s, r: { '1v1': 11.4 }, p: { '1v1': 0.2 }, e } }, by local date. The match list ends
+// after 100 matches, the days stay. n matches, s wins, r the estimate of each placed format that day, p the steps it moved, e finished sessions.
 const zwei = (n) => String(n).padStart(2, '0');
 const tag = (z) => `${z.getFullYear()}-${zwei(z.getMonth() + 1)}-${zwei(z.getDate())}`;
 const datum = (t) => { const [j, m, x] = t.split('-').map(Number); return new Date(j, m - 1, x); };
@@ -45,6 +45,7 @@ function tagDazu(tage, e) {
   x.n++;
   if (gewonnen(e)) x.s++;
   if ((!e.test || e.einstufung) && Number.isFinite(e.nachher)) x.r = { ...x.r, [e.format]: e.nachher };
+  if (!e.test && Number.isFinite(e.nachher - e.vorher)) x.p = { ...x.p, [e.format]: ((x.p || {})[e.format] || 0) + e.nachher - e.vorher };
 }
 
 // Training days in a row up to today; a day without a match yet does not end the streak.
@@ -55,17 +56,14 @@ function tagesserie(d, jetzt) {
   return n;
 }
 
-// A month (0 to 11) for the calendar: every day, the sums, and the steps each format moved since the last day before it.
+// A month (0 to 11) for the calendar: every day, the sums, and the steps each format moved.
 function monat(d, jahr, m) {
   const alle = d.tage || {}, tage = Array.from({ length: new Date(jahr, m + 1, 0).getDate() }, (_, i) => {
     const t = tag(new Date(jahr, m, i + 1)), x = alle[t] || {};
     return { tag: t, n: x.n || 0, s: x.s || 0, e: x.e || 0 };
   });
   const summe_ = (k) => tage.reduce((n, x) => n + x[k], 0), punkte = {};
-  for (const k of GLEICH) {
-    const mit = Object.keys(alle).filter((t) => alle[t].r && Number.isFinite(alle[t].r[k])).sort(), drin = mit.filter((t) => t >= tage[0].tag && t <= tage.at(-1).tag);
-    if (drin.length) punkte[k] = alle[drin.at(-1)].r[k] - alle[mit.filter((t) => t < tage[0].tag).at(-1) || drin[0]].r[k];
-  }
+  for (const x of tage) for (const [k, p] of Object.entries((alle[x.tag] || {}).p || {})) punkte[k] = (punkte[k] || 0) + p;
   return { tage, spiele: summe_('n'), siege: summe_('s'), trainiert: tage.filter((x) => x.n).length, einheiten: summe_('e'), punkte };
 }
 

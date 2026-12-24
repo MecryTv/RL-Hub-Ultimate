@@ -85,6 +85,7 @@ function erstelle({ fs, path, datei, jetzt = () => new Date(), zufall = Math.ran
     if (!f || f.wir !== f.sie) return false;
     d.formate[k] = neu(W.start(k, d.rl[k] || {}));
     for (const teil of ['cup', 'einheit']) if (d[teil] && d[teil].format === k) delete d[teil];
+    for (const x of Object.values(d.tage || {})) if (x && x.r) delete x.r[k]; // the earlier self starts again too
     return true;
   }
 

@@ -2,7 +2,7 @@
   // The training mode in the hub window (W-0023): a fourth tile on the start screen and the training's own menu with a rail
   // (Play, Challenges, Performance, Calendar, Ranks, Start rank), the week band and a test-match gate per even format. The tile only shows once the
   // main process has sent the training's data.
-  const { t, h, svg, sprache, zahl, ort } = B, M = mehr(A);
+  const { t, h, einzeln, svg, sprache, zahl, ort } = B, M = mehr(A);
   const STUFE = ['I', 'II', 'III'];
   // The real Rocket League ranks as the game calls them in each language. Kept here, because "Champion" already
   // stands in the dictionary with another meaning.
@@ -243,21 +243,21 @@
   function mehrSeite() {
     const P = mehrVon(), k = platziert(mehrFormat) ? mehrFormat : platziert(gewaehlt) ? gewaehlt : GLEICH.find(platziert);
     const setze = (f) => (...a) => { f(...a); seite(); }, zu = setze(() => { unter = null; planen = false; frage = null; }), fragen = setze(() => { frage = unter; });
-    const neuerCup = setze(() => { unter = 'cup'; frage = null; senden({ art: 'cup', format: k }); });
+    const neuerCup = (format) => setze(() => { unter = 'cup'; frage = null; senden({ art: 'cup', format }); });
     if (unter === 'cup' && daten.cup) {
-      return P.cupSeite(daten, { spielen, zurueck: zu, neuerCup, frage: frage === 'cup', fragen, ende: setze(() => { unter = null; frage = null; senden({ art: 'cupEnde' }); }) });
+      return P.cupSeite(daten, { spielen, zurueck: zu, neuerCup: neuerCup(daten.cup.format), frage: frage === 'cup', fragen, ende: setze(() => { unter = null; frage = null; senden({ art: 'cupEnde' }); }) });
     }
     if (unter === 'einheit' && k) {
       return P.einheitSeite(daten, k, { neu: planen, wahl: schwerpunkt, waehle: setze((x) => { schwerpunkt = x; }), starten: setze((x) => { planen = false; senden({ art: 'einheit', format: k, schwerpunkt: x }); }), spielen, zurueck: zu,
         planen: setze(() => { planen = true; }), frage: frage === 'einheit', fragen, ende: setze(() => { unter = null; frage = null; senden({ art: 'einheitEnde' }); }) });
     }
-    return P.uebersicht(daten, k, { waehle: setze((x) => { mehrFormat = x; }), zuTests: setze(() => { teil = 'spielen'; }), spielen, neuerCup, oeffne: setze((x, neu) => { unter = x; planen = !!neu; }) });
+    return P.uebersicht(daten, k, { waehle: setze((x) => { mehrFormat = x; }), zuTests: setze(() => { teil = 'spielen'; }), spielen, neuerCup: neuerCup(k), oeffne: setze((x, neu) => { unter = x; planen = !!neu; }) });
   }
 
   const seitenVon = () => seitenObj || (seitenObj = seitenBauen({ h, t, zahl, svg, W, A, emblem,
     hilfe: { wappen, grafik, fragezeichen, rangName, bis, balken, ikon, iso, ABZ, testmatch, platziert, ART, gegnerVon, artName, rlNamen: () => RL[sprache()] || RL.en } }));
   let mehrObj = null;
-  const mehrVon = () => mehrObj || (mehrObj = mehrSeiten({ h, t, zahl, ort, W, A, M, teamwappen, hilfe: { wappen, grafik, rangName, ikon, iso, spielerName, platziert, ABZ } }));
+  const mehrVon = () => mehrObj || (mehrObj = mehrSeiten({ h, einzeln, t, zahl, ort, W, A, M, teamwappen, hilfe: { wappen, grafik, rangName, ikon, iso, spielerName, platziert, ABZ } }));
 
   function zurueck() {
     if (teil === 'mehr' && unter) { unter = null; planen = false; frage = null; seite(); return; } // from the cup or the session to the challenges
@@ -277,6 +277,7 @@
     startet = false;
     if (!r || r.ok === false) { if (window.showToast) window.showToast((r && r.error && t(r.error)) || t('The match could not be started.'), 'error'); return; }
     offenIst = false;
+    frage = null;
     // The hub keeps its data in its own S and remembers the match it started; with them the start screen turns into the match screen.
     const fx = r.career && Array.isArray(r.career.fixtures) && r.career.fixtures[0];
     try { S = r; } catch { /* another hub: render shows what it has */ }

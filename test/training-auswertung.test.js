@@ -104,14 +104,14 @@ test('a day is the local date, also shortly before and after midnight', () => {
   assert.equal(A.tag(amTag(2027, 1, 1, 0, 1)), '2027-01-01');
 });
 
-test('a match adds to its day: matches, wins, and the estimate only of a placed format', () => {
+test('a match adds to its day: matches, wins, the estimate of a placed format and how far it moved', () => {
   const tage = {};
-  A.tagDazu(tage, spiel(amTag(2026, 12, 24), '1v1', [3, 1], { nachher: 12.4 }));
-  A.tagDazu(tage, spiel(amTag(2026, 12, 24, 20), '1v1', [0, 1], { nachher: 12.1 }));
-  A.tagDazu(tage, spiel(amTag(2026, 12, 24, 21), '2v2', [0, 1], { nachher: 9, test: true }));
-  assert.deepEqual(tage, { '2026-12-24': { n: 3, s: 1, r: { '1v1': 12.1 } } });
-  A.tagDazu(tage, spiel(amTag(2026, 12, 25), '2v2', [1, 0], { nachher: 9.5, test: true, einstufung: true }));
-  assert.deepEqual(tage['2026-12-25'], { n: 1, s: 1, r: { '2v2': 9.5 } });
+  A.tagDazu(tage, spiel(amTag(2026, 12, 24), '1v1', [3, 1], { vorher: 12, nachher: 12.5 }));
+  A.tagDazu(tage, spiel(amTag(2026, 12, 24, 20), '1v1', [0, 1], { vorher: 12.5, nachher: 12.25 }));
+  A.tagDazu(tage, spiel(amTag(2026, 12, 24, 21), '2v2', [0, 1], { vorher: 10, nachher: 9, test: true }));
+  assert.deepEqual(tage, { '2026-12-24': { n: 3, s: 1, r: { '1v1': 12.25 }, p: { '1v1': 0.25 } } });
+  A.tagDazu(tage, spiel(amTag(2026, 12, 25), '2v2', [1, 0], { vorher: 9, nachher: 9.5, test: true, einstufung: true }));
+  assert.deepEqual(tage['2026-12-25'], { n: 1, s: 1, r: { '2v2': 9.5 } }, 'a placement sets the estimate, it is no progress');
 });
 
 test('the day streak runs over month and year, and today may still be empty', () => {
@@ -122,14 +122,14 @@ test('the day streak runs over month and year, and today may still be empty', ()
   assert.equal(A.tagesserie(stand(), amTag(2027, 1, 3)), 0);
 });
 
-test('a month: one entry per day, its sums, and how far each format moved', () => {
-  const d = mitTagen({ '2026-11-30': { n: 1, s: 1, r: { '1v1': 11 } }, '2026-12-01': { n: 2, s: 1, r: { '1v1': 11.5 } }, '2026-12-31': { n: 3, s: 3, r: { '1v1': 12.25, '2v2': 7 }, e: 1 }, '2027-01-01': { n: 9, s: 9, r: { '1v1': 20 } } });
+test('a month: one entry per day, its sums, and the points each format moved, from its first day on', () => {
+  const d = mitTagen({ '2026-11-30': { n: 1, s: 1, p: { '1v1': 5 } }, '2026-12-01': { n: 2, s: 1, p: { '1v1': 0.5 } }, '2026-12-31': { n: 3, s: 3, p: { '1v1': 0.75, '2v2': -0.25 }, e: 1 }, '2027-01-01': { n: 9, s: 9, p: { '1v1': 7 } } });
   const m = A.monat(d, 2026, 11);
   assert.equal(m.tage.length, 31);
   assert.deepEqual(m.tage[0], { tag: '2026-12-01', n: 2, s: 1, e: 0 });
   assert.deepEqual(m.tage[1], { tag: '2026-12-02', n: 0, s: 0, e: 0 });
   assert.deepEqual([m.spiele, m.siege, m.trainiert, m.einheiten], [5, 4, 2, 1]);
-  assert.deepEqual(m.punkte, { '1v1': 1.25, '2v2': 0 }, 'from the last day before the month, or the first one in it');
+  assert.deepEqual(m.punkte, { '1v1': 1.25, '2v2': -0.25 });
   assert.equal(A.monat(d, 2027, 1).tage.length, 28);
 });
 

@@ -291,7 +291,7 @@
   .rlhu-t-raenge .rlhu-t-leiter { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
-/* Challenges (W-0025 to W-0028): six cards, the cup's bracket, the session's steps. */
+/* Challenges (W-0025 to W-0028): five cards, the cup's bracket, the session's steps. */
 .rlhu-t-ri .rlhu-t-punkt { position: absolute; top: 9px; left: 34px; width: 10px; height: 10px; border-radius: 50%; background: var(--t-koralle); }
 .rlhu-t-tabs .rlhu-t-tab.rlhu-t-zu { background: var(--t-fl); margin: 0; padding: 9px 20px; font-weight: 800; font-size: 15px; letter-spacing: .05em; display: inline-flex; gap: 8px; align-items: center; color: var(--t-leise); opacity: .75; }
 .rlhu-t-tabs .rlhu-t-tab.rlhu-t-zu svg { width: 14px; height: 14px; fill: currentColor; }

@@ -151,9 +151,9 @@ const PLATZIERT = { s: 11.39, u: 1, tests: 0, testErg: [true, false, false], spi
 test('a match is kept on its day, a finished store of 0.7 gets its days from the match list', (t) => {
   const { d, datei } = aufbau(t);
   const e = (tag, nachher, rest) => ({ zeit: new Date(2026, 11, tag, 12).toISOString(), format: '1v1', tore: [2, 1], sieg: true, b: 12, vorher: 12, nachher, test: false, spieler: [], key: null, ...rest });
-  schreiben(datei, { v: 1, rl: {}, formate: { '1v1': PLATZIERT }, spiele: [e(20, 11.39), e(20, 11.2), { zeit: new Date(2026, 11, 19, 12).toISOString(), format: '1v1', abgebrochen: true, key: null }, e(18, 11, { test: true, einstufung: true })] });
+  schreiben(datei, { v: 1, rl: {}, formate: { '1v1': PLATZIERT }, spiele: [e(20, 11.5, { vorher: 11.25 }), e(20, 11.25, { vorher: 11 }), { zeit: new Date(2026, 11, 19, 12).toISOString(), format: '1v1', abgebrochen: true, key: null }, e(18, 11, { test: true, einstufung: true })] });
   const x = d.laden();
-  assert.deepEqual(x.tage, { '2026-12-18': { n: 1, s: 1, r: { '1v1': 11 } }, '2026-12-20': { n: 2, s: 2, r: { '1v1': 11.39 } } });
+  assert.deepEqual(x.tage, { '2026-12-18': { n: 1, s: 1, r: { '1v1': 11 } }, '2026-12-20': { n: 2, s: 2, r: { '1v1': 11.5 }, p: { '1v1': 0.5 } } });
   d.buchen(x, { format: '1v1', b: 11, tore: [0, 1], spieler: [], key: null });
   const heute = x.tage[require('../addon/training-auswertung.js').tag(new Date('2026-12-21T18:00:00Z'))];
   assert.equal(heute.n, 1); assert.equal(heute.s, 0); assert.equal(heute.r['1v1'], x.formate['1v1'].s);
@@ -183,4 +183,12 @@ test('starting a format again ends its cup and its session, those of another for
   d.zuruecksetzen(x, '1v1');
   assert.equal(x.cup, undefined);
   assert.equal(x.einheit.format, '2v2');
+});
+
+test('0.8.0 review: a format that starts again forgets its old estimates, so the earlier self is not from before; the points of the days stay', (t) => {
+  const { d } = aufbau(t), x = d.laden();
+  x.formate['1v1'] = { ...PLATZIERT };
+  x.tage = { '2026-11-20': { n: 2, s: 1, r: { '1v1': 18.8, '2v2': 9 }, p: { '1v1': 0.5 } }, '2026-11-21': { n: 1, s: 1 } };
+  d.zuruecksetzen(x, '1v1');
+  assert.deepEqual(x.tage, { '2026-11-20': { n: 2, s: 1, r: { '2v2': 9 }, p: { '1v1': 0.5 } }, '2026-11-21': { n: 1, s: 1 } });
 });
