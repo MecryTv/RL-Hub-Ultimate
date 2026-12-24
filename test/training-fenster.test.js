@@ -491,3 +491,87 @@ test('the new pages open in every language without an error', () => {
     assert.ok(x.klasse('tag').length >= 28, sprache);
   }
 });
+
+// ---- Recordings (W-0030) ----
+const figur = (rest) => ({ tore: 0, vorlagen: 0, demos: 0, beruehrungen: 40, kmh: 50, ueberschall: 8, luft: 6, boostMin: 300, zonen: [50, 30, 20], ...rest });
+const KURZ = { v: 1, ich: 0, start: 2, stand: [2, 1], verlaengerung: false, fertig: true, dauer: 300, spieler: [figur({ name: 'MecryTv', team: 0, ich: true, beruehrungen: 61, zonen: [30, 25, 45] }), figur({ name: 'Zephyr', team: 1 }), figur({ name: 'Vapor', team: 1, beruehrungen: 50 })],
+  tore: [{ t: 12, uhr: 290, team: 0, schuetze: 0, vorlage: -1, kmh: 100, hoehe: 90, luft: false, weg: [] }, { t: 200, uhr: 110, team: 1, schuetze: 1, vorlage: -1, kmh: 80, hoehe: 400, luft: true, weg: [] }], druck: Array(30).fill(20), waerme: Array.from({ length: 10 }, () => Array(16).fill(3)),
+  szenen: [{ art: 'tor', t: 12, uhr: 290, spieler: 0, luft: false, kmh: 100, wert: 3.5, bahn: [[0, 0], [100, 100]] }, { art: 'rettung', t: 90, uhr: 220, spieler: 0, wert: 2, bahn: [[0, 0]] }] };
+const mitBericht = (rest) => ({ zeit: '2026-12-24T12:00:00Z', format: '1v1', tore: [2, 1], sieg: true, bestOf: 3, b: 11.7, vorher: 11.3, nachher: 11.39, test: false, spieler: ich(2), key: 'k1', fx: 77,
+  aufnahmen: [{ n: 1, kurz: KURZ, replay: 'Kick Off/A.replay' }, { n: 2, kurz: { ...KURZ, fertig: false } }], werte: {}, ...rest });
+const inLeistung = (d, o) => { const x = imMenue(d, o); x.knopf('Leistung').klick(); return x; };
+
+test('a recorded match opens its report from the list: goals, figures against the bots, field and scenes', () => {
+  const x = inLeistung({ ...STAND, spiele: [mitBericht(), ...STAND.spiele] });
+  assert.equal(x.knoepfe().filter((b) => b.textContent.trim() === 'Bericht').length, 1, 'only the match with a recording');
+  x.knopf('Bericht').klick();
+  assert.equal(x.klasse('leist').length, 0);
+  assert.equal(x.klasse('tor').length, 2);
+  const zeile = x.app.alle().find((e) => e.className.includes('rlhu-t-vg') && /Ballkontakte/.test(e.textContent));
+  assert.match(zeile.textContent, /61/); assert.match(zeile.textContent, /45/, 'the average of both bots');
+  assert.equal(x.klasse('sz').length, 2);
+  x.klasse('pl')[0].klick();
+  gleich(x.gesendet().at(-1), { art: 'zeigen', key: 'k1', n: 1, t: 12 });
+  x.klasse('sz')[1].klick();
+  gleich(x.gesendet().at(-1), { art: 'zeigen', key: 'k1', n: 1, t: 90 });
+  x.knopf('Ganzes Spiel ansehen').klick();
+  gleich(x.gesendet().at(-1), { art: 'zeigen', key: 'k1', n: 1, t: 0 });
+});
+
+test('the second game of a series, without a replay and left before its end', () => {
+  const x = inLeistung({ ...STAND, spiele: [mitBericht(), ...STAND.spiele] });
+  x.knopf('Bericht').klick();
+  x.knoepfe().find((b) => /^Spiel 2/.test(b.textContent.trim())).klick();
+  assert.ok(x.klasse('pl').every((b) => b.attr.disabled === ''));
+  assert.ok(!x.knopf('Ganzes Spiel ansehen'));
+  assert.match(x.app.textContent, /kein Replay/);
+  assert.match(x.app.textContent, /Aufnahme endet dort/);
+});
+
+test('back from the report: Escape and the button lead to the performance page, another page forgets it', () => {
+  const x = inLeistung({ ...STAND, spiele: [mitBericht(), ...STAND.spiele] });
+  x.knopf('Bericht').klick();
+  x.taste('Escape');
+  assert.equal(x.klasse('leist').length, 1);
+  x.knopf('Bericht').klick();
+  x.knopf('Zur Leistung').klick();
+  assert.equal(x.klasse('leist').length, 1);
+  x.knopf('Bericht').klick();
+  x.knopf('Kalender').klick();
+  x.knopf('Leistung').klick();
+  assert.equal(x.klasse('leist').length, 1);
+  x.knopf('Bericht').klick();
+  x.w.__rlhuTraining(STAND);
+  assert.equal(x.klasse('leist').length, 1, 'its report is gone meanwhile');
+});
+
+test('the result screen links to the report once the recording has arrived', async () => {
+  const x = oeffne();
+  x.w.__rlhuTraining({ ...STAND, spiele: [mitBericht({ aufnahmen: undefined }), ...STAND.spiele] });
+  x.w.S = { career: { kickoff: true, pendingMatch: null, fixtures: [{ id: 77, kickoff: true, played: true, rlhuTraining: { format: '1v1' }, homeWins: 2, awayWins: 1 }] } };
+  x.w.render();
+  assert.ok(!x.knopf('Matchbericht'));
+  x.w.__rlhuTraining({ ...STAND, spiele: [mitBericht(), ...STAND.spiele] });
+  x.knopf('Matchbericht').klick();
+  await pause();
+  assert.ok(x.aufrufe.some(([a]) => a === 'closeCareer'));
+  assert.equal(x.klasse('tor').length, 2);
+});
+
+test('the play profile: a hint before five recorded games, then the radar with its strongest and weakest side', () => {
+  const seite = { vorn: 30, ball: 60, boost: 300, luft: 0 }, linien = { ich: { tore: 3, schuesse: 6, paraden: 2, vorlagen: 0, fuer: 3, gegen: 2 }, bots: { tore: 2, schuesse: 8, paraden: 1, vorlagen: 0, fuer: 2, gegen: 3 } };
+  const e = mitBericht({ aufnahmen: undefined, werte: { 1: { ich: seite, bots: { vorn: 20, ball: 40, boost: 400, luft: 0 } } }, linien });
+  const x = inLeistung({ ...STAND, spiele: [e, e] });
+  assert.match(x.klasse('profil')[0].textContent, /nach 5 aufgenommenen Spielen.*2/);
+  const y = inLeistung({ ...STAND, spiele: [e, e, e, e, e] });
+  const p = y.klasse('profil')[0];
+  assert.match(p.textContent, /Am stärksten: Abschluss\. Am schwächsten: Boost\./);
+  assert.ok(p.alle().some((q) => q.tag === 'svg'));
+});
+
+test('the answer to "watch in game" is a toast, once', () => {
+  const x = imMenue({ ...STAND, meldung: { text: 'The replay opens in Rocket League.' } });
+  gleich(x.aufrufe, [['toast', 'Das Replay öffnet sich in Rocket League.']]);
+  x.knopf('Leistung').klick();
+  assert.equal(x.aufrufe.length, 1);
+});

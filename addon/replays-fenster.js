@@ -3,7 +3,7 @@
   // Adds itself as a tab of the profile window (profil.js). Every action goes to ultimate.js, names only enter through textContent.
   if (window.__rlhuReplays) return;
   window.__rlhuReplays = true;
-  const { VOR, t, ort, zahl, reihe, h, svg, gesicht, wappen } = bausteine;
+  const { VOR, t, ort, zahl, reihe, h, svg, gesicht, wappen, uhr, feld, torleiste } = bausteine;
 
   const ICON = {
     play: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
@@ -17,7 +17,6 @@
   const club = (id) => (C().teams || []).find((x) => x.id === id) || { name: '?' };
   const spieler = (id) => (C().players || []).find((x) => x.id === id) || { name: '?' };
   const datum = (tag, o = { day: 'numeric', month: 'long', year: 'numeric' }) => (tag ? new Intl.DateTimeFormat(ort(), { ...o, timeZone: 'UTC' }).format(new Date(`${tag}T12:00Z`)) : '');
-  const uhr = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
   const dran = (an) => ({ 'aria-pressed': an ? 'true' : 'false' });
   const logo = (id, klasse = 'lg') => { const c = club(id); return wappen(c.logo, c.name, klasse); };
   const foto = (id, klasse) => gesicht(id, spieler(id).name, id === C().userPlayerId, klasse);
@@ -47,26 +46,6 @@
   const ansehen = (fx, spiel, zeit) => imSpiel({ art: 'replay', fx, spiel, t: zeit });
   const imMatch = () => C().pendingMatch != null;
 
-  // ---- Small pictures ----
-  // The field from above, our goal on the left. bahn: ball positions [along, across] in Unreal units.
-  function feld(bahn, klasse = 'feld') {
-    const x = (a) => Math.round(450 + (a / 5120) * 430), y = (b) => Math.round(200 + (b / 4096) * 180);
-    const weg = (bahn || []).map(([a, b], i) => `${i ? 'L' : 'M'}${x(a)},${y(b)}`).join(' ');
-    const ende = bahn && bahn.length ? bahn[bahn.length - 1] : null;
-    const el = svg(`<path d="M60,20 H840 L880,60 V340 L840,380 H60 L20,340 V60 Z" fill="#1b2b41" stroke="#4f6c93" stroke-width="3"/><line x1="450" y1="20" x2="450" y2="380" stroke="#4f6c93" stroke-width="2"/><circle cx="450" cy="200" r="55" fill="none" stroke="#4f6c93" stroke-width="2"/><rect x="2" y="150" width="18" height="100" fill="#2f6fd6"/><rect x="880" y="150" width="18" height="100" fill="#ff8a3d"/>${weg ? `<path d="${weg}" fill="none" stroke="#ffd257" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 14"/>` : ''}${ende ? `<circle cx="${x(ende[0])}" cy="${y(ende[1])}" r="13" fill="#fff" stroke="#ffd257" stroke-width="5"/>` : ''}`, '0 0 900 400');
-    el.setAttribute('class', `${VOR}${klasse}`);
-    return el;
-  }
-  // Pressure: above the line we push, below they do.
-  function druckKurve(werte) {
-    if (!werte || !werte.length) return null;
-    const n = werte.length, punkte = (vorz) => werte.map((v, i) => `L${Math.round((i / (n - 1 || 1)) * 1000)},${50 - Math.max(0, vorz * v) * 0.45}`).join(' ');
-    const el = svg(`<path d="M0,50 ${punkte(1)} L1000,50 Z" fill="#24c6dc" opacity="0.75"/><path d="M0,50 ${punkte(-1)} L1000,50 Z" fill="#ff8a3d" opacity="0.7" transform="translate(0,100) scale(1,-1)"/>`, '0 0 1000 100');
-    el.setAttribute('class', `${VOR}druck`);
-    el.setAttribute('preserveAspectRatio', 'none');
-    return el;
-  }
-
   // ---- Games ----
   function zeileSerie(s) {
     const [w, l] = s.fx.siege || [0, 0];
@@ -77,27 +56,12 @@
   }
 
   function zeitleiste(s, e) {
-    const k = e.kurz, ich = k.ich != null ? k.spieler[k.ich].team : 0, dauer = Math.max(k.dauer || 0, 60), stand = [0, 0];
-    let zuletzt = -1;
-    const marken = k.tore.map((g) => {
-      const wo = Math.min(100, Math.max(0, ((g.t - k.start) / dauer) * 100)), eng = wo - zuletzt < 11;
-      zuletzt = eng ? zuletzt : wo;
-      const wir = g.team === ich;
-      stand[wir ? 0 : 1]++;
-      const wer = g.schuetze >= 0 && k.spieler[g.schuetze] ? k.spieler[g.schuetze].name : t('Own goal');
-      // Goals close to the one before keep only their score, the name is in the tooltip.
-      const text = `${wer} · ${uhr(g.t - k.start)}`;
-      return h(`div.tor.${wir ? 'wir' : 'sie'}`, { style: { 'inset-inline-start': `${wo}%` } },
-        h('button.pl', { onclick: () => ansehen(s.id, z.spiel, g.t), disabled: !e.spiel || !e.spiel.replay || imMatch(), 'aria-label': `${t('Watch in game')}: ${text}`, title: text }, icon('play')),
-        h('b', { dir: 'ltr' }, stand.join(':')), h('small', eng ? { 'aria-hidden': 'true', style: { visibility: 'hidden' } } : null, text));
-    });
-    const minuten = Array.from({ length: Math.floor(dauer / 60) + 1 }, (_, m) => h('span', { style: { 'inset-inline-start': `${((m * 60) / dauer) * 100}%` } }, `${m}:00`));
+    const k = e.kurz, ich = k.ich != null ? k.spieler[k.ich].team : 0;
     return karte('zeit', null, null,
       h('div.zk', null,
         h('div.spiele', null, s.spiele.map((x) => h('button', { ...dran(x.n === z.spiel), onclick: () => { z.spiel = x.n; neuZeichnen(); } }, t('Game {n}', { n: x.n }), ' ', h('b', { dir: 'ltr' }, x.e.spiel ? x.e.spiel.tore.join(':') : `${x.e.kurz.stand[ich]}:${x.e.kurz.stand[1 - ich]}`)))),
         h('span.leg', null, h('i.wir'), t('Pressure {name}', { name: club(s.fx.wir).name }), h('i.sie'), t('Pressure {name}', { name: club(s.fx.gegner).name }))),
-      h('div.leiste', null, marken, h('div.achse', null, minuten)),
-      druckKurve(k.druck),
+      torleiste(k, { klick: (sek) => ansehen(s.id, z.spiel, sek), ohne: !e.spiel || !e.spiel.replay || imMatch() }),
       !k.fertig && h('p.hin', null, t('This game was left before the end, the recording stops there.')));
   }
 

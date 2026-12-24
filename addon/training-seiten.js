@@ -1,8 +1,9 @@
-({ h, t, zahl, svg, W, A, emblem, hilfe }) => {
-  // The training menu's Performance and Ranks pages (W-0023). The menu (training-fenster.js) hands over its drawing helpers.
-  const { wappen, grafik, fragezeichen, rangName, bis, balken, ikon, iso, ABZ, testmatch, platziert, ART, rlNamen, gegnerVon, artName } = hilfe;
+({ h, t, zahl, ort, svg, feld, torleiste, W, A, emblem, hilfe }) => {
+  // The training menu's Performance and Ranks pages (W-0023) and the report of a recorded match (W-0030). The menu (training-fenster.js) hands over its drawing helpers.
+  const { wappen, grafik, fragezeichen, rangName, bis, balken, ikon, iso, ABZ, testmatch, platziert, ART, rlNamen, gegnerVon, artName, spielerName } = hilfe;
   const GLEICH = ['1v1', '2v2', '3v3'], STUFE = ['I', 'II', 'III'];
   const ZEICHEN = { eingestuft: '✓', aufsteiger: '↑', zunull: '0', hattrick: '3', serie5: '5', kapitaen: '★', allrounder: '3×', torfest: '10', knapp: '1', hundert: '100', pruefung: '10′', pokal: '♛', handicap: '+2', einheit: '4/4', unterzahl: '1:2', gegenalle: '1:3' };
+  const hatBericht = (e) => !!e.key && (e.aufnahmen || []).length > 0;
   const gespielt = (daten, tab) => A.gespielt(daten).filter((e) => tab === 'alle' || e.format === tab);
   const prozent = (x) => (x == null ? '–' : `${zahl(Math.round(x * 100))} %`);
   const eins = (x) => (x == null ? '–' : zahl(Math.round(x * 10) / 10));
@@ -58,17 +59,35 @@
     return h('div.p.kurve', null, kopf, svg(inhalt, `0 0 ${B} ${H}`));
   }
 
-  function spiele(daten, tab) {
+  // The player against the bots he meets: the dashed ring in the middle is their level.
+  const ACHSEN = [['angriff', () => t('Attack')], ['abschluss', () => t('Finishing')], ['luft', () => t('In the air')], ['boost', () => t('Boost')], ['abwehr', () => t('Defence')], ['team', () => t('Teamplay')], ['ball', () => t('On the ball')]];
+  function profil(daten, tab) {
+    const p = A.profil(daten, tab), titel = h('div.h2', null, t('Play profile'));
+    if (!p.achsen) return h('div.p.profil', null, titel, h('p.t', null, t('Your profile shows after {n} recorded games. So far: {m}.', { n: zahl(p.ab), m: zahl(p.n) })));
+    const achsen = ACHSEN.filter(([k]) => k in p.achsen), name = (k) => achsen.find(([x]) => x === k)[1]();
+    const X = 290, Y = 170, R = 125, punkt = (i, wert) => { const w = (Math.PI * 2 * i) / achsen.length - Math.PI / 2, l = (R * wert) / 100; return [X + l * Math.cos(w), Y + l * Math.sin(w)].map((x) => x.toFixed(1)); };
+    const vieleck = (f) => `${achsen.map((a, i) => `${i ? 'L' : 'M'}${punkt(i, f(a[0])).join(',')}`).join(' ')} Z`;
+    const netz = [25, 75, 100].map((n) => `<path class="rlhu-t-netz" d="${vieleck(() => n)}"/>`).join('') + achsen.map((_, i) => `<path class="rlhu-t-netz" d="M${X},${Y} L${punkt(i, 100).join(',')}"/>`).join('');
+    const worte = achsen.map(([, text], i) => { const [x, y] = punkt(i, 112), mitte = Math.abs(x - X) < 5; return `<text x="${x}" y="${Number(y) + (mitte && y > Y ? 14 : mitte ? 0 : 7)}" text-anchor="${mitte ? 'middle' : x > X ? 'start' : 'end'}">${String(text()).replace(/[&<>"]/g, '')}</text>`; }).join('');
+    const bild = svg(`${netz}<path class="rlhu-t-schnitt" d="${vieleck(() => 50)}"/><path d="${vieleck((k) => p.achsen[k])}" fill="#E8343F" fill-opacity=".28" stroke="#E8343F" stroke-width="3.5" stroke-linejoin="round"/>${worte}`, '0 0 580 340');
+    bild.setAttribute('class', 'rlhu-t-radar');
+    return h('div.p.profil', null, titel, h('div.pr', null, bild, h('div', null,
+      h('div.legende', null, h('span', null, h('i', { style: { background: '#E8343F' } }), t('You')), h('span', null, h('i.strich'), t('Bots in your games'))),
+      p.achsen[p.stark] > p.achsen[p.schwach] && h('p.t', null, t('Strongest: {a}. Weakest: {b}.', { a: name(p.stark), b: name(p.schwach) })))));
+  }
+
+  function spiele(daten, tab, zeigeBericht) {
     const liste = gespielt(daten, tab).slice(0, 8);
     const zeile = (e) => {
       const sieg = A.gewonnen(e), g = gegnerVon(e, 24), ich = (e.spieler || []).find((p) => p && p.me) || {}, diff = Math.round((e.nachher - e.vorher) * 100);
       return h('tr', null, h('td', null, h('b', null, e.format), artName(e)), h(`td.${sieg ? 'gut' : 'schlecht'}`, null, h('b', null, `${zahl(e.tore[0])} : ${zahl(e.tore[1])}`)),
         h('td', null, h('span.mini', null, g.bild), `${g.name} · ${rangName(e.b)}`),
         e.test || e.ohneRang ? h('td', null, '–') : h(`td.${diff >= 0 ? 'gut' : 'schlecht'}`, null, h('b', null, diff >= 0 ? `+${zahl(diff)}` : `−${zahl(-diff)}`)),
-        h('td', null, zahl(ich.goals || 0)), h('td', null, zahl(ich.saves || 0)));
+        h('td', null, zahl(ich.goals || 0)), h('td', null, zahl(ich.saves || 0)),
+        h('td', null, hatBericht(e) && h('button.klein', { onclick: () => zeigeBericht(e.key) }, t('Report'))));
     };
     return h('div.p.spiele', null, h('div.h2', null, t('Last matches')), liste.length ? h('table', null,
-      h('thead', null, h('tr', null, [t('Format'), t('Result'), t('Opponents'), t('Points'), t('Goals'), t('Saves')].map((x) => h('th', null, x)))), h('tbody', null, liste.map(zeile))) : null);
+      h('thead', null, h('tr', null, [t('Format'), t('Result'), t('Opponents'), t('Points'), t('Goals'), t('Saves'), ''].map((x) => h('th', null, x)))), h('tbody', null, liste.map(zeile))) : null);
   }
 
   function abzeichen(daten) {
@@ -77,13 +96,41 @@
       h('div.abliste', null, A.ABZEICHEN.map((k) => h(`div.ab${da[k] ? '' : '.aus'}`, null, h('span', null, ZEICHEN[k]), h('b', null, ABZ[k]())))));
   }
 
-  function leistung(daten, tab, waehle) {
+  function leistung(daten, tab, waehle, zeigeBericht) {
     const reiter = (k, text) => h(`button.tab${tab === k ? '.an' : ''}`, { onclick: () => waehle(k) }, text);
     const zu = (text) => h('span.tab.zu', null, ikon('schloss'), text);
     return h('div.tm-i.leist', null,
       h('div.tabs', null, reiter('alle', t('All')), GLEICH.map((k) => reiter(k, k)), zu(t('Outnumbered')), zu(t('Outnumbering')),
         h('span.hinweis', null, t('Last 30 games · against the 30 before'))),
-      h('div.leist-g', null, rangbox(daten, tab), kennzahlen(daten, tab), kurve(daten, tab), spiele(daten, tab), abzeichen(daten)));
+      h('div.leist-g', null, rangbox(daten, tab), kennzahlen(daten, tab), kurve(daten, tab), profil(daten, tab), spiele(daten, tab, zeigeBericht), abzeichen(daten)));
+  }
+
+  // ---- The report of a recorded match ----
+  const SZENE = { tor: (s) => (s.luft ? t('Goal from the air') : t('Goal')), rettung: () => t('Save on the line'), demo: () => t('Demolition') };
+  // Where the player was: our goal on the left, the brighter the longer.
+  const waermebild = (raster) => feld(null, 'feld', (raster || []).map((zeile, z) => zeile.map((n, s) => (n ? `<rect x="${20 + s * 53.75}" y="${20 + z * 36}" width="53.75" height="36" fill="#FB4853" fill-opacity="${(n / 10).toFixed(1)}"/>` : '')).join('')).join(''));
+  function bericht(daten, e, n, { waehle, zeigen, zurueck }) {
+    const a = e.aufnahmen.find((x) => x.n === n) || e.aufnahmen[0], k = a.kurz, ich = k.spieler[k.ich], team = ich ? ich.team : 0, bots = k.spieler.filter((s) => s !== ich), g = gegnerVon(e, 60);
+    const stand = (x) => `${zahl(x.kurz.stand[team])} : ${zahl(x.kurz.stand[1 - team])}`, tag = new Intl.DateTimeFormat(ort(), { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(e.zeit));
+    const vergleich = (name, f, einheit = '') => {
+      const du = f(ich), sie = Math.round(bots.reduce((x, s) => x + f(s), 0) / (bots.length || 1)), wert = (x) => `${zahl(x)}${einheit}`;
+      return h('div.vg', null, h('b', null, wert(du)), h('div', null, h('span', null, name), h('div.bar', null, h('b', { style: { width: `${Math.round((100 * du) / (du + sie || 1))}%` } }))), h('em', null, wert(sie)));
+    };
+    const szenen = k.szenen.filter((s) => ich && s.spieler === k.ich).sort((x, y) => y.wert - x.wert).slice(0, 4).sort((x, y) => x.t - y.t);
+    return h('div.tm-i.bericht', null,
+      h('div.p.be-k', null, g.bild, h('div', null, h('small', null, `${iso(e.format)}${artName(e)} · ${tag}`), h('b', null, g.name)),
+        h(`span.be-stand.${A.gewonnen(e) ? 'gut' : 'schlecht'}`, null, `${zahl(e.tore[0])} : ${zahl(e.tore[1])}`),
+        e.aufnahmen.length > 1 && h('div.seg', null, e.aufnahmen.map((x) => h(`button${x === a ? '.an' : ''}`, { onclick: () => waehle(x.n) }, t('Game {n}', { n: zahl(x.n) }), ' · ', h('b', { dir: 'ltr' }, stand(x)))))),
+      h('div.p.be-zeit', null, h('div.legende', null, h('span', null, h('i.wir'), t('Pressure {name}', { name: ich ? ich.name : spielerName() })), h('span', null, h('i.sie'), t('Pressure {name}', { name: g.name }))),
+        torleiste(k, { klick: (sek) => zeigen(a.n, sek), ohne: !a.replay }),
+        !a.replay && h('p.t', null, t('There is no replay of this game.')), !k.fertig && h('p.t', null, t('This game was left before the end, the recording stops there.'))),
+      h('div.p.be-werte', null, h('div.h2', null, t('You against the bots'), h('small', null, t('their average on the right'))),
+        ich && [vergleich(t('Touches'), (s) => s.beruehrungen), vergleich(t('Speed'), (s) => s.kmh, ' km/h'), vergleich(t('Supersonic'), (s) => s.ueberschall, ' %'), vergleich(t('In the air'), (s) => s.luft, ' %'), vergleich(t('Boost/min'), (s) => s.boostMin),
+          vergleich(t('Attacking third'), (s) => s.zonen[2], ' %'), vergleich(t('Middle third'), (s) => s.zonen[1], ' %'), vergleich(t('Own third'), (s) => s.zonen[0], ' %')]),
+      h('div.p.be-feld', null, h('div.h2', null, t('Where you were'), h('small', null, t('your goal is on the left'))), waermebild(k.waerme)),
+      h('div.p.be-sz', null, h('div.h2', null, t('Your best scenes')), szenen.length ? h('div.szn', null, szenen.map((s) => h('button.sz', { onclick: () => zeigen(a.n, s.t), disabled: !a.replay },
+        feld(s.bahn), h('span', null, h('b', null, SZENE[s.art](s)), h('small', null, s.kmh ? t('{n} km/h', { n: zahl(s.kmh) }) : ''))))) : h('p.t', null, t('No scene of yours stood out in this game.'))),
+      h('div.fuss', null, a.replay && h('button.knopf', { onclick: () => zeigen(a.n, 0) }, ikon('spielen'), t('Watch the whole game')), h(`button.knopf.hell`, { onclick: zurueck }, t('To the performance page'))));
   }
 
   function raenge(daten) {
@@ -102,5 +149,5 @@
         h('div', null, h('div.h2', null, t('Bot titles in the game'), h('small', null, t('instead of RLCS titles, by rank'))), h('div.titel', null, W.RAENGE.map((r) => h('span', null, t(r.titel[0])))))));
   }
 
-  return { leistung, raenge };
+  return { leistung, bericht, hatBericht, raenge };
 }

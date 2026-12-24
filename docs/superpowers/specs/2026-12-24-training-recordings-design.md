@@ -21,19 +21,19 @@ Every recorded game holds all players, and the bots play at the player's level, 
 |---|---|
 | Attack | share of the time in the attacking third |
 | Finishing | goals per shot (from the hub's result) |
-| Defence | saves (from the hub's result) and touches in the own third |
-| Teamplay | assists per goal of the team; in 1v1 the axis is ball control: touches |
+| Defence | saves per shot that would have gone in: saves / (saves + goals against), from the hub's result |
+| Teamplay | assists per goal of the team; in 1v1 the axis is On the ball: touches |
 | Boost | boost used per minute |
-| Aerials | share of the time in the air |
+| In the air | share of the time in the air |
 
-Where both have nothing, the axis is 50; where only the bots have nothing, it is 100.
+Exams and matches against the earlier self stay out, their bots are not at the player's level. Where both have nothing, the axis is 50; where only the bots have nothing, it is 100.
 
 ## Data
 
 - A match gets a key when it starts (`Date.now()` in base 36). The plugin is armed as `training-<key>-<game>` right after the hub arms its own, and writes `<bakkes>/data/ultimatereplays/training-<key>-<game>.json` at the end of the game.
-- The recordings are collected every ten seconds for half an hour after a match was armed, and when the training menu opens. A recording is evaluated once with `auswerten` from `replays.js`; the raw file (about 250 KB) is deleted afterwards. (My call: the first design kept the raw files, nothing would read them again.)
+- The recordings are collected every ten seconds for half an hour after a match was armed, and when the hub's window loads. A recording is evaluated once with `auswerten` from `replays.js`; the raw file (about 250 KB) is deleted afterwards. (My call: the first design kept the raw files, nothing would read them again.)
 - `training.json` stays version 1. A match entry with a recording gets `aufnahmen: [{ n, kurz, replay }]`, for the last 20 matches with one, and `werte`, the small sums for the profile, which stay with the entry.
-- `replay` is the hub's file below `Documents/RL Career Replays`. The hub writes its path into the match a few seconds after the game, but not if the player has already left the result. Then the add-on looks for it in the hub's folder for Kick Off by name and time.
+- `replay` is the hub's file below `Documents/RL Career Replays`. The hub writes its path into the match a few seconds after the game, but not if the player has already left the result. Then the report shows without the buttons that open the replay. (My call: searching the hub's folder by name and time could open the wrong game.)
 - The hub's replay files are never deleted. (My call: they are in the user's documents, and the hub has saved them before.)
 
 ## Limits

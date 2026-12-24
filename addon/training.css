@@ -263,8 +263,9 @@
 .rlhu-t-ergebnis .rlhu-t-stand small { text-transform: uppercase; }
 .rlhu-t-mleiter + .rlhu-t-h2, .rlhu-t-wechsel ~ .rlhu-t-h2 { margin-top: 16px; }
 .rlhu-t-weiter + .rlhu-t-h2, .rlhu-t-ziele + .rlhu-t-h2 { margin-top: 18px; }
-/* Performance without the play profile (it comes with the recordings): the curve takes the whole row. */
-.rlhu-t-leist-g { grid-template-columns: 1fr 1fr 1.05fr; grid-template-areas: "rang kpi kpi" "kurve kurve kurve" "spiele spiele abz"; }
+/* The badges set the height of the last row, the list of matches scrolls in it, curve and profile get the rest. */
+.rlhu-t-leist-g { grid-template-columns: 1fr 1fr 1.05fr; grid-template-rows: auto minmax(0, 1fr) minmax(0, 316px); grid-template-areas: "rang kpi kpi" "kurve kurve profil" "spiele spiele abz"; }
+.rlhu-t-leist-g > :is(.rlhu-t-profil, .rlhu-t-spiele, .rlhu-t-abz, .rlhu-t-kurve) { padding: 14px 20px; }
 .rlhu-t-tabs .rlhu-t-tab { background: var(--t-fl); padding: 9px 20px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; font-size: 15px; display: inline-flex; gap: 8px; align-items: center; color: var(--t-ink); }
 .rlhu-t-tabs button.rlhu-t-tab.rlhu-t-an { background: var(--t-rot); color: #fff; }
 .rlhu-t-tabs .rlhu-t-tab.rlhu-t-zu { color: var(--t-leise); opacity: .7; } .rlhu-t-tabs .rlhu-t-tab svg { width: 14px; height: 14px; fill: currentColor; }
@@ -280,7 +281,7 @@
 @media (max-height: 900px), (max-width: 1500px) {
   .rlhu-t-tm-k > .rlhu-t-tm-i { overflow-y: auto; }
   .rlhu-t-tm-k > .rlhu-t-tm-i.rlhu-t-zwei { overflow: visible; }
-  .rlhu-t-leist-g { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; grid-template-areas: "rang kpi" "kurve kurve" "spiele spiele" "abz abz"; }
+  .rlhu-t-leist-g { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; grid-template-areas: "rang kpi" "kurve kurve" "profil abz" "spiele spiele"; }
   .rlhu-t-leist { grid-template-rows: auto auto; }
   .rlhu-t-leist-g, .rlhu-t-leist-g > .rlhu-t-p, .rlhu-t-raenge > .rlhu-t-p, .rlhu-t-leiter { min-height: auto; }
   .rlhu-t-leist-g > .rlhu-t-p, .rlhu-t-spiele, .rlhu-t-abz { overflow: visible; }
@@ -413,4 +414,54 @@ button.rlhu-t-kpf { background: var(--t-kar); text-align: center; }
   /* The buttons stay in sight while the page scrolls. */
   .rlhu-t-tm-k .rlhu-t-fuss { position: sticky; bottom: 0; z-index: 1; padding-top: 6px; }
   .rlhu-t-tm-k .rlhu-t-fuss .rlhu-t-knopf { font-size: 16px; }
+}
+
+/* Recorded matches (W-0030): the button in the list, the report with goals on a line, figures, field and scenes. */
+.rlhu-t-klein { background: var(--t-seg) !important; padding: 5px 12px !important; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+.rlhu-t-klein:hover { filter: brightness(1.08); }
+.rlhu-t-pr { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: 14px; align-items: center; }
+.rlhu-t-pr .rlhu-t-radar { height: 100%; }
+.rlhu-t-pr .rlhu-t-legende { flex-direction: column; gap: 4px; margin: 0 0 10px; }
+.rlhu-t-pr .rlhu-t-t { font-size: 14px; }
+.rlhu-t-bericht { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.15fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "kopf kopf kopf" "zeit zeit zeit" "werte feld szenen" "fuss fuss fuss"; }
+.rlhu-t-be-k { grid-area: kopf; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.rlhu-t-be-k small { display: block; font-weight: 700; font-size: 14px; color: var(--t-leise); }
+.rlhu-t-be-k > div > b { display: block; font-weight: 800; font-size: 30px; line-height: 1.05; text-transform: uppercase; }
+.rlhu-t-be-stand { font-weight: 800; font-size: 44px; line-height: 1; margin-inline-start: 10px; }
+.rlhu-t-be-k .rlhu-t-seg { margin-inline-start: auto; }
+.rlhu-t-be-zeit { grid-area: zeit; display: flex; flex-direction: column; }
+.rlhu-t-be-zeit .rlhu-t-t { margin-top: 8px; }
+/* Arabic text runs from the right, so the mark needs its gap on the other side. */
+.rlhu-t-seite[lang="ar"] .rlhu-t-legende i { margin: 0 0 0 6px; }
+.rlhu-t-legende i.rlhu-t-wir { background: #24c6dc; height: 10px; } .rlhu-t-legende i.rlhu-t-sie { background: #ff8a3d; height: 10px; }
+.rlhu-t-leiste { position: relative; height: 96px; flex: none; margin: 4px 30px 0; border-bottom: 2px solid var(--t-rand); }
+.rlhu-t-tor { position: absolute; bottom: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 1px; white-space: nowrap; color: #ff8a3d; }
+.rlhu-t-tor.rlhu-t-wir { color: #24c6dc; }
+.rlhu-t-tor::after { content: ""; width: 2px; height: 9px; background: currentColor; }
+.rlhu-t-tor b { color: var(--t-ink); font-weight: 800; font-size: 17px; line-height: 1.1; } .rlhu-t-tor small { color: var(--t-txt); font-weight: 700; font-size: 13px; }
+.rlhu-t-tor button.rlhu-t-pl { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: currentColor; }
+.rlhu-t-tor button.rlhu-t-pl svg { width: 16px; height: 16px; color: #0b1a22; }
+.rlhu-t-tor button.rlhu-t-pl:hover { filter: brightness(1.12); }
+.rlhu-t-bericht button:disabled { cursor: default; opacity: .55; filter: none; }
+.rlhu-t-achse { position: absolute; inset-inline: 0; top: 100%; }
+.rlhu-t-achse span { position: absolute; transform: translateX(-50%); top: 3px; font-weight: 700; font-size: 12px; color: var(--t-leise); }
+.rlhu-t-druck { display: block; width: calc(100% - 60px); height: 34px; margin: 24px 30px 0; flex: none; }
+.rlhu-t-be-werte { grid-area: werte; overflow: auto; } .rlhu-t-be-feld { grid-area: feld; } .rlhu-t-be-sz { grid-area: szenen; overflow: auto; }
+.rlhu-t-vg { display: grid; grid-template-columns: 82px minmax(0, 1fr) 82px; gap: 12px; align-items: center; padding: 6px 0; }
+.rlhu-t-vg > b { font-weight: 800; font-size: 20px; } .rlhu-t-vg > em { font-weight: 700; font-size: 17px; color: var(--t-leise); text-align: end; }
+.rlhu-t-vg div span { display: block; font-weight: 700; font-size: 14px; text-align: center; margin-bottom: 4px; }
+.rlhu-t-vg .rlhu-t-bar { height: 6px; }
+.rlhu-t-feld { width: 100%; height: auto; display: block; }
+.rlhu-t-be-feld .rlhu-t-feld { max-height: calc(100% - 34px); }
+.rlhu-t-szn { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rlhu-t-sz { display: grid; gap: 6px; background: var(--t-kar) !important; padding: 8px !important; min-width: 0; }
+.rlhu-t-sz:not(:disabled):hover { box-shadow: var(--t-schatten); }
+.rlhu-t-sz b, .rlhu-t-sz small { display: block; font-weight: 800; font-size: 15px; } .rlhu-t-sz small { font-weight: 700; font-size: 13px; color: var(--t-leise); min-height: 1.2em; }
+.rlhu-t-bericht > .rlhu-t-fuss { grid-area: fuss; }
+@media (max-height: 900px), (max-width: 1500px) {
+  .rlhu-t-bericht { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; grid-template-areas: "kopf kopf" "zeit zeit" "werte feld" "szenen szenen" "fuss fuss"; }
+  .rlhu-t-bericht > .rlhu-t-p { min-height: auto; overflow: visible; }
+  .rlhu-t-szn { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rlhu-t-pr { min-height: 240px; }
+  .rlhu-t-bericht > .rlhu-t-fuss { position: static; }
 }

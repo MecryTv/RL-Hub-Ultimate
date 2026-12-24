@@ -27,6 +27,8 @@
   let trainingFx = null, nachFx = null;
   // The Performance page's tab, and its pages once built.
   let reiter = 'alle', seitenObj = null;
+  // The match whose report is open over the Performance page: { key, n }, n the game of its series.
+  let bericht = null;
   // Challenges: the format, the cup or session page over it, planning a new session, its focus, and the calendar's month back.
   let mehrFormat = null, unter = null, planen = false, schwerpunkt = 'abwehr', monatZurueck = 0;
   const opt = { bestOf: 1, matchLength: 'FiveMinutes', boost: 'NormalBoost', arena: null };
@@ -106,7 +108,7 @@
   }
 
   function rail() {
-    const eintrag = (k, text, neu) => h(`button.ri${teil === k ? '.an' : ''}`, { onclick: () => { teil = k; frage = null; unter = null; planen = false; monatZurueck = 0; seite(); } }, ikon(k), text, neu && h('i.punkt'));
+    const eintrag = (k, text, neu) => h(`button.ri${teil === k ? '.an' : ''}`, { onclick: () => { teil = k; frage = null; unter = null; bericht = null; planen = false; monatZurueck = 0; seite(); } }, ikon(k), text, neu && h('i.punkt'));
     // A dot while the weekly exam is open.
     const wartet = GLEICH.some((k) => M.geht(daten, k, 'pruefung', new Date()));
     const stand = (k) => h('div', null, h('b', null, k), platziert(k) ? h('em.ok', null, `✓ ${t('placed')}`) : h('em', null, testmatch(k)));
@@ -232,11 +234,19 @@
       Promise.resolve(window.hub.kickoffSetup()).then((r) => { arenen = (r && r.arenas) || []; if (offenIst) seite(); }).catch(() => {});
     }
     try {
-      const inhalt = teil === 'start' ? startSeite() : teil === 'leistung' ? seitenVon().leistung(daten, reiter, (k) => { reiter = k; seite(); })
+      const inhalt = teil === 'start' ? startSeite() : teil === 'leistung' ? leistungSeite()
         : teil === 'raenge' ? seitenVon().raenge(daten) : teil === 'mehr' ? mehrSeite() : teil === 'kalender' ? mehrVon().kalender(daten, monatZurueck, (n) => { monatZurueck = n; seite(); }) : spielenSeite();
       // The language on the page itself, so Arabic texts can run right to left inside the hub's left-to-right layout.
       app.replaceChildren(wie(h('div.seite', { lang: sprache() }, h('div.tm', null, krume(), band(), h('div.tm-k', null, rail(), inhalt))), 'pm'));
     } catch (e) { console.error('[RL Hub Ultimate] Training', e); }
+  }
+
+  // Performance, or the report of a recorded match over it.
+  function leistungSeite() {
+    const P = seitenVon(), e = bericht && (daten.spiele || []).find((x) => x.key === bericht.key && P.hatBericht(x)), oeffne = (x) => { bericht = x; seite(); };
+    if (!e) bericht = null;
+    return e ? P.bericht(daten, e, bericht.n, { waehle: (n) => oeffne({ key: e.key, n }), zeigen: (n, zeit) => senden({ art: 'zeigen', key: e.key, n, t: zeit }), zurueck: () => oeffne(null) })
+      : P.leistung(daten, reiter, (k) => { reiter = k; seite(); }, (key) => oeffne({ key, n: 1 }));
   }
 
   // Challenges: the overview, or the cup's or the session's own page.
@@ -254,12 +264,13 @@
     return P.uebersicht(daten, k, { waehle: setze((x) => { mehrFormat = x; }), zuTests: setze(() => { teil = 'spielen'; }), spielen, neuerCup: neuerCup(k), oeffne: setze((x, neu) => { unter = x; planen = !!neu; }) });
   }
 
-  const seitenVon = () => seitenObj || (seitenObj = seitenBauen({ h, t, zahl, svg, W, A, emblem,
-    hilfe: { wappen, grafik, fragezeichen, rangName, bis, balken, ikon, iso, ABZ, testmatch, platziert, ART, gegnerVon, artName, rlNamen: () => RL[sprache()] || RL.en } }));
+  const seitenVon = () => seitenObj || (seitenObj = seitenBauen({ h, t, zahl, ort, svg, feld: B.feld, torleiste: B.torleiste, W, A, emblem,
+    hilfe: { wappen, grafik, fragezeichen, rangName, bis, balken, ikon, iso, ABZ, testmatch, platziert, ART, gegnerVon, artName, spielerName, rlNamen: () => RL[sprache()] || RL.en } }));
   let mehrObj = null;
   const mehrVon = () => mehrObj || (mehrObj = mehrSeiten({ h, einzeln, t, zahl, ort, W, A, M, teamwappen, hilfe: { wappen, grafik, rangName, ikon, iso, spielerName, platziert, ABZ } }));
 
   function zurueck() {
+    if (teil === 'leistung' && bericht) { bericht = null; seite(); return; } // from the report to the list
     if (teil === 'mehr' && unter) { unter = null; planen = false; frage = null; seite(); return; } // from the cup or the session to the challenges
     offenIst = false;
     frage = null;
@@ -313,10 +324,11 @@
   }
 
   // Leaves Kick Off the way the hub's own "Main menu" does, then opens the menu.
-  async function zumTraining(wohin = 'spielen', seite_ = null) {
+  async function zumTraining(wohin = 'spielen', seite_ = null, key = null) {
     nachFx = null;
     teil = wohin;
     unter = seite_;
+    bericht = key && { key, n: 1 };
     planen = false;
     try {
       if (typeof KO_ACTIONS !== 'undefined' && KO_ACTIONS && typeof KO_ACTIONS['ko-back-door'] === 'function') await KO_ACTIONS['ko-back-door']();
@@ -387,6 +399,7 @@
             h(`button.knopf${naechster ? '.hell' : ''}`, { onclick: () => spielen(k) }, !naechster && ikon('spielen'), t('Play {format}', { format: iso(k) })),
             besonders && h('button.knopf.hell', { onclick: () => zumTraining('mehr') }, t('To the challenges')),
             !besonders && naechstes && h('button.knopf.hell', { onclick: () => spielen(naechstes) }, t('Place {format}', { format: iso(naechstes) })),
+            passt && seitenVon().hatBericht(e) && h('button.knopf.hell', { onclick: () => zumTraining('leistung', null, e.key) }, t('Match report')),
             h('button.knopf.hell', { onclick: () => zumTraining() }, t('Back to training')))))), 'pm'));
     }
   }
@@ -422,6 +435,7 @@
     if (e.stopPropagation) e.stopPropagation();
     teil = 'spielen';
     unter = null;
+    bericht = null;
     seite();
   }, true);
   document.addEventListener('keydown', (e) => {
@@ -431,9 +445,10 @@
   }, true);
 
   // The main process answers with the data; the first answer brings the tile.
-  window.__rlhuTraining = (d) => {
-    const erst = !daten;
-    daten = d;
+  window.__rlhuTraining = (neu) => {
+    const erst = !daten, { meldung, ...d } = neu || {};
+    if (meldung && window.showToast) window.showToast(t(meldung.text), meldung.fehler ? 'error' : undefined); // the answer to "watch in game"
+    daten = neu && d;
     if (erst) for (const k of GLEICH) { const r = d && d.rl && d.rl[k]; if (r) wahl[k] = { rl: r.rl, stufe: r.stufe }; weiss[k] = !!(d && d.rl && k in d.rl && !r); }
     if (offenIst) seite(); else if (nachFx != null) nachSeite(); else if (erst && window.render) window.render();
   };
