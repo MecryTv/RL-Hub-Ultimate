@@ -30,7 +30,7 @@ function kickoffStandIn() {
       const ids = (liste) => liste.map((x) => { if (x !== 'me') return x; st.players.push({ id: 999, name: opts.me.name, rating: opts.me.rating, form: 0, teamId: home.id }); return 999; });
       home.playerIds = ids(opts.lineups.home); away.playerIds = ids(opts.lineups.away);
       home.lineup = home.playerIds.slice(0, n); away.lineup = away.playerIds.slice(0, n);
-      st.userTeamId = home.id; st.userPlayerId = 999; st.kickoff = { kits: {} };
+      st.userTeamId = home.id; st.userPlayerId = 999; st.kickoff = { kits: {}, matchLength: opts.matchLength, boost: opts.boost };
       const fx = { id, kickoff: true, homeId: home.id, awayId: away.id, bestOf: Number(opts.bestOf) || 5, teamSize: n, played: false, games: [], lineups: { [home.id]: home.lineup.slice(), [away.id]: away.lineup.slice() } };
       st.fixtures = [fx];
       return { ok: true, state: st, fixtureId: id };
@@ -58,14 +58,14 @@ function engineStandIn() {
 function aufbau(t, { rl = { '1v1': { rl: 3, stufe: 0 } } } = {}) {
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'rlhu-training-'));
   t.after(() => fs.rmSync(ordner, { recursive: true, force: true }));
-  const daten = erstelle({ fs, path, datei: path.join(ordner, 'training.json'), jetzt: () => new Date('2026-12-21T18:00:00Z') });
+  const daten = erstelle({ fs, path, datei: path.join(ordner, 'training.json'), jetzt: () => new Date('2026-12-21T18:00:00Z'), zufall: () => 0.4 });
   const d = daten.laden(); daten.einrichten(d, rl); daten.speichern(d);
   const kickoff = kickoffStandIn(), engine = engineStandIn(), gesendet = [], logs = [];
   const orig = { createMatch: kickoff.createMatch, effRating: engine.effRating, botRating: engine.botRating, applyUserResult: engine.applyUserResult, matchTitleLines: engine.matchTitleLines, bestTitle: engine.bestTitle };
   const i18n = { sprache: 'de', getLanguage: () => i18n.sprache };
   // The hub's score line writes layout.json with one picture per bot tactic.
   const scorebug = { render: async (o) => { const lay = { matchId: String(o.spec.matchId), tactics: { w: 620, h: 84, gap: 10, files: { attacking: 'tactic-attacking.png' } } }; fs.writeFileSync(path.join(o.dir, 'layout.json'), JSON.stringify(lay)); return lay; } };
-  const t1 = aktivieren({ kickoff, engine, scorebug, titles: { keyOf: (n) => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '') }, i18n, worte, daten, fenster: { senden: (x) => gesendet.push(x) }, log: (m) => logs.push(m) });
+  const t1 = aktivieren({ kickoff, engine, scorebug, titles: { keyOf: (n) => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '') }, i18n, worte, daten, fenster: { senden: (x) => gesendet.push(x) }, log: (m) => logs.push(m), jetzt: () => new Date('2026-12-21T18:00:00Z'), zufall: () => 0.4 });
   return { kickoff, engine, scorebug, i18n, ordner, daten, gesendet, logs, orig, kanal: t1, stand: () => daten.laden() };
 }
 const kickoffOpts = { home: 2, away: 3, lineups: { home: ['me', 21, 22], away: [31, 32, 33] }, me: { name: 'Ich', rating: 75 }, control: 'me', teamSize: 3, bestOf: 5 };
@@ -334,4 +334,121 @@ test('the goal banner shows our training title for training bots, the hub title 
   assert.equal(titel.display, titel.text);
   const echt = welt().players[0];
   assert.deepEqual(a.engine.bestTitle(echt), a.orig.bestTitle(echt), 'a world player keeps his title');
+});
+
+// ---- Special matches (W-0025 to W-0028) ----
+// A store with a placed 1v1 and 2v2 at 10; the window sends its requests as text.
+function mehr(t, dazu = {}) {
+  const a = aufbau(t, { rl: { '1v1': { rl: 3, stufe: 0 }, '2v2': { rl: 3, stufe: 0 }, '3v3': null } });
+  const d = a.daten.laden();
+  for (const k of ['1v1', '2v2']) Object.assign(a.daten.format(d, k), { s: 10, u: 1, tests: 0, testErg: [true, false, true], spiele: 3 });
+  Object.assign(d, dazu);
+  a.daten.speichern(d);
+  const sag = (x) => a.kanal.empfangen(`rlhu-training:${JSON.stringify(x)}`);
+  sag({ art: 'laden' });
+  let id = 100;
+  const start = (format, art, opts = {}) => {
+    const r = a.kickoff.createMatch(welt(), { rlhuTraining: { format, ...(art && { art }) }, bestOf: 1, matchLength: 'FiveMinutes', ...opts }, ++id);
+    if (!r.ok) return r;
+    const st = r.state, fx = st.fixtures[0], team = (x) => st.teams.find((y) => y.id === x), gast = team(fx.awayId), bots = gast.lineup.map((x) => st.players.find((p) => p.id === x));
+    return { ...r, st, fx, gast, bots, staerke: a.engine.botRating(a.engine.effRating(bots[0]), st), ende: (...spiele) => { for (const [x, y] of spiele) a.engine.applyUserResult(st, fx, { teamGoals: x, oppGoals: y, players: [{ me: true, name: 'Ich', goals: x, shots: 5, saves: 1, assists: 0, score: 300 }] }); } };
+  };
+  return { ...a, sag, start };
+}
+const step = (s) => W.rating(s);
+
+test('the rival plays with his own name, team and strength, and the duel goes into the record', (t) => {
+  const a = mehr(t), r = a.start('2v2', 'rivale'), M = require('../addon/training-mehr.js')(require('../addon/training-auswertung.js'));
+  const { name } = M.rivale(a.stand());
+  assert.equal(r.bots[0].name, name);
+  assert.ok(BOTNAMEN.includes(r.bots[1].name), 'his team mate is one of the usual bots');
+  assert.deepEqual([r.gast.name, r.gast.abbrev, r.gast.logo], [`Team ${name}`, 'RIV', `custom:${wappenId('rivale')}`]);
+  assert.equal(r.staerke, step(10.3));
+  assert.deepEqual(r.fx.rlhuTraining, { format: '2v2', art: 'rivale' });
+  const zeile = a.engine.matchTitleLines(r.st, r.gast.lineup).find((z) => z.startsWith(name.toLowerCase()));
+  assert.ok(zeile.endsWith('\tDein Rivale'), zeile);
+  r.ende([3, 1]);
+  const d = a.stand();
+  assert.deepEqual(d.rivale, { siege: 1, niederlagen: 0, serie: 1 });
+  assert.equal(d.spiele[0].art, 'rivale');
+  assert.ok(d.formate['2v2'].s > 10, 'the rank moves');
+  assert.equal(a.start('2v2', 'rivale').ok, false, 'he comes back after three other matches');
+});
+
+test('a cup from the window: a Bo3 against the drawn team, the next round after a win, the same round again after no result', (t) => {
+  const a = mehr(t);
+  assert.equal(a.start('1v1', 'cup').ok, false, 'no cup yet');
+  assert.equal(a.sag({ art: 'cup', format: '1v1' }), true);
+  const gegner = a.gesendet.at(-1).cup.runden[0][1];
+  let r = a.start('1v1', 'cup');
+  assert.deepEqual([r.gast.name, r.gast.logo], [W.TEAMS[gegner].name, `custom:${wappenId(gegner)}`]);
+  assert.equal(r.fx.bestOf, 3, 'whatever the window asked for');
+  assert.equal(r.staerke, step(9.5));
+  r = a.start('1v1', 'cup');
+  assert.equal(a.stand().spiele[0].abgebrochen, true);
+  assert.equal(r.gast.name, W.TEAMS[gegner].name);
+  r.ende([1, 0], [0, 4], [2, 1]);
+  const d = a.stand();
+  assert.equal(d.cup.runden.length, 2);
+  assert.deepEqual(d.cup.ergebnisse[0][0], [2, 1], 'games, not goals');
+  assert.equal(a.start('1v1', 'cup').staerke, step(d.formate['1v1'].s + 0.2));
+});
+
+test('a running cup is not replaced by a new one, giving up makes room', (t) => {
+  const a = mehr(t);
+  a.sag({ art: 'cup', format: '1v1' });
+  assert.equal(a.sag({ art: 'cup', format: '2v2' }), false);
+  assert.equal(a.stand().cup.format, '1v1');
+  assert.equal(a.sag({ art: 'cupEnde' }), true);
+  assert.equal(a.stand().cup, undefined);
+  assert.equal(a.sag({ art: 'cup', format: '2v2' }), true);
+  for (const format of ['3v3', '1v2', 'x']) { a.sag({ art: 'cupEnde' }); assert.equal(a.sag({ art: 'cup', format }), false, `${format} has no placement`); }
+});
+
+test('a session from the window: only with a focus of the format, four matches with their strengths', (t) => {
+  const a = mehr(t);
+  assert.equal(a.sag({ art: 'einheit', format: '1v1', schwerpunkt: 'zusammenspiel' }), false);
+  assert.equal(a.sag({ art: 'einheit', format: '1v1', schwerpunkt: 'abwehr' }), true);
+  assert.equal(a.sag({ art: 'einheit', format: '2v2', schwerpunkt: 'abwehr' }), false, 'one session at a time');
+  for (let i = 0; i < 4; i++) { const s = a.stand().formate['1v1'].s, r = a.start('1v1', 'einheit'); assert.equal(r.staerke, step(s + [-1, 0.3, 0.3, 0.6][i])); r.ende([2, 1]); }
+  assert.equal(a.stand().einheit.fertig, true);
+  assert.equal(a.start('1v1', 'einheit').ok, false);
+  assert.equal(a.sag({ art: 'einheit', format: '2v2', schwerpunkt: 'zusammenspiel' }), true, 'a finished one makes room');
+  assert.equal(a.sag({ art: 'einheitEnde' }), true);
+  assert.equal(a.stand().einheit, undefined);
+});
+
+test('the weekly exam: ten minutes one rank above, the rank stays, once a week', (t) => {
+  const a = mehr(t), r = a.start('1v1', 'pruefung', { bestOf: 5, boost: 'UnlimitedBoost' });
+  assert.deepEqual([r.st.kickoff.matchLength, r.st.kickoff.boost, r.fx.bestOf], ['TenMinutes', 'NormalBoost', 1]);
+  assert.equal(r.staerke, step(13));
+  assert.equal(r.gast.name, 'Playmaker Lab');
+  r.ende([2, 1]);
+  const d = a.stand();
+  assert.equal(d.formate['1v1'].s, 10);
+  assert.ok(d.spiele[0].ohneRang && d.abzeichen.pruefung);
+  assert.equal(a.start('1v1', 'pruefung').ok, false);
+});
+
+test('the earlier self and the handicap: their strength, and an ordinary match stays as it was', (t) => {
+  const a = mehr(t, { tage: { '2026-12-10': { n: 1, s: 1, r: { '1v1': 7 } } } });
+  const r = a.start('1v1', 'frueher');
+  assert.equal(r.staerke, step(7));
+  r.ende([4, 1]);
+  assert.equal(a.stand().formate['1v1'].s, 10);
+  const h = a.start('1v1', 'handicap');
+  assert.equal(h.staerke, step(9));
+  h.ende([2, 1]);
+  assert.ok(a.stand().formate['1v1'].s > 10 && a.stand().spiele[0].art === 'handicap');
+  const n = a.start('1v1', null, { bestOf: 3 });
+  assert.deepEqual(n.fx.rlhuTraining, { format: '1v1' });
+  assert.equal(n.fx.bestOf, 3);
+  assert.equal(a.start('1v1', 'quatsch').ok, false, 'an unknown kind starts nothing');
+});
+
+test('the strength never leaves the ladder', (t) => {
+  const a = mehr(t), d = a.stand();
+  d.formate['1v1'].s = 21.5; d.formate['2v2'].s = 0.2; a.daten.speichern(d); a.sag({ art: 'laden' });
+  assert.equal(a.start('1v1', 'pruefung').staerke, step(21.99));
+  assert.equal(a.start('2v2', 'handicap').staerke, step(0));
 });

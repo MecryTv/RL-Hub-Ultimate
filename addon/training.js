@@ -1,5 +1,6 @@
 'use strict';
-// Training matches through the hub's Kick Off (W-0023). The window starts them with window.hub.kickoffStart({ rlhuTraining: { format } }).
+// Training matches through the hub's Kick Off (W-0023). The window starts them with window.hub.kickoffStart({ rlhuTraining: { format, art } });
+// art names a special match (training-mehr.js), whose opponents, series, length and boost are decided here.
 // Four hooks, each one passes everything through unless the match is a training match:
 // - kickoff.createMatch builds the match itself (a custom club for the player, bots from the world) and allows uneven sides,
 // - engine.effRating and engine.botRating give our bots the strength the assessor asks for (the hub computes a bot's
@@ -12,6 +13,7 @@ const nodeFs = require('fs');
 const nodePath = require('path');
 const W = require('./training-werte.js');
 const T = require('./training-teams.js');
+const M = require('./training-mehr.js')(require('./training-auswertung.js'));
 
 const VORSILBE = 'rlhu-training:';
 const NOETIG = [['kickoff', 'createMatch'], ['engine', 'effRating'], ['engine', 'botRating'], ['engine', 'applyUserResult']];
@@ -31,7 +33,7 @@ function pruefeRL(x) {
   return rl;
 }
 
-function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten, fenster, log, fs = nodeFs, path = nodePath }) {
+function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten, fenster, log, fs = nodeFs, path = nodePath, jetzt = () => new Date(), zufall = Math.random }) {
   for (const [teil, fn] of NOETIG) { const modul = ({ kickoff, engine })[teil]; if (!modul || typeof modul[fn] !== 'function') throw new Error(`training: this hub has no ${teil}.${fn}`); }
   const orig = { createMatch: kickoff.createMatch, effRating: engine.effRating, botRating: engine.botRating, applyUserResult: engine.applyUserResult };
   let d = daten.laden();
@@ -66,28 +68,35 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten
     try {
       const rl = pruefeRL(tr.rl);
       if (rl) daten.einrichten(d, rl); // the rank chosen on the page, even if it was not saved before Play
-      const r = orig.createMatch.call(this, base, { ...opts, ...optionen(base, { format: tr.format, bestOf: opts.bestOf }) }, id);
+      const { art } = tr;
+      if (art != null && !(M.ARTEN.includes(art) && M.geht(d, tr.format, art, jetzt()))) return { ok: false, error: 'This match is not open right now.' };
+      const o = { ...opts, ...(art && M.vorgabe(art)) };
+      const r = orig.createMatch.call(this, base, { ...o, ...optionen(base, { format: tr.format, bestOf: o.bestOf }) }, id);
       if (!r.ok) return r;
       const st = r.state, fx = st.fixtures.find((x) => x.id === r.fixtureId), f = W.formatVon(tr.format);
       const team = (tid) => st.teams.find((x) => x.id === tid), spieler = (pid) => st.players.find((p) => p.id === pid);
       // Kick Off cuts both sides to one size; the bigger side gets its whole lineup back.
       for (const [tid, n] of [[fx.homeId, f.wir], [fx.awayId, f.sie]]) { const t = team(tid); t.lineup = t.playerIds.slice(0, n); fx.lineups[tid] = t.lineup.slice(); }
-      fx.rlhuTraining = { format: tr.format };
-      const ft = daten.format(d, tr.format);
-      for (const pid of team(fx.awayId).lineup) spieler(pid)[ZIEL] = W.rating(W.gegner(ft));
+      fx.rlhuTraining = { format: tr.format, ...(art && { art }) };
+      const ft = daten.format(d, tr.format), b = art ? W.klemmen(M.stufe(d, tr.format, art, jetzt())) : W.gegner(ft);
+      for (const pid of team(fx.awayId).lineup) spieler(pid)[ZIEL] = W.rating(b);
       for (const pid of team(fx.homeId).lineup) if (pid !== st.userPlayerId) spieler(pid)[ZIEL] = W.rating(ft.s);
       // Own teams, crests and bot names on the match's copies: no real club and no real pro in a training match.
-      const heim = team(fx.homeId), gast = team(fx.awayId), g = T.GEGNER[W.rangVon(W.gegner(ft)).t];
+      // A cup match is against the drawn team, the rival (also in the cup) brings his own.
+      const heim = team(fx.homeId), gast = team(fx.awayId), eigen = art === 'rivale' ? art : art === 'cup' ? M.cupGegner(d.cup) : null;
+      const rivale = eigen === 'rivale' ? M.rivale(d).name : null;
+      const g = eigen ? { ...T.team(eigen), ...(rivale && { name: `Team ${rivale}` }) } : T.GEGNER[W.rangVon(b).t];
       Object.assign(heim, { name: T.HEIM.name, abbrev: T.HEIM.abbrev, logo: `custom:${T.wappenId(T.HEIM.k)}`, colors: T.HEIM.colors.slice() });
       Object.assign(gast, { name: g.name, abbrev: g.abbrev, logo: `custom:${T.wappenId(g.k)}`, colors: g.colors.slice() });
       const bots = [...heim.lineup, ...gast.lineup].filter((pid) => pid !== st.userPlayerId), namen = T.botNamen(bots.length, fx.id);
       bots.forEach((pid, i) => { spieler(pid).name = namen[i]; });
+      if (rivale) spieler(gast.lineup[0]).name = rivale;
       // Each bot's title follows the tier it plays at.
       const titel = {};
-      bots.forEach((pid, i) => { const r = W.rangVon(gast.lineup.includes(pid) ? W.gegner(ft) : ft.s).t; titel[pid] = { t: r, text: T.botTitel(r, fx.id, i) }; });
+      bots.forEach((pid, i) => { const r = W.rangVon(gast.lineup.includes(pid) ? b : ft.s).t; titel[pid] = { t: r, text: rivale && pid === gast.lineup[0] ? 'Your rival' : T.botTitel(r, fx.id, i) }; });
       daten.speichern(d);
-      aktuell = { fixtureId: fx.id, format: tr.format, b: W.gegner(ft), tore: [0, 0], titel }; // only once the store has it
-      log(`Training: ${tr.format}, bots at ${W.rating(W.gegner(ft))}, team mates at ${W.rating(ft.s)}`);
+      aktuell = { fixtureId: fx.id, format: tr.format, art, b, tore: [0, 0], titel }; // only once the store has it
+      log(`Training: ${tr.format}${art ? ` (${art})` : ''}, bots at ${W.rating(b)}, team mates at ${W.rating(ft.s)}`);
       return r;
     } catch (e) {
       log(`Training: the match could not be started: ${e.message}`);
@@ -125,8 +134,10 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten
         const a = aktuell;
         aktuell = null;
         // The player is always the home side; the series is won by games, the goals only when the hub keeps no wins.
-        const sieg = Number.isFinite(fx.homeWins) && Number.isFinite(fx.awayWins) ? fx.homeWins > fx.awayWins : a.tore[0] > a.tore[1];
-        const b = daten.buchen(d, { format: a.format, b: a.b, tore: a.tore, sieg, bestOf: fx.bestOf || 1, spieler: res.players || [], key: null, fx: a.fixtureId,
+        const siege = Number.isFinite(fx.homeWins) && Number.isFinite(fx.awayWins) ? [fx.homeWins, fx.awayWins] : undefined;
+        const sieg = siege ? siege[0] > siege[1] : a.tore[0] > a.tore[1];
+        const b = daten.buchen(d, { format: a.format, b: a.b, tore: a.tore, sieg, bestOf: fx.bestOf || 1, spieler: res.players || [], key: null, fx: a.fixtureId, siege,
+          ...(a.art && { art: a.art, ohneRang: M.ohneRang(a.art) || undefined }),
           serie: { ich: a.ich, partien: a.partien, besteTore: a.besteTore, meisteTore: a.meisteTore } });
         log(`Training: ${a.format} ${a.tore.join(':')}, estimate ${b.vorher.toFixed(2)} -> ${b.nachher.toFixed(2)}`);
         sichern();
@@ -200,6 +211,19 @@ function aktivieren({ kickoff, engine, scorebug, titles, i18n, worte = {}, daten
       // The rank chosen on the page goes along, so the format starts again from it.
       const rl = 'rl' in x ? pruefeRL({ [x.format]: x.rl }) : null;
       try { if (rl && x.format in rl) daten.einrichten(d, rl); daten.zuruecksetzen(d, x.format); } catch (e) { log(`Training: ${e.message}`); }
+      sichern();
+      return true;
+    }
+    // A cup or a session: one of each at a time, in a placed format. Giving one up makes room.
+    const teil = x && { cup: 'cup', cupEnde: 'cup', einheit: 'einheit', einheitEnde: 'einheit' }[x.art];
+    if (teil) {
+      if (x.art !== teil) delete d[teil];
+      else {
+        const f = ['1v1', '2v2', '3v3'].includes(x.format) && d.formate[x.format], frei = !d[teil] || d[teil].fertig;
+        const neu = f && f.tests === 0 && frei && (teil === 'cup' ? M.cupNeu(x.format, zufall) : M.einheitNeu(x.format, x.schwerpunkt));
+        if (!neu) return false;
+        d[teil] = neu;
+      }
       sichern();
       return true;
     }

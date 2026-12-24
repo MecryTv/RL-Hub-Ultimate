@@ -26,28 +26,45 @@ const SYMBOL = [
   // Icon: a crown
   '<path d="M12 36 L32 54 L50 22 L68 54 L88 36 L79 76 L21 76 Z"/><rect x="21" y="80" width="58" height="10" rx="2"/><circle cx="12" cy="31" r="6.5"/><circle cx="50" cy="16" r="6.5"/><circle cx="88" cy="31" r="6.5"/>',
 ];
+// The symbols of the cup teams and the rival (keys of TEAMS in training-werte.js).
+const TEAM = {
+  kegel: `<path d="M44 12 L56 12 L74 72 L26 72 Z"/><rect x="12" y="72" width="76" height="13" rx="3"/><path d="M58 6 L43 34 L56 42 L40 74" fill="none" stroke="${D}" stroke-width="6" stroke-linejoin="round"/>`,
+  boost: `<path d="M52 4 C58 26 82 38 78 66 C75 85 62 95 50 95 C38 95 25 85 22 66 C20 48 32 42 34 26 C43 32 46 40 45 48 C54 38 56 22 52 4 Z"/><path d="M51 56 C55 66 63 70 62 80 C61 88 55 91 50 91 C45 91 39 88 38 80 C37 71 47 68 51 56 Z" fill="${D}" opacity=".7"/>`,
+  nacht: `<path d="M58 8 A43 43 0 1 0 92 66 A36 36 0 0 1 58 8 Z"/><path d="${stern(74, 30, 15)}"/>`,
+  verlaengerung: `<path d="M20 8 L80 8 L80 20 C80 38 59 43 59 50 C59 57 80 62 80 80 L80 92 L20 92 L20 80 C20 62 41 57 41 50 C41 43 20 38 20 20 Z"/><path d="M33 22 L67 22 C65 32 54 36 50 42 C46 36 35 32 33 22 Z M50 62 C56 68 66 72 67 82 L33 82 C34 72 44 68 50 62 Z" fill="${D}" opacity=".7"/>`,
+  latte: `<path d="M8 86 L8 26 L92 26 L92 86 L80 86 L80 38 L20 38 L20 86 Z"/><path d="M34 40 V84 M50 40 V84 M66 40 V84 M22 54 H78 M22 70 H78" ${LINIE} stroke-width="3" opacity=".6"/><circle cx="60" cy="20" r="17" fill="${D}"/><circle cx="60" cy="20" r="13"/>`,
+  mitte: `<circle cx="50" cy="50" r="31" ${LINIE} stroke-width="9"/><path d="M50 4 V96" ${LINIE} stroke-width="8"/><circle cx="50" cy="50" r="12"/>`,
+  rivale: '<path d="M60 2 L16 57 L43 57 L34 98 L84 38 L55 38 Z"/>',
+};
 const SCHILD = 'M50 1 L91 11 L91 52 C91 76 71 91 50 99 C29 91 9 76 9 52 L9 11 Z';
 const CHEVRON = (i) => `M${33 + i * 12.5} 112 l5 -6 l5 6 l0 5 l-5 -6 l-5 6 z`;
 
 let nr = 0; // every emblem gets its own gradient ids, so many on one page do not mix
 
-function emblem(t, s, [hell, dunkel], groesse = 64) {
+// The shield in two colours with a symbol; hinten and vorn: what a rank draws behind and in front of it, by the colour's url.
+function wappen([hell, dunkel], groesse, symbol, hinten = () => '', vorn = () => '') {
   const id = `rlhu-e${nr++}`, rand = `url(#${id}r)`;
-  const strahlen = t === 7 ? `<g data-teil="strahlen" fill="${rand}">${Array.from({ length: 12 }, (_, i) => `<path d="M50 -9 L53.5 6 L46.5 6 Z" transform="rotate(${i * 30} 50 48)"/>`).join('')}</g>` : '';
-  const fluegel = t >= 5 ? `<g data-teil="fluegel" fill="${rand}"><path d="M12 44 L-4 30 L2 54 L-5 70 L15 64 Z"/><path d="M88 44 L104 30 L98 54 L105 70 L85 64 Z"/></g>` : '';
-  const stufen = t === 7 ? '' : [0, 1, 2].map((i) => `<path data-teil="stufe" d="${CHEVRON(i)}" ${i <= s ? `fill="${rand}"` : 'fill="#8b94a1" opacity=".45"'}/>`).join('');
   return `<svg class="emb" viewBox="-8 -10 116 130" width="${groesse}" height="${Math.round(groesse * 1.12)}" aria-hidden="true">`
     + `<defs><linearGradient id="${id}r" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="${hell}"/><stop offset="1" stop-color="${dunkel}"/></linearGradient>`
     + `<linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="${hell}"/></linearGradient>`
     + `<radialGradient id="${id}d" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#2f3540"/><stop offset="1" stop-color="#101215"/></radialGradient></defs>`
-    + strahlen + fluegel
+    + hinten(rand)
     + `<path d="${SCHILD}" fill="${rand}"/><path d="M50 1 L91 11 L91 20 L50 10 L9 20 L9 11 Z" fill="#fff" opacity=".3"/>`
     + `<path d="M50 11 L82 19 L82 52 C82 70 66 82 50 89 C34 82 18 70 18 52 L18 19 Z" fill="url(#${id}d)"/>`
-    + (t >= 4 ? '<path data-teil="rand" d="M50 6 L86.5 15 L86.5 52 C86.5 73 68 87 50 94 C32 87 13.5 73 13.5 52 L13.5 15 Z" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.6"/>' : '')
-    + (t === 6 ? `<path data-teil="stern" d="${stern(50, 3, 9)}" fill="#fff"/>` : '')
-    + `<g fill="url(#${id}s)" transform="translate(50 49) scale(0.5) translate(-50 -50)">${SYMBOL[t].replaceAll('url(#SYM)', `url(#${id}s)`)}</g>`
-    + stufen + '</svg>';
+    + `<g fill="url(#${id}s)" transform="translate(50 49) scale(0.5) translate(-50 -50)">${symbol.replaceAll('url(#SYM)', `url(#${id}s)`)}</g>`
+    + vorn(rand) + '</svg>';
 }
+
+function emblem(t, s, farbe, groesse = 64) {
+  const hinten = (rand) => (t === 7 ? `<g data-teil="strahlen" fill="${rand}">${Array.from({ length: 12 }, (_, i) => `<path d="M50 -9 L53.5 6 L46.5 6 Z" transform="rotate(${i * 30} 50 48)"/>`).join('')}</g>` : '')
+    + (t >= 5 ? `<g data-teil="fluegel" fill="${rand}"><path d="M12 44 L-4 30 L2 54 L-5 70 L15 64 Z"/><path d="M88 44 L104 30 L98 54 L105 70 L85 64 Z"/></g>` : '');
+  const vorn = (rand) => (t >= 4 ? '<path data-teil="rand" d="M50 6 L86.5 15 L86.5 52 C86.5 73 68 87 50 94 C32 87 13.5 73 13.5 52 L13.5 15 Z" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.6"/>' : '')
+    + (t === 6 ? `<path data-teil="stern" d="${stern(50, 3, 9)}" fill="#fff"/>` : '')
+    + (t === 7 ? '' : [0, 1, 2].map((i) => `<path data-teil="stufe" d="${CHEVRON(i)}" ${i <= s ? `fill="${rand}"` : 'fill="#8b94a1" opacity=".45"'}/>`).join(''));
+  return wappen(farbe, groesse, SYMBOL[t], hinten, vorn);
+}
+// A cup team or the rival: the same shield without stages.
+const teamwappen = (k, farbe, groesse = 64) => wappen(farbe, groesse, TEAM[k]);
 
 // Not placed yet: the shield as a dashed outline with a question mark, in the text colour.
 function offen(groesse = 64) {
@@ -57,4 +74,4 @@ function offen(groesse = 64) {
     + [0, 1, 2].map((i) => `<path d="${CHEVRON(i)}" fill="currentColor" opacity=".5"/>`).join('') + '</svg>';
 }
 
-module.exports = { emblem, offen };
+module.exports = { emblem, offen, teamwappen };

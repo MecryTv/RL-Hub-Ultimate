@@ -2,8 +2,8 @@
 // The emblems of the eight training ranks (W-0023): club crests of the squad path, own drawings as SVG text.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { emblem, offen } = require('../addon/training-embleme.js');
-const { RAENGE } = require('../addon/training-werte.js');
+const { emblem, offen, teamwappen } = require('../addon/training-embleme.js');
+const { RAENGE, TEAMS } = require('../addon/training-werte.js');
 const teile = (svg, teil) => [...svg.matchAll(new RegExp(`<[^>]*data-teil="${teil}"[^>]*>`, 'g'))].map((m) => m[0]);
 const alle = (s = 0) => RAENGE.map((r, t) => emblem(t, s, r.farbe));
 
@@ -44,4 +44,14 @@ test('two emblems on one page never share a gradient', () => {
   const a = ids(emblem(2, 1, RAENGE[2].farbe)), b = ids(emblem(2, 1, RAENGE[2].farbe));
   assert.ok(a.length >= 3);
   assert.equal(a.filter((id) => b.includes(id)).length, 0);
+});
+
+test('the cup teams and the rival have crests of their own: the shield with their symbol and colours, no stages', () => {
+  const alle = Object.keys(TEAMS).map((k) => teamwappen(k, TEAMS[k].farbe, 40));
+  assert.equal(new Set(alle.map((svg) => svg.replace(/rlhu-e\d+/g, ''))).size, 7);
+  for (const [i, k] of Object.keys(TEAMS).entries()) {
+    assert.match(alle[i], /^<svg class="emb"[^>]*width="40"/);
+    assert.ok(alle[i].includes(TEAMS[k].farbe[0]) && !alle[i].includes('url(#SYM)') && !alle[i].includes('undefined'));
+    assert.equal(teile(alle[i], 'stufe').length, 0);
+  }
 });
