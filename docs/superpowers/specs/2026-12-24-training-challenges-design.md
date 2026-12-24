@@ -39,7 +39,7 @@ Starting a format again from the start-rank page ends a cup or a session in it.
 
 `training.json` keeps version 1; every new part is optional, so released stores load unchanged. A part with a wrong type is dropped on loading.
 
-- `tage`: `{ '2026-12-24': { n, s, r: { '1v1': 11.4 }, e } }`, per local day: matches, wins, the estimate of each placed format after its last match that day, finished sessions. The match list only keeps 100 entries, so the calendar and the earlier self need this. A store without it gets it from the matches it has.
+- `tage`: `{ '2026-12-24': { n, s, r: { '1v1': 11.4 }, p: { '1v1': 0.2 }, e } }`, per local day: matches, wins, the estimate of each placed format after its last match that day, the steps it moved that day, finished sessions. A format that starts again loses its `r`, so the earlier self starts again too; its `p` stays. The match list only keeps 100 entries, so the calendar and the earlier self need this. A store without it gets it from the matches it has.
 - `zuletzt`: `{ mates, gegner }`, the last six names on each side, newest first. Kept when a match starts, so one without a result counts too.
 - `cup`: `{ format, runden, ergebnisse, fertig, sieg }`; `runden[0]` holds the eight teams, each next round the winners.
 - `pokale`: `[{ zeit, format }]`, newest first.

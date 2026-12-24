@@ -363,15 +363,16 @@ const BOTS = { playerStrength: (p, staerke) => (staerke > 100 ? null : { id: bot
 const seiten = (r) => [r.fx.homeId, r.fx.awayId].map((tid) => r.st.teams.find((x) => x.id === tid).lineup.filter((x) => x !== r.st.userPlayerId).map((x) => r.st.players.find((p) => p.id === x)));
 
 test('other team mates and other opponents in every match: nobody from the last matches, nor the bot behind him', (t) => {
-  for (const [format, davor] of [['1v1', 6], ['2v2', 3], ['3v3', 2]]) {
+  for (const [format, davor] of [['1v1', [0, 6]], ['2v2', [3, 3]], ['3v3', [2, 1]]]) { // 3v3 takes five of the ten bots
     let x = 7;
     const zufall = () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 2 ** 32; };
     const a = mehr(t, {}, { playerBots: BOTS, zufall }), war = [[], []], alle = [new Set(), new Set()];
     for (let i = 0; i < 24; i++) {
       const r = a.start(format, format !== '3v3' && i % 5 === 4 ? 'handicap' : undefined), zwei = seiten(r);
       assert.equal(new Set(zwei.flat().map((p) => p.name)).size, zwei.flat().length, 'no name twice in a match');
+      assert.equal(new Set(zwei.flat().map(botVon)).size, zwei.flat().length, 'nor a bot, also not on the other side');
       zwei.forEach((bots, s) => {
-        const jetzt = bots.map(botVon), letzte = war[s].slice(-davor).flat();
+        const jetzt = bots.map(botVon), letzte = war[s].slice(-davor[s]).flat();
         assert.ok(bots.every((p) => BOTNAMEN.includes(p.name)));
         assert.equal(new Set(jetzt).size, jetzt.length);
         assert.ok(!jetzt.some((x) => letzte.includes(x)), `${format} ${i}: ${jetzt} after ${letzte}`);

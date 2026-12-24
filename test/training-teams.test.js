@@ -77,3 +77,10 @@ test('the cup teams: own names, short names and crests, all of them play in ever
   assert.equal(new Set(['heim', ...GEGNER.map((g) => g.k), ...Object.keys(TEAMS)].map(wappenId)).size, 16);
   assert.deepEqual(M.cupNeu('2v2').runden[0].slice().sort(), ['ich', ...Object.keys(TEAMS)].sort());
 });
+
+test('0.8.0 review: an opponent is not played by the bot of a team mate while others are free', () => {
+  const bot = (name) => BOTNAMEN.indexOf(name) % 10; // ten bots, three names each, as in the hub
+  // Only the mate's bot has not been an opponent lately, so without looking at the mates it would be the next one.
+  const gegen = botNamen(2, { vergeben: [BOTNAMEN[0]], zuletzt: BOTNAMEN.slice(1, 10), bot });
+  assert.ok(!gegen.map(bot).includes(0), gegen.join());
+});

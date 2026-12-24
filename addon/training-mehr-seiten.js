@@ -1,4 +1,4 @@
-({ h, t, zahl, ort, W, A, M, teamwappen, hilfe }) => {
+({ h, einzeln, t, zahl, ort, W, A, M, teamwappen, hilfe }) => {
   // The training menu's Challenges and Calendar pages (W-0025 to W-0029): cup, session, weekly exam, earlier self and
   // handicap. The menu (training-fenster.js) hands over its drawing helpers and what a click does.
   const { wappen, grafik, rangName, ikon, iso, spielerName, platziert, ABZ } = hilfe;
@@ -62,7 +62,7 @@
   }
 
   // Asks once before something is given up; frage: whether it was clicked.
-  const aufgeben = (text, frage, fragen, ja) => (frage ? knopf(t('Yes, give up'), ja, true) : knopf(text, fragen, true));
+  const aufgeben = (text, frage, fragen, ja) => (frage ? knopf(t('Yes, give up'), einzeln(ja), true) : knopf(text, fragen, true));
 
   // ---- The cup: the bracket from left to right, a round per column ----
   function cupSeite(daten, { spielen, zurueck, neuerCup, frage, fragen, ende }) {
@@ -102,7 +102,7 @@
     } else if (x.fertig) {
       const n = x.spiele.length, summe = (f) => x.spiele.reduce((a, e) => a + f(e), 0), l = A.leistung(daten, format), eins = (v) => zahl(Math.round(v * 10) / 10);
       rechts = h('div.p', null, h('div.h2', null, t('Evaluation')),
-        h('div.kpis.zwei2', null, [[t('Wins'), `${zahl(summe((e) => (e.sieg ? 1 : 0)))} / ${zahl(n)}`], [t('Points'), punkte(x.spiele.at(-1).nachher - x.spiele[0].vorher)]].map(([name, wert]) => h('div.kpi', null, h('b', null, wert), h('span', null, name)))),
+        h('div.kpis.zwei2', null, [[t('Wins'), `${zahl(summe((e) => (e.sieg ? 1 : 0)))} / ${zahl(n)}`], [t('Points'), punkte(summe((e) => e.nachher - e.vorher))]].map(([name, wert]) => h('div.kpi', null, h('b', null, wert), h('span', null, name)))),
         paar(t('Focus goals reached'), t('{n} of {m}', { n: zahl(x.spiele.filter((e) => e.ziel).length), m: zahl(2) })),
         paar(t('Goals per game'), t('{n} (average {m})', { n: eins(summe((e) => e.tor) / n), m: eins(l.tore || 0) })),
         paar(t('Saves per game'), t('{n} (average {m})', { n: eins(summe((e) => e.paraden) / n), m: eins(l.paraden || 0) })));

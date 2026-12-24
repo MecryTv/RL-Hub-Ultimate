@@ -23,10 +23,11 @@ const BOTNAMEN = ['Blitzrad', 'Nimbus', 'Torque', 'Vapor', 'Kestrel', 'Ember', '
   'Heron', 'Thistle', 'Quartz', 'Umber', 'Bramble', 'Rook', 'Drift'];
 
 // Names for one side of a match, so that the player has to adjust every time: each comes from the bot that has not
-// played for the longest time. zuletzt: the side's last names, newest first; vergeben: names already in this match;
+// played for the longest time. zuletzt: the side's last names, newest first; vergeben: names already in this match, whose
+// bots are the last choice;
 // bot: which bot plays a name.
 function botNamen(n, { zuletzt = [], vergeben = [], bot = (name) => name, zufall = Math.random } = {}) {
-  const war = [...zuletzt], raus = [];
+  const war = [...vergeben, ...zuletzt], raus = [];
   const aelteste = (liste, was) => {
     const her = (x) => { const i = war.findIndex((y) => was(y) === was(x)); return i < 0 ? Infinity : i; };
     const max = Math.max(...liste.map(her));
