@@ -173,8 +173,8 @@
 .rlhu-t-spiele { grid-area: spiele; }
 .rlhu-t-abz { grid-area: abz; }
 .rlhu-t-abliste { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.rlhu-t-ab { background: var(--t-kar); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 6px; text-align: center; }
-.rlhu-t-ab span { width: 36px; height: 36px; border-radius: 50%; background: var(--t-rot); color: #fff; font-weight: 800; font-size: 15px; display: grid; place-items: center; }
+.rlhu-t-ab { background: var(--t-kar); display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px; text-align: center; }
+.rlhu-t-ab span { width: 28px; height: 28px; border-radius: 50%; background: var(--t-rot); color: #fff; font-weight: 800; font-size: 13px; display: grid; place-items: center; }
 .rlhu-t-ab b { font-weight: 800; font-size: 12px; text-transform: uppercase; line-height: 1.05; }
 .rlhu-t-ab.rlhu-t-aus { opacity: .45; }
 .rlhu-t-ab.rlhu-t-aus span { background: var(--t-leise); }

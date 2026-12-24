@@ -44,7 +44,7 @@
     const punkte = A.kurve(daten, tab);
     if (!punkte.length) return h('div.p.kurve', null, kopf, h('p.t', null, t('No match in {format} yet.', { format: iso(tab) })));
     const werte = punkte.map((p) => p.s), unten = Math.max(0, Math.floor(Math.min(...werte))), oben = Math.min(22, Math.floor(Math.max(...werte)) + 1);
-    const B = 900, H = 250, L = 70, px = (i) => (punkte.length === 1 ? (L + B) / 2 : L + (i * (B - L - 24)) / (punkte.length - 1)), py = (s) => H - 14 - ((s - unten) * (H - 28)) / (oben - unten);
+    const B = 1300, H = 220, L = 70, px = (i) => (punkte.length === 1 ? (L + B) / 2 : L + (i * (B - L - 24)) / (punkte.length - 1)), py = (s) => H - 14 - ((s - unten) * (H - 28)) / (oben - unten);
     let inhalt = '';
     for (let s = unten; s < oben; s++) {
       const r = W.rangVon(s);
@@ -54,7 +54,7 @@
     inhalt += `<path d="${punkte.map((p, i) => `${i ? 'L' : 'M'}${px(i).toFixed(1)},${py(p.s).toFixed(1)}`).join(' ')}" fill="none" stroke="#E8343F" stroke-width="4" stroke-linejoin="round"/>`;
     inhalt += punkte.map((p, i) => `<circle class="rlhu-t-${p.sieg ? 'ps' : 'pn'}" cx="${px(i)}" cy="${py(p.s)}" r="6"/>`).join('');
     const fahne = String(t('Promotion')).replace(/[&<>"]/g, '').toUpperCase();
-    inhalt += punkte.map((p, i) => (p.auf ? `<g class="rlhu-t-fahne" transform="translate(${px(i) - 48} ${Math.max(0, py(p.s) - 40)})"><rect width="96" height="24"/><text x="48" y="17" text-anchor="middle" font-size="13">${fahne}</text></g>` : '')).join('');
+    inhalt += punkte.map((p, i) => (p.auf ? `<g class="rlhu-t-fahne" transform="translate(${Math.max(L - 10, px(i) - 48)} ${Math.max(0, py(p.s) - 40)})"><rect width="96" height="24"/><text x="48" y="17" text-anchor="middle" font-size="13">${fahne}</text></g>` : '')).join('');
     return h('div.p.kurve', null, kopf, svg(inhalt, `0 0 ${B} ${H}`));
   }
 
